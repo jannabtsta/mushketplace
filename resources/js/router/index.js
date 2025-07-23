@@ -1,0 +1,78 @@
+import AppLayout from '@/layout/AppLayout.vue';
+import { createRouter, createWebHistory } from 'vue-router';
+
+const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+        {
+            path: '/',
+            component: AppLayout,
+            children: [
+                {
+                    path: '/',
+                    name: 'dashboard',
+                    component: () => import('@/views/Dashboard.vue')
+                },
+
+                {
+                    path: '/consumer/preorder',
+                    name: 'preorder',
+                    component: () => import('@/views/consumer/PreOrder.vue')
+                },
+                {
+                    path: '/consumer/myorders',
+                    name: 'myorders',
+                    component: () => import('@/views/consumer/MyOrders.vue')
+                },
+                {
+                    path: '/farmer/orderpost',
+                    name: 'orderpost',
+                    component: () => import('@/views/farmer/OrderPost.vue')
+                },
+                {
+                    path: '/farmer/receivedorder',
+                    name: 'receivedorder',
+                    component: () => import('@/views/farmer/ReceivedOrder.vue')
+                },
+                {
+                    path: '/farmer/farmerorderhistory',
+                    name: 'farmerorderhistory',
+                    component: () => import('@/views/farmer/FarmerOrderHistory.vue')
+                },
+                {
+                    path: '/admin/adminorderreceived',
+                    name: 'adminorderreceived',
+                    component: () => import('@/views/admin/AdminOrderReceived.vue')
+                },
+                {
+                    path: '/admin/farmerorderpost',
+                    name: 'farmerorderpost',
+                    component: () => import('@/views/admin/FarmerOrderPost.vue')
+                },
+                {
+                    path: '/admin/adminorderstatus',
+                    name: 'adminorderstatus',
+                    component: () => import('@/views/admin/AdminOrderStatus.vue')
+                }
+            ]
+        },
+        {
+            path: '/login',
+            name: 'login',
+            component: () => import('@/views/Login.vue')
+        },
+        {
+            path: '/register',
+            name: 'register',
+            component: () => import('@/views/Register.vue')
+        },
+
+        {
+            path: '/landing',
+            name: 'landing',
+            component: () => import('@/views/pages/Landing.vue')
+        }
+    ]
+});
+
+export default router;

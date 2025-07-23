@@ -15,10 +15,15 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('business_name')->nullable();
+            $table->string('business_address')->nullable();
+            $table->decimal('contact_num')->nullable()->default(0);
+            $table->string('owner_name')->nullable();
+            $table->string('role')->default('consumer');
+
             $table->rememberToken();
             $table->timestamps();
         });
@@ -38,11 +43,10 @@ return new class extends Migration
             $table->integer('last_activity')->index();
         });
 
-        User::create([
-            'name' => 'Admin',
+        /*User::create([
             'email' => 'capusijohannamari@gmail.com',
             'password' => Hash::make('password')
-            ]);
+        ]);*/
     }
 
     /**

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login']);
+Route::post('/register', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
 
 //requires user to login first, to not access any data without authentication
 Route::middleware(['auth:sanctum'])->group(function () {
@@ -12,6 +13,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
 
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
 

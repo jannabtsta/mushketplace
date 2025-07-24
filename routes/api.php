@@ -13,8 +13,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-
-
+    Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
+    Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update']);
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
 
     // Add more routes that require authentication

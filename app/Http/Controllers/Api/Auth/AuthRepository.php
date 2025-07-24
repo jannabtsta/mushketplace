@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use App\Models\Maintenance\Status;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthRepository extends Controller
 {
@@ -40,7 +42,8 @@ class AuthRepository extends Controller
         try {
             return DB::transaction(function () use ($data) {
 
-                return Status::create($data);
+                $data['password'] = Hash::make($data['password']);
+                return User::create($data);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();

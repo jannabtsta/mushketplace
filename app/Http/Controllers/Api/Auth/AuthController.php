@@ -43,12 +43,10 @@ class AuthController extends Controller
         //validation of the data
         $validator = Validator::make($data, [
 
-            'email' => 'required|string|max:255',
-            'business_name' => 'nullable|string|max:255',
-            'business_address' => 'nullable|string|max:255',
-            'contact_num' => ['nullable', 'regex:/^\+?[0-9\s\-\(\)]{7,20}$/'],
-            'owner_name' => 'nullable|string|max:255',
-            'role' => 'nullable|in:admin,farmer,consumer,rider',
+            'email' => 'required|string|max:255|unique:users,email',
+            'contact_no' => 'required|string|max:255',
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
             'password' => 'required|string|min:8',
 
         ]);
@@ -56,7 +54,7 @@ class AuthController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only
-        $input = Arr::only($data, ['email', 'business_name', 'business_address', 'contact_num', 'owner_name', 'role', 'password']);
+        $input = Arr::only($data, ['email', 'contact_no', 'first_name', 'last_name', 'password', 'middle_name']);
 
         return response()->json(['message' => $this->repo->register($input)], 200);
     }

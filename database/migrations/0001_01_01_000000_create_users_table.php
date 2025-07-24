@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
@@ -15,14 +16,30 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
+            $table->string('file_path')->nullable();
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+
+            $table->string('first_name');
+            $table->string('middle_name')->nullable();
+            $table->string('last_name');
+            $table->string('contact_no')->nullable();
+
+            $table->string('address')->nullable();
+            $table->string('barangay')->nullable();
+            $table->string('municipality')->nullable();
+            $table->string('province')->nullable();
+            $table->date('birth_day')->nullable();
+
             $table->string('business_name')->nullable();
             $table->string('business_address')->nullable();
-            $table->decimal('contact_num')->nullable()->default(0);
-            $table->string('owner_name')->nullable();
-            $table->string('role')->default('consumer');
+            $table->string('business_contact_no')->nullable();
+
+            $table->string('plate_no')->nullable();
+            $table->string('motor_model')->nullable();
+            $table->string('motor_color')->nullable();
+            $table->string('license_no')->nullable();
 
             $table->rememberToken();
             $table->timestamps();
@@ -43,10 +60,7 @@ return new class extends Migration
             $table->integer('last_activity')->index();
         });
 
-        /*User::create([
-            'email' => 'capusijohannamari@gmail.com',
-            'password' => Hash::make('password')
-        ]);*/
+      
     }
 
     /**

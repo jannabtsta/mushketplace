@@ -66,6 +66,11 @@ const router = createRouter({
             name: 'register',
             component: () => import('@/views/Register.vue')
         },
+        {
+            path: '/registration',
+            name: 'registration',
+            component: () => import('@/views/Registration.vue')
+        },
 
         {
             path: '/landing',

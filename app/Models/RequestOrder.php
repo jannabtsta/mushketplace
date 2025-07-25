@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class SaleOrder extends Model
+class RequestOrder extends Model
 {
     protected $guarded = [];
 }

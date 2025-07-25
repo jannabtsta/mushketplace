@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Illuminate\Database\Schema\Blueprint;
@@ -13,6 +15,16 @@ return new class extends Migration
      */
     public function up(): void
     {
+        User::create(
+            [
+                'email' => 'bonjourdeguzman@gmail.com',
+                'password' => Hash::make('password'),
+                'first_name' => 'Bonjour',
+                'last_name' => 'Guzman',
+                'status' => 1,
+            ],
+        );
+
         $role =  Role::create(['name' => 'Admin']);
         Role::create(['name' => 'Farmer']);
         Role::create(['name' => 'Rider']);

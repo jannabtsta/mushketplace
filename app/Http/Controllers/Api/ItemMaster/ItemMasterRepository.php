@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\ItemMaster;
 
+use App\Models\User;
+use App\Models\ItemMaster;
 use Illuminate\Http\Request;
 use App\Models\Maintenance\Status;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +17,7 @@ class ItemMasterRepository extends Controller
         try {
             return DB::transaction(function () {
 
-                return Status::all();
+                return ItemMaster::all();
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -28,7 +30,7 @@ class ItemMasterRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id) {
-                return Status::findOrFail($id);
+                return ItemMaster::findOrFail($id);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -42,7 +44,7 @@ class ItemMasterRepository extends Controller
         try {
             return DB::transaction(function () use ($data) {
 
-                return Status::create($data);
+                return ItemMaster::create($data);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -55,7 +57,7 @@ class ItemMasterRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id, $data) {
-                $res =  Status::findOrFail($id);
+                $res =  ItemMaster::findOrFail($id);
 
                 return $res->update($data);
             });
@@ -70,7 +72,7 @@ class ItemMasterRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id) {
-                $res =  Status::findOrFail($id);
+                $res =  ItemMaster::findOrFail($id);
 
                 return $res->delete($id);
             });

@@ -1,17 +1,18 @@
 <?php
 
-namespace App\Http\Controllers\Api\Sale;
+namespace App\Http\Controllers\Api\PostOrder;
 
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Validator;
+use App\Http\Controllers\Api\PostOrder\PostOrderRepository;
 
-class SaleController extends Controller
+class PostOrderController extends Controller
 {
     private $repo;
 
-    public function __construct(SaleRepository $repo)
+    public function __construct(PostOrderRepository $repo)
     {
         $this->repo = $repo;
     }
@@ -33,9 +34,7 @@ class SaleController extends Controller
         //validation of the data
         $validator = Validator::make($data, [
             'qty' => 'required|string|max:255',
-            'address' => 'required|string|max:255',
-            'status' => 'required|string|max:255',
-            'total_price' => 'required|string|max:255',
+            'farmer_price' => 'required|string|max:255',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);

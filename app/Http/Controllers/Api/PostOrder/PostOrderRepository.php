@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\Sale;
+namespace App\Http\Controllers\Api\PostOrder;
 
+use App\Models\Setting;
+use App\Models\PostOrder;
 use Illuminate\Http\Request;
-use App\Models\Maintenance\Status;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 
-class SaleRepository extends Controller
+class PostOrderRepository extends Controller
 {
     public function index()
     {
@@ -15,7 +16,7 @@ class SaleRepository extends Controller
         try {
             return DB::transaction(function () {
 
-                return Status::all();
+                return PostOrder::all();
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -28,7 +29,7 @@ class SaleRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id) {
-                return Status::findOrFail($id);
+                return PostOrder::findOrFail($id);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -38,11 +39,14 @@ class SaleRepository extends Controller
 
     public function store($data)
     {
-        //if error occurs it will direct to catch and not go through the function in try
-        try {
+//CONDITION: Before saving the order, determines the total price (qty/qty*getting_price(admin price to farmer))
+try {
             return DB::transaction(function () use ($data) {
 
-                return Status::create($data);
+                $setting = Setting::first();
+                $data['total_price'] = ($data['qty'] / $setting->qty) * $setting->get_price;
+
+                return PostOrder::create($data);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -52,10 +56,10 @@ class SaleRepository extends Controller
 
     public function update($data, $id)
     {
-        //if error occurs it will direct to catch and not go through the function in try
+        // CONDITION/note: UPDATE - Only Admin can edit the requested qty to farmer, if he wants to add stocks to the warehouse (must make sure the stock will not be wasted)
         try {
             return DB::transaction(function () use ($id, $data) {
-                $res =  Status::findOrFail($id);
+                $res =  PostOrder::findOrFail($id);
 
                 return $res->update($data);
             });
@@ -70,7 +74,7 @@ class SaleRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id) {
-                $res =  Status::findOrFail($id);
+                $res =  PostOrder::findOrFail($id);
 
                 return $res->delete($id);
             });

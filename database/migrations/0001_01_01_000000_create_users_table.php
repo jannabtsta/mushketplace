@@ -32,15 +32,19 @@ return new class extends Migration
             $table->string('province')->nullable();
             $table->date('birth_day')->nullable();
 
+            //another table
+            $table->string('business_harvested_day')->nullable();
             $table->string('business_name')->nullable();
             $table->string('business_address')->nullable();
             $table->string('business_contact_no')->nullable();
+            $table->decimal('min_qty')->nullable(); //so that admin can determine whether that specific farmer can accommodate big orders
+            $table->decimal('max+qty')->nullable();
 
             $table->string('plate_no')->nullable();
             $table->string('motor_model')->nullable();
             $table->string('motor_color')->nullable();
             $table->string('license_no')->nullable();
-
+            $table->tinyInteger('status')->default(0); // 0 for pending, 1 for active, 2 for inactive, 3 for banned
             $table->rememberToken();
             $table->timestamps();
         });
@@ -59,8 +63,6 @@ return new class extends Migration
             $table->longText('payload');
             $table->integer('last_activity')->index();
         });
-
-      
     }
 
     /**

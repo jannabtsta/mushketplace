@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\SaleOrder;
+namespace App\Http\Controllers\Api\RequestOrder;
 
+use App\Models\Setting;
+use App\Models\RequestOrder;
 use Illuminate\Http\Request;
-use App\Models\Maintenance\Status;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 
-class SaleOrderRepository extends Controller
+class RequestOrderRepository extends Controller
 {
     public function index()
     {
@@ -15,7 +16,7 @@ class SaleOrderRepository extends Controller
         try {
             return DB::transaction(function () {
 
-                return Status::all();
+                return RequestOrder::all();
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -28,7 +29,7 @@ class SaleOrderRepository extends Controller
         //if error occurs it will direct to catch and not go through the function in try
         try {
             return DB::transaction(function () use ($id) {
-                return Status::findOrFail($id);
+                return RequestOrder::findOrFail($id);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -38,11 +39,16 @@ class SaleOrderRepository extends Controller
 
     public function store($data)
     {
-        //if error occurs it will direct to catch and not go through the function in try
+
+        //CONDITION: Before saving the order, determines the total price (qty/qty*selling_price)
         try {
             return DB::transaction(function () use ($data) {
 
-                return Status::create($data);
+                $setting = Setting::first();
+
+                $data['total_price'] = ($data['qty'] / $setting->qty) * $setting->sell_price;
+
+                return RequestOrder::create($data);
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();
@@ -52,10 +58,10 @@ class SaleOrderRepository extends Controller
 
     public function update($data, $id)
     {
-        //if error occurs it will direct to catch and not go through the function in try
+        //CONDITION: Update qty of order – allowing to edit the qty within just a certain hour, after that, user cant edit the qty
         try {
             return DB::transaction(function () use ($id, $data) {
-                $res =  Status::findOrFail($id);
+                $res =  RequestOrder::findOrFail($id);
 
                 return $res->update($data);
             });
@@ -67,10 +73,10 @@ class SaleOrderRepository extends Controller
 
     public function delete($id)
     {
-        //if error occurs it will direct to catch and not go through the function in try
+        //CONDITION: CANCEL order – allowing to CANCEL within just a certain hour, after that, user cant cancel the order
         try {
             return DB::transaction(function () use ($id) {
-                $res =  Status::findOrFail($id);
+                $res =  RequestOrder::findOrFail($id);
 
                 return $res->delete($id);
             });

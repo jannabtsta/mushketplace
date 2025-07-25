@@ -16,6 +16,10 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
     Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update']);
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
+    Route::apiResource('user/itemmaster', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
+
+    Route::apiResource('request-order', App\Http\Controllers\Api\RequestOrder\RequestOrderController::class);
+
 
     // Add more routes that require authentication
 });

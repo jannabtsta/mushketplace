@@ -14,7 +14,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
         return $request->user();
     });
     Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
-    Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update']);
+    Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update', 'delete']);
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
     Route::apiResource('user/itemmaster', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
 

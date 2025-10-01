@@ -20,7 +20,7 @@ const router = createRouter({
                     component: () => import('@/views/consumer/PreOrder.vue')
                 },
                 {
-                    path: '/consumer/myorders',
+                    path: '/myorders',
                     name: 'myorders',
                     component: () => import('@/views/consumer/MyOrders.vue')
                 },
@@ -42,6 +42,11 @@ const router = createRouter({
                 {
                     path: '/admin/adminorderreceived',
                     name: 'adminorderreceived',
+                    component: () => import('@/views/admin/AdminOrderReceived.vue')
+                },
+                {
+                    path: '/admin/addstock',
+                    name: 'addstock',
                     component: () => import('@/views/admin/AdminOrderReceived.vue')
                 },
                 {
@@ -70,6 +75,11 @@ const router = createRouter({
             path: '/registration',
             name: 'registration',
             component: () => import('@/views/Registration.vue')
+        },
+        {
+            path: '/userprofile',
+            name: 'userprofile',
+            component: () => import('@/views/UserProfile.vue')
         },
 
         {

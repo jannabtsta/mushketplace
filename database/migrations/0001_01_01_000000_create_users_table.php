@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-
+ 
             $table->string('first_name');
             $table->string('middle_name')->nullable();
             $table->string('last_name');
@@ -32,14 +32,8 @@ return new class extends Migration
             $table->string('province')->nullable();
             $table->date('birth_day')->nullable();
 
-            //another table
-            $table->string('business_harvested_day')->nullable();
-            $table->string('business_name')->nullable();
-            $table->string('business_address')->nullable();
-            $table->string('business_contact_no')->nullable();
-            $table->decimal('min_qty')->nullable(); //so that admin can determine whether that specific farmer can accommodate big orders
-            $table->decimal('max+qty')->nullable();
 
+          
             $table->string('plate_no')->nullable();
             $table->string('motor_model')->nullable();
             $table->string('motor_color')->nullable();
@@ -50,18 +44,10 @@ return new class extends Migration
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
+            $table->id();
+            $table->string('email')->index();
             $table->string('token');
             $table->timestamp('created_at')->nullable();
-        });
-
-        Schema::create('sessions', function (Blueprint $table) {
-            $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
-            $table->string('ip_address', 45)->nullable();
-            $table->text('user_agent')->nullable();
-            $table->longText('payload');
-            $table->integer('last_activity')->index();
         });
     }
 

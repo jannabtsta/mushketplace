@@ -13,10 +13,9 @@ return new class extends Migration
     {
         Schema::create('item_masters', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('user_id');
-            $table->foreign('user_id')->references('id')->on('users');
-            $table->decimal('qty')->default(0);
-            $table->decimal('farmer_price')->default(0);
+            $table->string('variant')->nullable();
+            $table->decimal('farmer_price', 18, 6)->default(0);
+             $table->decimal('selling_price', 18, 6)->default(0);
             $table->timestamps();
         });
     }

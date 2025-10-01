@@ -26,7 +26,7 @@ return new class extends Migration
         );
 
         $role =  Role::create(['name' => 'Admin']);
-        Role::create(['name' => 'Farmer']);
+        
         Role::create(['name' => 'Rider']);
         Role::create(['name' => 'User']);
 

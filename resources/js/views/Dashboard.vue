@@ -1,29 +1,12 @@
 <script setup>
-
-import StatsWidget from '@/components/dashboard/StatsWidget.vue';
-
-
-import { ref } from "vue";
-import Dialog from "primevue/dialog";
 import Button from "primevue/button";
-import Dropdown from "primevue/dropdown";
-import InputText from "primevue/inputtext";
-import Password from "primevue/password";
+import { useRouter } from "vue-router";
 
-const showAuthDialog = ref(false);
-const activeTab = ref("login");
+const router = useRouter();
 
-const accountTypes = ["Consumer", "Administrator", "Rider"];
-const selectedType = ref("Consumer");
-
-const email = ref("");
-const password = ref("");
-
-// open dialog when clicking buttons
-const openDialog = (type) => {
-  selectedType.value = type;
-  showAuthDialog.value = true;
-  activeTab.value = "login";
+// Redirect function
+const redirectToLogin = (role) => {
+  router.push({ name: 'login', state: { role } });
 };
 </script>
 
@@ -45,8 +28,11 @@ const openDialog = (type) => {
         <p class="mb-4 text-gray-600">
           Browse and order fresh oyster mushrooms delivered to your door
         </p>
-        <Button label="Start Shopping" class="w-full bg-orange-600 border-none"
-          @click="openDialog('Consumer')" />
+        <Button 
+          label="Start Shopping" 
+          class="w-full bg-orange-600 border-none"
+          @click="redirectToLogin('Consumer')" 
+        />
       </div>
 
       <!-- Admin -->
@@ -55,8 +41,11 @@ const openDialog = (type) => {
         <p class="mb-4 text-gray-600">
           Manage inventory, orders, and delivery assignments
         </p>
-        <Button label="Admin Access" class="w-full bg-orange-600 border-none"
-          @click="openDialog('Administrator')" />
+        <Button 
+          label="Admin Access" 
+          class="w-full bg-orange-600 border-none"
+          @click="redirectToLogin('Administrator')" 
+        />
       </div>
 
       <!-- Riders -->
@@ -65,49 +54,13 @@ const openDialog = (type) => {
         <p class="mb-4 text-gray-600">
           Manage deliveries and update order status
         </p>
-        <Button label="Rider Login" class="w-full bg-orange-600 border-none"
-          @click="openDialog('Rider')" />
+        <Button 
+          label="Rider Login" 
+          class="w-full bg-orange-600 border-none"
+          @click="redirectToLogin('Rider')" 
+        />
       </div>
     </div>
-
-    <!-- Auth Dialog -->
-    <Dialog v-model:visible="showAuthDialog" modal header="Welcome Back" class="w-96 rounded-xl">
-      <!-- Tabs -->
-      <div class="flex justify-around mb-4">
-        <button
-          class="px-4 py-2 rounded-t-lg font-semibold"
-          :class="activeTab === 'login' ? 'bg-orange-600 text-white' : 'bg-gray-200'"
-          @click="activeTab = 'login'"
-        >
-          Login
-        </button>
-        <button
-          class="px-4 py-2 rounded-t-lg font-semibold"
-          :class="activeTab === 'register' ? 'bg-orange-600 text-white' : 'bg-gray-200'"
-          @click="activeTab = 'register'"
-        >
-          Register
-        </button>
-      </div>
-
-      <!-- Login Form -->
-      <div v-if="activeTab === 'login'">
-        <Dropdown v-model="selectedType" :options="accountTypes" placeholder="Account Type" class="w-full mb-3" />
-        <InputText v-model="email" placeholder="Email" class="w-full mb-3" />
-        <Password v-model="password" placeholder="Password" class="w-full mb-3" toggleMask />
-        <Button label="Sign In" class="w-full bg-orange-600 border-none" />
-      </div>
-
-      <!-- Register Form -->
-      <div v-else>
-        <Dropdown v-model="selectedType" :options="accountTypes" placeholder="Account Type" class="w-full mb-3" />
-        <InputText placeholder="Full Name" class="w-full mb-3" />
-        <InputText placeholder="Email" class="w-full mb-3" />
-        <Password placeholder="Password" class="w-full mb-3" toggleMask />
-        <Password placeholder="Confirm Password" class="w-full mb-3" toggleMask />
-        <Button label="Create Account" class="w-full bg-orange-600 border-none" />
-      </div>
-    </Dialog>
   </div>
 </template>
 

@@ -5,6 +5,7 @@ import { ref } from 'vue';
 const email = ref('');
 const password = ref('');
 const checked = ref(false);
+
 </script>
 
 <template>
@@ -34,6 +35,7 @@ const checked = ref(false);
                             <span class="font-medium no-underline ml-2 text-right cursor-pointer text-primary">Forgot password?</span>
                         </div>
                         <Button label="Log In" class="w-full" as="router-link" to="/"></Button>
+                        <p class="text-center text-gray-600 mt-4"><router-link to="/register" class="text-orange-600 hover:underline"> Don’t have an account? Register here.</router-link></p>
                     </div>
                 </div>
             </div>

@@ -42,7 +42,8 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only // what could be edited
-        $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day', 'business_name', 'business_address', 'business_contact_no']);
+        $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day','role',
+        'status']);
 
         return response()->json(['message' => $this->repo->store($input)], 200);
     }
@@ -62,7 +63,8 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only
-        $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day', 'business_name', 'business_address', 'business_contact_no']);
+        $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day','role',
+        'status']);
 
         return response()->json(['message' => $this->repo->update($input, $id)], 200);
     }

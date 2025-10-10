@@ -13,8 +13,12 @@ return new class extends Migration
     {
         Schema::create('request_orders', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('user_id');
-            $table->foreign('user_id')->references('id')->on('users');
+           $table->unsignedBigInteger('user_id');
+            $table->foreign('user_id')
+                  ->references('user_id')
+                  ->on('users')
+                  ->onDelete('cascade');
+                  
             $table->decimal('qty', 18, 6)->default(0);
             $table->decimal('total_price', 18, 6)->default(0);
             $table->tinyInteger('status')->default(0);// 0 for pending, 1 for accepted, 2 for picked, 3 for delivered, 4 for cancelled

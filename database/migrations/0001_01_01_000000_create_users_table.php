@@ -15,8 +15,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('file_path')->nullable();
+            $table->id('user_id');
+            
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
@@ -32,13 +32,8 @@ return new class extends Migration
             $table->string('province')->nullable();
             $table->date('birth_day')->nullable();
 
-
+            $table->string('role');
           
-            $table->string('plate_no')->nullable();
-            $table->string('motor_model')->nullable();
-            $table->string('motor_color')->nullable();
-            $table->string('license_no')->nullable();
-            $table->tinyInteger('status')->default(0); // 0 for pending, 1 for active, 2 for inactive, 3 for banned
             $table->rememberToken();
             $table->timestamps();
         });

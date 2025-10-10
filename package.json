@@ -26,6 +26,7 @@
     "dependencies": {
         "@primeuix/themes": "^1.0.0",
         "chart.js": "3.3.2",
+        "firebase": "^12.4.0",
         "pinia": "^3.0.3",
         "pinia-plugin-persistedstate": "^4.4.1",
         "primeicons": "^7.0.0",

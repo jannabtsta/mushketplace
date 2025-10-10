@@ -69,13 +69,24 @@ const router = createRouter({
         {
             path: '/register',
             name: 'register',
-            component: () => import('@/views/Register.vue')
+            component: () => import('@/views/register/Register.vue')
         },
+       {
+            path: '/final-registration',
+            name: 'final-register',
+            component: () => import('@/views/register/Registration.vue')
+         },
         {
-            path: '/registration',
-            name: 'registration',
-            component: () => import('@/views/Registration.vue')
+            path: '/register/final-register-consumer',
+            name: 'finalRegisterConsumer',
+            component: () => import('@/views/register/FinalRegisterConsumer.vue')
         },
+          {
+            path: '/register/final/final-register-rider',
+            name: 'finalRegisterRider',
+            component: () => import('@/views/register/FinalRegisterRider.vue')
+        },
+          
         {
             path: '/userprofile',
             name: 'userprofile',

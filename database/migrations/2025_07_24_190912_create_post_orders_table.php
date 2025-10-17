@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('post_orders', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('request_order_id');
-            $table->foreign('request_order_id')->references('id')->on('request_orders');
+            //$table->unsignedBigInteger('request_order_id');
+            //$table->foreign('request_order_id')->references('id')->on('request_orders');
          
 
             $table->decimal('qty', 18, 6)->default(0);

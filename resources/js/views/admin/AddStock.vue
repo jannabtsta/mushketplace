@@ -1,74 +1,96 @@
-    <script setup>
-import { ref } from 'vue'
-import apiClient from '@/axios.js';
-import InputNumber from 'primevue/inputnumber'
-import Button from 'primevue/button'
-import Select from 'primevue/select';
+<script setup>
+import { ref } from 'vue';
+import axios from 'axios';
+import { useToast } from 'primevue/usetoast';
 
-const form=ref({
-  qty: '',
-  variant: '',
-  total_sales: ''
-});
+const toast = useToast();
 
-const message = ref('')
+const qty = ref('');
+const variant = ref('');
+const total_sales = ref('');
+//const item_id = ref('');
+//const farmer_id = ref('');
+const loading = ref(false);
 
-
-const variantoption = [
-  { name: 'White' },
-  { name: 'Brown' }
-]
-
-
-
-
-// method
-const saveHarvest = async () => {
+const addStock = async () => {
   try {
+    loading.value = true;
 
-    const res = await apiClient.post('/harvest', form.value);
-    console.log(res.data);
-    message.value = res.data.message || 'Saved!'
-  } catch (err) {
-    if (err.response?.status === 422) {
-      message.value = Object.values(err.response.data.errors).flat().join(', ')
+    const response = await axios.post('http://127.0.0.1:8000/api/stocks', {
+      qty: qty.value,
+      variant: variant.value,
+      total_sales: total_sales.value,
+      //item_id: item_id.value,
+      //farmer_detail_id: farmer_id.value,
+    });
+
+    toast.add({ severity: 'success', summary: 'Success', detail: response.data.message, life: 3000 });
+    
+    // Reset inputs
+    qty.value = '';
+    variant.value = '';
+    total_sales.value = '';
+    //item_id.value = '';
+    //farmer_id.value = '';
+  } catch (error) {
+    if (error.response?.status === 422) {
+      toast.add({
+        severity: 'error',
+        summary: 'Validation Error',
+        detail: Object.values(error.response.data.errors).flat().join(', '),
+        life: 4000,
+      });
     } else {
-      message.value = 'Error occurred.'
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: 'Failed to add stock. Please try again.',
+        life: 4000,
+      });
     }
+  } finally {
+    loading.value = false;
   }
-}
+};
 </script>
 
-
 <template>
-  <div class="p-6 max-w-md mx-auto">
-    <div class="card shadow-md p-6 rounded-lg bg-white dark:bg-surface-900">
-      <h2 class="font-semibold text-xl mb-4 text-surface-900 dark:text-surface-0">Add Harvest</h2>
-      <InputGroup class="mb-6">
-        <InputNumber v-model="form.qty" showButtons mode="decimal" class="w-full mb-6" inputClass="w-full"
-          placeholder="Input Quantity" />
-        <InputGroupAddon>
-          <i>kg</i>
-        </InputGroupAddon>
-      </InputGroup>
-      <Select v-model="form.variant" :options="variantoption" optionLabel="name" optionValue="name"
-        placeholder="Select Variant" inputClass="w-full" class="w-full md:w-56 mb-5" />
-      <InputGroup class="mb-6">
-        <InputGroupAddon>
-          <i>₱</i>
-        </InputGroupAddon>
-        <InputNumber v-model="form.total_sales" showButtonsmode="decimal" placeholder="Total Sales" class="w-full" />
-      </InputGroup>
+  <div class="p-6 max-w-xl mx-auto bg-white rounded-2xl shadow-md mt-10">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Add Stock</h2>
 
-      <div class="flex flex-col gap-4">
-        <Button type="submit" @click="saveHarvest" severity="secondary"
-          label="Submit" raised class="w-full" />
-
+    <div class="space-y-4">
+      <div>
+        <label class="block text-gray-700 font-medium mb-2">Quantity (kg)</label>
+        <input v-model="qty" type="number" class="w-full p-2 border rounded-md" placeholder="Enter quantity" />
       </div>
+
+      <div>
+        <label class="block text-gray-700 font-medium mb-2">Variant</label>
+        <input v-model="variant" type="text" class="w-full p-2 border rounded-md" placeholder="e.g., White Oyster" />
+      </div>
+
+      <div>
+        <label class="block text-gray-700 font-medium mb-2">Total Sales (₱)</label>
+        <input v-model="total_sales" type="number" class="w-full p-2 border rounded-md" placeholder="Enter total sales" />
+      </div>
+
+    <!--<div>
+        <label class="block text-gray-700 font-medium mb-2">Farmer ID</label>
+        <input v-model="farmer_id" type="number" class="w-full p-2 border rounded-md" placeholder="Enter farmer ID" />
+      </div>
+
+      <div>
+        <label class="block text-gray-700 font-medium mb-2">Item ID</label>
+        <input v-model="item_id" type="number" class="w-full p-2 border rounded-md" placeholder="Enter item ID" />
+      </div> -->
+
+      <button
+        :disabled="loading"
+        @click="addStock"
+        class="w-full bg-green-600 text-white font-semibold py-2 rounded-md hover:bg-green-700 disabled:bg-gray-400"
+      >
+        {{ loading ? 'Saving...' : 'Add Stock' }}
+      </button>
     </div>
-
-
   </div>
 </template>
-
-<style scoped></style>

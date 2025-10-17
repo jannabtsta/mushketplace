@@ -13,18 +13,14 @@ return new class extends Migration
     {
         Schema::create('consumers', function (Blueprint $table) {
             $table->id('consumer_id');
-            $table->unsignedBigInteger('user_id');
-            $table->foreign('user_id')
-                  ->references('user_id')
-                  ->on('users')
-                  ->onDelete('cascade');
+            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
                   
             $table->string('delivery_address')->nullable();
             $table->timestamps();
 
            
 
-        });
+        }); 
     }
 
     /**

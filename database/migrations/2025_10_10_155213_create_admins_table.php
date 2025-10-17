@@ -13,11 +13,7 @@ return new class extends Migration
     {
         Schema::create('admins', function (Blueprint $table) {
             $table->id('admin_id');
-            $table->unsignedBigInteger('user_id');
-            $table->foreign('user_id')
-                  ->references('user_id')
-                  ->on('users')
-                  ->onDelete('cascade');
+            
 
             $table->string('username');
             $table->string('role_level')->nullable(); // e.g. superadmin, staff

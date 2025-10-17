@@ -1,72 +1,89 @@
 <script setup>
+import apiClient from '@/axios.js';
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
 import { ref, onMounted } from 'vue';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
-import axios from 'axios';
 import { useRouter, useRoute } from 'vue-router';
 
 const router = useRouter();
 const route = useRoute();
 
-// Form data
+// ✅ Form data
 const form = ref({
-    email: '',
-    password: '',
-    password_confirmation: '',
-    first_name: '',
-    middle_name: '',
-    last_name: '',
-    contact_no: '',
-    address: '',
-    barangay: '',
-    municipality: '',
-    province: '',
-    birth_day: '',
-    role: null
+  email: '',
+  password: '',
+  password_confirmation: '',
+  first_name: '',
+  middle_name: '',
+  last_name: '',
+  contact_no: '',
+  address: '',
+  barangay: '',
+  municipality: '',
+  province: '',
+  birth_day: '',
+  role: null,
+  status: 'pending',
 });
 
-onMounted(() => {
-    // Prefill email from query param
-    form.value.email = route.query.email || '';
-});
-
+const message = ref('');
 const checked = ref(false);
 
 const roles = ref([
-    { label: 'Farmer', value: 'farmer' },
-    { label: 'Consumer', value: 'consumer' },
-    { label: 'Admin', value: 'admin' },
-    { label: 'Rider', value: 'rider' }
+  { label: 'Consumer', value: 'consumer' },
+  { label: 'Rider', value: 'rider' },
 ]);
 
-const registerUser = async () => {
-    try {
-        const res = await axios.post('http://127.0.0.1:8000/api/register', form.value);
-        const { user_id, role } = res.data.data;
+onMounted(() => {
+  form.value.email = route.query.email || '';
+});
 
-        // Redirect to role-specific registration page
-        switch (role) {
-          
-            case 'consumer':
-                router.push({ name: 'finalRegisterConsumer', params: { user_id } });
-                break;
-            case 'rider':
-                router.push({ name: 'RiderExtraForm', params: { user_id } });
-                break;
-         
-        }
-    } catch (err) {
-         if (err.response && err.response.status === 422) {
-    const errors = err.response.data.errors;
-    // Display errors in your template
-    console.log(errors);
+// ✅ Register function
+const registerUser = async () => {
+  try {
+    const res = await apiClient.post("http://127.0.0.1:8000/api/register", form.value);
+
+    console.log("📦 Register response:", res.data);
+
+    const data = res.data?.data;
+    if (!data) {
+      console.error("❌ No data returned from API");
+      message.value = "Unexpected server response. Please try again.";
+      return;
     }
+
+    // ✅ Extract values exactly as your backend returns them
+    const token = data.token;
+    const userId = data.user_id;
+    const role = data.role;
+
+    // ✅ Save to localStorage
+    if (token) localStorage.setItem("token", token);
+    if (userId) localStorage.setItem("user_id", userId);
+
+    // ✅ Route based on role
+    if (role === "consumer") {
+      router.push({ name: "finalRegisterConsumer" });
+    } else if (role === "rider") {
+      router.push({ name: "finalRegisterRider" });
+    } else {
+      router.push({ name: "home" });
+    }
+
+  } catch (err) {
+    console.error("❌ Registration error:", err.response?.data || err);
+    message.value =
+      err.response?.data?.message ||
+      Object.values(err.response?.data?.errors || {}).flat().join(", ") ||
+      "Something went wrong.";
+  }
 };
-};
+    
 </script>
+
 
 <template>
     <FloatingConfigurator />
@@ -133,6 +150,7 @@ const registerUser = async () => {
                             </div>
 
                             <Button label="Sign Up" class="w-full" @click="registerUser" />
+                            <p class="mt-4 text-center text-sm text-gray-600">{{ message }}</p>
                         </div>
                     </div>
                 </div>

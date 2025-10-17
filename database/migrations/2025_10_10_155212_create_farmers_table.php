@@ -13,11 +13,7 @@ return new class extends Migration
     {
         Schema::create('farmers', function (Blueprint $table) {
             $table->id('farmer_id');
-              $table->unsignedBigInteger('user_id');
-            $table->foreign('user_id')
-                  ->references('user_id')
-                  ->on('users')
-                  ->onDelete('cascade');
+             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
 
             $table->string('business_name');
             $table->string('business_address');

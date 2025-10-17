@@ -22,25 +22,40 @@ class AuthController extends Controller
         $this->repo = $repo;
     }
     public function login(Request $request)
-    {
-        //variable to get the data without repeating the code
-        $data = $request->all();
+{
+    $data = $request->all();
 
-        //validation of the data
-        $validator = Validator::make($data, [
-            'email' => 'required|email',
-            'password' => 'required|string|min:8',
-        ]);
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
-        }
-        //to filter what the system will get only
-        $input = Arr::only($data, ['email', 'password']);
+    $validator = Validator::make($data, [
+        'email' => 'required|email',
+        'password' => 'required|string|min:8',
+    ]);
 
-        return response()->json(['message' => $this->repo->login($input)], 200);
+    if ($validator->fails()) {
+        return response()->json(['errors' => $validator->errors()], 422);
     }
 
-   
+    $user = User::where('email', $data['email'])->first();
+
+    if (!$user || !Hash::check($data['password'], $user->password)) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Invalid credentials'
+        ], 401);
+    }
+
+    // ✅ Create token
+    $token = $user->createToken('auth_token')->plainTextToken;
+
+    return response()->json([
+        'status' => 'success',
+        'message' => 'Login successful',
+        'data' => [
+            'user_id' => $user->id,
+            'role' => $user->role,
+            'token' => $token
+        ]
+    ], 200);
+}
 
 public function register(Request $request)
     {
@@ -70,6 +85,7 @@ public function register(Request $request)
 
         try {
             $user = User::create([
+                 'name' => $data['first_name'] . ' ' . $data['last_name'],
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'first_name' => $data['first_name'],
@@ -85,12 +101,15 @@ public function register(Request $request)
                 'email_verified_at' => now(),
             ]);
 
+            $token = $user->createToken('auth_token')->plainTextToken;
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'User registered successfully',
                 'data' => [
-                    'user_id' => $user->id,
-                    'role' => $user->role
+                    'user_id' => $user->id, 
+                    'role' => $user->role,
+                    'token' => $token
                 ]
             ], 200);
 
@@ -101,25 +120,110 @@ public function register(Request $request)
             ], 500);
         }
 
-         if ($data['user_type'] == 'consumer') {
-        Consumer::create([
-            'user_id' => $user->id,
-            'delivery_address' => $data['delivery_address'],
-           
-        ]);
-    } elseif ($data['user_type'] == 'rider') {
-        Rider::create([
-            'user_id' => $user->id,
-            'vehicle_model' => $data['vehicle_model'],
-            'vehicle_type' => $data['vehicle_type'],
-            'vehicle_color' => $data['vehicle_color'],
-            'license_number' => $data['license_number'],
-            'status' => $data['status'],
-            'ref_code' => $data['ref_code'],
        
-        ]);
-    }
 
     return response()->json(['status' => 'success', 'message' => 'Registered successfully']);
     }
+
+    public function finalRegisterConsumer(Request $request)
+{
+    try {
+        // ✅ Get authenticated user (requires Sanctum token)
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User not authenticated'
+            ], 401);
+        }
+
+        // ✅ Validate only the delivery address (user_id not needed anymore)
+        $validator = Validator::make($request->all(), [
+            'delivery_address' => 'required|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // ✅ Create consumer using the authenticated user
+        $consumer = Consumer::create([
+            'user_id' => $user->id, // use 'user_id' column since your users table uses this
+            'delivery_address' => $request->delivery_address,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Consumer registered successfully',
+            'data' => $consumer
+        ], 201);
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage()
+        ], 500);
+    }
+}
+
+
+    public function finalRegisterRider(Request $request)
+    {
+       
+  try {
+        // ✅ Get authenticated user (requires Sanctum token)
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User not authenticated'
+            ], 401);
+        }
+
+        // ✅ Validate only the delivery address (user_id not needed anymore)
+       $validator = Validator::make($request->all(), [
+            'vehicle_type' => 'required|string|max:255',
+            'vehicle_model' => 'required|string|max:255',
+            'vehicle_color' => 'required|string|max:255',
+            'license_no' => 'required|string|max:255',
+            'ref_code' => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // ✅ Create consumer using the authenticated user
+        $rider = Rider::create([
+                 'user_id' => $user->id,
+                'vehicle_type' => $request['vehicle_type'],
+                'vehicle_model' => $request['vehicle_model'],
+                'vehicle_color' => $request['vehicle_color'],
+                'license_no' => $request['license_no'],
+                'status' => 0,
+                'ref_code' => $request['ref_code'] ?? null
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Rider registered successfully',
+            'data' => $rider
+        ], 201);
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage()
+        ], 500);
+    }
+
+}
 }

@@ -27,7 +27,7 @@ class User extends Authenticatable
      */
 
     protected $table = 'users';
-    protected $primaryKey = 'user_id';
+      
     protected $guarded = [];
 
      // Relationships (optional, keep if you’ll use them)
@@ -35,7 +35,7 @@ class User extends Authenticatable
     public function farmer() { return $this->hasOne(Farmer::class, 'farmer_id'); }
     public function rider() { return $this->hasOne(Rider::class, 'rider_id'); }
     public function admin() { return $this->hasOne(Admin::class, 'admin_id'); }
-    public function loginLogs() { return $this->hasMany(LoginLog::class, 'user_id'); }
+    public function loginLogs() { return $this->hasMany(LoginLog::class, 'id'); }
     protected $hidden = [
         'password',
         'remember_token',

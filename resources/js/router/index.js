@@ -47,7 +47,7 @@ const router = createRouter({
                 {
                     path: '/admin/addstock',
                     name: 'addstock',
-                    component: () => import('@/views/admin/AdminOrderReceived.vue')
+                    component: () => import('@/views/admin/AddStock.vue')
                 },
                 {
                     path: '/admin/farmerorderpost',

@@ -1,47 +1,95 @@
 <script setup>
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import axios from 'axios';
 
 const email = ref('');
 const password = ref('');
 const checked = ref(false);
+const router = useRouter();
+const errorMessage = ref('');
 
+const loginUser = async () => {
+  try {
+    const res = await axios.post('http://127.0.0.1:8000/api/login', {
+      email: email.value,
+      password: password.value,
+    });
+
+    console.log("✅ Login response:", res.data);
+
+    const data = res.data.data;
+    if (data?.token) localStorage.setItem('token', data.token);
+    if (data?.user_id) localStorage.setItem('user_id', data.user_id);
+
+    // Redirect based on role
+    switch (data.role) {
+      case 'consumer':
+        router.push({ name: 'preorder' });
+        break;
+      case 'rider':
+        router.push({ name: 'riderDashboard' });
+        break;
+      
+      case 'admin':
+        router.push({ name: 'adminDashboard' });
+        break;
+      default:
+        router.push('/');
+    }
+
+  } catch (err) {
+    console.error("❌ Login failed:", err.response?.data || err);
+    errorMessage.value = err.response?.data?.message || "Invalid email or password.";
+  }
+};
 </script>
 
+
 <template>
-    <FloatingConfigurator />
-    <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden">
-        <div class="flex flex-col items-center justify-center">
-            <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
-                <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
-                    <div class="text-center mb-8">
-                        <h2>🍄</h2>
-                        <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Welcome to Mushketplace!</div>
-                        <span class="text-muted-color font-medium">Sign in to continue</span>
-                    </div>
+  <FloatingConfigurator />
+  <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden">
+    <div class="flex flex-col items-center justify-center">
+      <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
+        <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
+          <div class="text-center mb-8">
+            <h2>🍄</h2>
+            <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Welcome to Mushketplace!</div>
+            <span class="text-muted-color font-medium">Sign in to continue</span>
+          </div>
 
-                    <div>
-                        <label for="email1" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email</label>
-                        <InputText id="email1" type="text" placeholder="Email address" class="w-full md:w-[30rem] mb-8" v-model="email" />
+          <div>
+            <label for="email1" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email</label>
+            <InputText id="email1" type="text" placeholder="Email address" class="w-full md:w-[30rem] mb-8" v-model="email" />
 
-                        <label for="password1" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Password</label>
-                        <Password id="password1" v-model="password" placeholder="Password" :toggleMask="true" class="mb-4" fluid :feedback="false"></Password>
+            <label for="password1" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Password</label>
+            <Password id="password1" v-model="password" placeholder="Password" :toggleMask="true" class="mb-4" fluid :feedback="false"></Password>
 
-                        <div class="flex items-center justify-between mt-2 mb-8 gap-8">
-                            <div class="flex items-center">
-                                <Checkbox v-model="checked" id="rememberme1" binary class="mr-2"></Checkbox>
-                                <label for="rememberme1">Remember me</label>
-                            </div>
-                            <span class="font-medium no-underline ml-2 text-right cursor-pointer text-primary">Forgot password?</span>
-                        </div>
-                        <Button label="Log In" class="w-full" as="router-link" to="/"></Button>
-                        <p class="text-center text-gray-600 mt-4"><router-link to="/register" class="text-orange-600 hover:underline"> Don’t have an account? Register here.</router-link></p>
-                    </div>
-                </div>
+            <div class="flex items-center justify-between mt-2 mb-8 gap-8">
+              <div class="flex items-center">
+                <Checkbox v-model="checked" id="rememberme1" binary class="mr-2"></Checkbox>
+                <label for="rememberme1">Remember me</label>
+              </div>
+              <span class="font-medium no-underline ml-2 text-right cursor-pointer text-primary">Forgot password?</span>
             </div>
+
+            <Button label="Log In" class="w-full" @click="loginUser"></Button>
+
+            <p class="text-center text-gray-600 mt-4">
+              <router-link to="/register" class="text-orange-600 hover:underline">
+                Don’t have an account? Register here.
+              </router-link>
+            </p>
+
+            <p v-if="errorMessage" class="text-red-600 mt-3 text-center">{{ errorMessage }}</p>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 </template>
+
 
 <style scoped>
 .pi-eye {

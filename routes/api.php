@@ -8,8 +8,7 @@ Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'lo
 Route::post('/register', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
 Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
 Route::post('/registration', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
-Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
-Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
+
 Route::post('/final-register', [App\Http\Controllers\Api\User\UserController::class, 'store']);
 Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'sendOTP']);
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);

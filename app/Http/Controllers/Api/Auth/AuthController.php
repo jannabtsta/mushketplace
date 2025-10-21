@@ -6,6 +6,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\Api\Auth\AuthRepository;
 use App\Models\User;
@@ -22,41 +23,26 @@ class AuthController extends Controller
         $this->repo = $repo;
     }
     public function login(Request $request)
-{
-    $data = $request->all();
+    {
+        $user = User::where('email', $request->email)
+                    ->where('password', $request->password)
+                    ->first();
 
-    $validator = Validator::make($data, [
-        'email' => 'required|email',
-        'password' => 'required|string|min:8',
-    ]);
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid credentials',
+            ], 401);
+        }
 
-    if ($validator->fails()) {
-        return response()->json(['errors' => $validator->errors()], 422);
-    }
+        $token = $user->createToken('auth_token')->plainTextToken;
 
-    $user = User::where('email', $data['email'])->first();
-
-    if (!$user || !Hash::check($data['password'], $user->password)) {
         return response()->json([
-            'status' => 'error',
-            'message' => 'Invalid credentials'
-        ], 401);
+            'status' => 'success',
+            'user' => $user,
+            'token' => $token,
+        ]);
     }
-
-    // ✅ Create token
-    $token = $user->createToken('auth_token')->plainTextToken;
-
-    return response()->json([
-        'status' => 'success',
-        'message' => 'Login successful',
-        'data' => [
-            'user_id' => $user->id,
-            'role' => $user->role,
-            'token' => $token
-        ]
-    ], 200);
-}
-
 public function register(Request $request)
     {
         $data = $request->all();

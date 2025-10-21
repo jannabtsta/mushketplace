@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('item_masters', function (Blueprint $table) {
             $table->id();
-            $table->string('variant')->nullable();
+            $table->string('name')->nullable();
             $table->decimal('farmer_price', 18, 6)->default(0);
              $table->decimal('selling_price', 18, 6)->default(0);
             $table->timestamps();

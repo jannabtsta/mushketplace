@@ -1,50 +1,55 @@
-<script setup>
-import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
-import axios from 'axios';
 
-const email = ref('');
-const password = ref('');
-const checked = ref(false);
-const router = useRouter();
-const errorMessage = ref('');
 
-const loginUser = async () => {
-  try {
-    const res = await axios.post('http://127.0.0.1:8000/api/login', {
-      email: email.value,
-      password: password.value,
-    });
+<script>
+import axios from "axios";
 
-    console.log("✅ Login response:", res.data);
+export default {
+  name: "Login",
+  data() {
+    return {
+      email: "",
+      password: "",
+      errorMessage: "",
+    };
+  },
+  methods: {
+    async loginUser() {
+      this.errorMessage = "";
+      try {
+        const response = await axios.post("http://127.0.0.1:8000/api/login", {
+          email: this.email,
+          password: this.password,
+        });
 
-    const data = res.data.data;
-    if (data?.token) localStorage.setItem('token', data.token);
-    if (data?.user_id) localStorage.setItem('user_id', data.user_id);
+        if (response.data.status === "success") {
+          localStorage.setItem("token", response.data.token);
+          localStorage.setItem("user", JSON.stringify(response.data.user));
 
-    // Redirect based on role
-    switch (data.role) {
-      case 'consumer':
-        router.push({ name: 'preorder' });
-        break;
-      case 'rider':
-        router.push({ name: 'riderDashboard' });
-        break;
-      
-      case 'admin':
-        router.push({ name: 'adminDashboard' });
-        break;
-      default:
-        router.push('/');
-    }
+          alert("Login successful!");
 
-  } catch (err) {
-    console.error("❌ Login failed:", err.response?.data || err);
-    errorMessage.value = err.response?.data?.message || "Invalid email or password.";
-  }
+          // Example redirect based on role
+          if (response.data.user.role === "admin") {
+            this.$router.push("/admin-dashboard");
+          } else if (response.data.user.role === "farmer") {
+            this.$router.push("/farmer-dashboard");
+          } else if (response.data.user.role === "rider") {
+            this.$router.push("/rider-dashboard");
+          } else {
+            this.$router.push("/home");
+          }
+        }
+      } catch (error) {
+        console.error(error);
+        this.errorMessage =
+          error.response?.data?.message || "Login failed. Please try again.";
+      }
+    },
+  },
 };
 </script>
+
+
+
 
 
 <template>

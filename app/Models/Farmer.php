@@ -6,5 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Farmer extends Model
 {
-    //
+    protected $primaryKey = 'farmer_id';
+
+    protected $fillable = [
+        'user_id',
+        'business_name',
+        'business_address',
+        'barangay',
+        'municipality',
+        'province',
+        'business_contact_no',
+        'min_qty',
+        'max_qty',
+    ];
 }

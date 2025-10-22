@@ -1,6 +1,6 @@
 <script setup>
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
@@ -9,10 +9,30 @@ import Toast from 'primevue/toast';
 import FileUpload from 'primevue/fileupload';
 import Button from 'primevue/button';
 
+import request from '@/utils/request';
+import { useAuthStore } from '@/stores/useAuthStore.js';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const authStore = useAuthStore();
+
+// Fields
+const userId = ref(null);
+const first_name = ref('');
+const middle_name = ref('');
+const last_name = ref('');
 const email = ref('');
-const address = ref('');
-const contact_num = ref('');
 const role = ref(null);
+const contact_no = ref('');
+const address = ref('');
+const barangay = ref('');
+const municipality = ref('');
+const province = ref('');
+const birth_day = ref('');
+const business_name = ref('');
+const business_address = ref('');
+const business_contact_no = ref('');
+
 const checked = ref(false);
 
 const roles = ref([
@@ -22,9 +42,95 @@ const roles = ref([
 ]);
 
 function onAdvancedUpload(event) {
-    // Implement your upload logic here
     console.log('Upload event:', event);
 }
+
+async function loadUser() {
+    try {
+        // Try to fetch authenticated user from API
+        const { data } = await request.get('/user');
+
+        // Response shape may vary (raw user object or wrapped). Normalize.
+        let u = data;
+        if (data?.data) u = data.data;
+        if (data?.message) u = data.message;
+        if (u?.user) u = u.user;
+
+        if (!u || !u.id) {
+            // Not authenticated - redirect to login
+            router.push({ name: 'login' });
+            return;
+        }
+
+        userId.value = u.id;
+        first_name.value = u.first_name || '';
+        middle_name.value = u.middle_name || '';
+        last_name.value = u.last_name || '';
+        email.value = u.email || '';
+        role.value = u.role || '';
+        contact_no.value = u.contact_no || u.contact_number || '';
+        address.value = u.address || '';
+        barangay.value = u.barangay || '';
+        municipality.value = u.municipality || '';
+        province.value = u.province || '';
+        birth_day.value = u.birth_day || '';
+        business_name.value = u.business_name || '';
+        business_address.value = u.business_address || '';
+        business_contact_no.value = u.business_contact_no || '';
+
+        // Update authStore and localStorage to ensure latest data
+        try {
+            authStore.set_user(u);
+            localStorage.setItem('user', JSON.stringify(u));
+        } catch (e) {
+            // ignore
+        }
+    } catch (e) {
+        console.error('Failed to load user', e);
+        router.push({ name: 'login' });
+    }
+}
+
+async function saveProfile() {
+    if (!userId.value) return;
+
+    const payload = {
+        role: role.value,
+        email: email.value,
+        first_name: first_name.value,
+        middle_name: middle_name.value,
+        last_name: last_name.value,
+        contact_no: contact_no.value,
+        address: address.value,
+        barangay: barangay.value,
+        municipality: municipality.value,
+        province: province.value,
+        birth_day: birth_day.value,
+        business_name: business_name.value,
+        business_address: business_address.value,
+        business_contact_no: business_contact_no.value
+    };
+
+    try {
+        const url = `api/user/profile/${userId.value}`;
+        const resp = await request.put(url, payload);
+
+        // Normalize response; ProfileController returns {message: 'updated'} on success
+        // Refresh user from server to get current state
+        await loadUser();
+
+        // Notify other components
+        window.dispatchEvent(new Event('user-changed'));
+        alert('Profile updated successfully');
+    } catch (err) {
+        console.error('Error updating profile', err);
+        alert('Failed to update profile. See console for details.');
+    }
+}
+
+onMounted(() => {
+    loadUser();
+});
 </script>
 
 <template>
@@ -43,28 +149,44 @@ function onAdvancedUpload(event) {
                         </div>
 
                         <div>
-                            <label for="business_name" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Business Name</label>
-                            <InputText id="business_name" type="text" placeholder="Business Name (if applicable)" class="w-full md:w-[30rem] mb-8" v-model="email" />
+                            <label for="first_name" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">First Name</label>
+                            <InputText id="first_name" type="text" placeholder="First name" class="w-full md:w-[30rem] mb-4" v-model="first_name" />
+
+                            <label for="middle_name" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Middle Name</label>
+                            <InputText id="middle_name" type="text" placeholder="Middle name" class="w-full md:w-[30rem] mb-4" v-model="middle_name" />
+
+                            <label for="last_name" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Last Name</label>
+                            <InputText id="last_name" type="text" placeholder="Last name" class="w-full md:w-[30rem] mb-4" v-model="last_name" />
+
+                            <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email</label>
+                            <InputText id="email" type="text" placeholder="Email" class="w-full md:w-[30rem] mb-4" v-model="email" />
+
+                            <label for="contact_no" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Contact Number</label>
+                            <InputText id="contact_no" type="text" placeholder="Contact Number" class="w-full md:w-[30rem] mb-4" v-model="contact_no" />
 
                             <label for="address" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Address</label>
-                            <InputText id="address" type="text" placeholder="Address" class="w-full md:w-[30rem] mb-8" v-model="address" />
+                            <InputText id="address" type="text" placeholder="Address" class="w-full md:w-[30rem] mb-4" v-model="address" />
 
-                            <label for="contact_num" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Contact Number</label>
-                            <InputText id="contact_num" type="text" placeholder="Contact Number" class="w-full md:w-[30rem] mb-8" v-model="contact_num" />
+                            <label for="barangay" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Barangay</label>
+                            <InputText id="barangay" type="text" placeholder="Barangay" class="w-full md:w-[30rem] mb-4" v-model="barangay" />
 
-                            <div class="card flex justify-center mb-8">
+                            <label for="municipality" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Municipality</label>
+                            <InputText id="municipality" type="text" placeholder="Municipality" class="w-full md:w-[30rem] mb-4" v-model="municipality" />
+
+                            <label for="province" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Province</label>
+                            <InputText id="province" type="text" placeholder="Province" class="w-full md:w-[30rem] mb-4" v-model="province" />
+
+                            <label for="birth_day" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Birth Day</label>
+                            <InputText id="birth_day" type="date" class="w-full md:w-[30rem] mb-4" v-model="birth_day" />
+
+                            <div class="card flex justify-center mb-4">
                                 <Select v-model="role" :options="roles" optionLabel="label" optionValue="value" placeholder="Select Account Type" class="w-full md:w-56" />
                             </div>
 
-                            <div class="flex items-center justify-between mt-2 mb-8 gap-8">
-                                <div class="flex items-center">
-                                    <Checkbox v-model="checked" id="rememberme1" binary class="mr-2" />
-                                    <label for="rememberme1">Remember me</label>
-                                </div>
-                                <span class="font-medium no-underline ml-2 text-right cursor-pointer text-primary"> Forgot password? </span>
+                            <div class="flex gap-4 mt-6">
+                                <Button label="Save Profile" class="p-button-success" @click="saveProfile" />
+                                <Button label="Cancel" class="p-button-secondary" @click="$router.push({ name: 'dashboard' })" />
                             </div>
-
-                            <Button label="Sign In" class="w-full" as="router-link" to="/" />
                         </div>
                     </div>
                 </div>

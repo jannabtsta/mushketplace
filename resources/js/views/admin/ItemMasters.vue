@@ -1,0 +1,98 @@
+<script setup>
+import { ref, onMounted } from 'vue';
+import axios from 'axios';
+import { useToast } from 'primevue/usetoast';
+
+const toast = useToast();
+const items = ref([]);
+const name = ref('');
+const variant = ref('');
+const farmer_price = ref('0');
+const selling_price = ref('0');
+const loading = ref(false);
+
+const loadItems = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+    items.value = res.data;
+  } catch (e) {
+    console.error(e);
+    if (e.response?.status === 401) {
+      toast.add({ severity: 'warn', summary: 'Unauthorized', detail: 'Please log in as admin to manage item masters', life: 4000 });
+    }
+  }
+};
+
+onMounted(loadItems);
+
+const createItem = async () => {
+  try {
+    loading.value = true;
+    const payload = {
+      name: name.value,
+      variant: variant.value,
+      farmer_price: farmer_price.value,
+      selling_price: selling_price.value,
+    };
+  const token = localStorage.getItem('token');
+  if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+  else delete axios.defaults.headers.common['Authorization'];
+
+  const res = await axios.post('http://127.0.0.1:8000/api/user/itemmaster', payload);
+    toast.add({ severity: 'success', summary: 'Created', detail: 'Item master created', life: 3000 });
+    name.value = '';
+    variant.value = '';
+    farmer_price.value = '0';
+    selling_price.value = '0';
+    await loadItems();
+  } catch (err) {
+    console.error(err);
+    if (err.response?.status === 401) {
+      toast.add({ severity: 'warn', summary: 'Unauthorized', detail: 'Please log in as admin', life: 4000 });
+    } else {
+      toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to create item', life: 3000 });
+    }
+  } finally {
+    loading.value = false;
+  }
+};
+</script>
+
+<template>
+  <div class="p-6 max-w-3xl mx-auto bg-white rounded-2xl shadow-md mt-10">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Item Masters</h2>
+
+    <div class="grid grid-cols-1 gap-4 mb-6">
+      <input v-model="name" placeholder="Name" class="p-2 border rounded" />
+      <input v-model="variant" placeholder="Variant" class="p-2 border rounded" />
+      <input v-model="farmer_price" placeholder="Farmer price" type="number" class="p-2 border rounded" />
+      <input v-model="selling_price" placeholder="Selling price" type="number" class="p-2 border rounded" />
+      <button @click="createItem" :disabled="loading" class="bg-blue-600 text-white p-2 rounded">{{ loading ? 'Saving...' : 'Create' }}</button>
+    </div>
+
+    <table class="w-full table-auto">
+      <thead>
+        <tr>
+          <th class="text-left">ID</th>
+          <th class="text-left">Name</th>
+          <th class="text-left">Variant</th>
+          <th class="text-left">Farmer Price</th>
+          <th class="text-left">Selling Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="it in items" :key="it.id">
+          <td>{{ it.id }}</td>
+          <td>{{ it.name }}</td>
+          <td>{{ it.variant }}</td>
+          <td>{{ it.farmer_price }}</td>
+          <td>{{ it.selling_price }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>

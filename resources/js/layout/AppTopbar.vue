@@ -1,8 +1,32 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
 import AppConfigurator from './AppConfigurator.vue';
+import axios from 'axios';
+import { useRouter } from 'vue-router';
 
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
+const router = useRouter();
+
+// Logout: call backend, clear auth state, and notify other components
+async function logout() {
+    try {
+        await axios.get('api/logout');
+    } catch (e) {
+        // ignore server errors
+    }
+
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    if (axios.defaults.headers.common['Authorization']) {
+        delete axios.defaults.headers.common['Authorization'];
+    }
+
+    try {
+        window.dispatchEvent(new Event('user-changed'));
+    } catch (e) {}
+
+    router.push({ name: 'login' });
+}
 </script>
 
 <template>
@@ -12,16 +36,16 @@ const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
                 <i class="pi pi-bars"></i>
             </button>
             <router-link to="/" class="layout-topbar-logo">
-             <img src="@/assets/images/mushketLogo.png" alt="Logo" class="h-16 w-auto" />
+                <img src="@/assets/images/mushketLogo.png" alt="Logo" class="h-16 w-auto" />
 
-                <span>MUSHKETPLACE</span> 
+                <span>MUSHKETPLACE</span>
             </router-link>
         </div>
 
         <div class="layout-topbar-actions">
             <div class="layout-config-menu">
                 <button type="button" class="layout-topbar-action" @click="toggleDarkMode">
-                    <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
+                    <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]" ></i>
                 </button>
                 <div class="relative">
                     <button
@@ -55,6 +79,10 @@ const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
                     <button type="button" class="layout-topbar-action">
                         <i class="pi pi-user"></i>
                         <span>Profile</span>
+                    </button>
+                    <button type="button" class="layout-topbar-action" @click="logout">
+                        <i class="pi pi-sign-out"></i>
+                        <span>Logout</span>
                     </button>
                 </div>
             </div>

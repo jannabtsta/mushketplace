@@ -32,14 +32,16 @@ class ItemMasterController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'qty' => 'required|string|max:255',
-            'farmer_price' => 'required|string|max:255',
+            'name' => 'required|string|max:255',
+            'variant' => 'nullable|string|max:255',
+            'farmer_price' => 'required|numeric',
+            'selling_price' => 'nullable|numeric',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'farmer_price']);
+        $input = Arr::only($data, ['name', 'variant', 'farmer_price', 'selling_price']);
 
         return response()->json(['message' => $this->repo->store($input)], 200);
     }
@@ -51,14 +53,16 @@ class ItemMasterController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'qty' => 'required|string|max:255',
-            'farmer_price' => 'required|string|max:255',
+            'name' => 'required|string|max:255',
+            'variant' => 'nullable|string|max:255',
+            'farmer_price' => 'required|numeric',
+            'selling_price' => 'nullable|numeric',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'farmer_price']);
+        $input = Arr::only($data, ['name', 'variant', 'farmer_price', 'selling_price']);
 
         return response()->json(['message' => $this->repo->update($input, $id)], 200);
     }

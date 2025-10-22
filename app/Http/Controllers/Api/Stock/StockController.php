@@ -32,15 +32,23 @@ class StockController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'qty' => 'required|numeric|max:255', 
-            'variant' => 'required|string|max:255',
-            'total_sales' => 'required|numeric|max:1000000',
+            'qty' => 'required|numeric|min:0.001', 
+            'item_id' => 'required|integer|exists:item_masters,id',
+            // farmer_id will reference the farmer_details table id
+            'farmer_id' => 'nullable|integer|exists:farmer_details,id',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
-        //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'variant','total_sales']);
+        // compute total_sales using item_master.farmer_price
+        $item = \App\Models\ItemMaster::findOrFail($data['item_id']);
+        $qty = (float) $data['qty'];
+        $total_sales = $qty * (float) $item->farmer_price;
+
+        $input = Arr::only($data, ['qty', 'farmer_id', 'item_id']);
+        $input['total_sales'] = $total_sales;
+        // set variant from item master if available
+        $input['variant'] = $item->name ?? $data['variant'] ?? null;
 
         return response()->json(['message' => $this->repo->store($input)], 200);
     }

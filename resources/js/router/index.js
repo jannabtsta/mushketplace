@@ -45,19 +45,47 @@ const router = createRouter({
                     component: () => import('@/views/admin/AdminOrderReceived.vue')
                 },
                 {
+                    path: '/admin/home',
+                    name: 'adminhome',
+                    component: () => import('@/views/admin/AdminHome.vue'),
+                    meta: { requiresAdmin: true }
+                },
+                {
                     path: '/admin/addstock',
                     name: 'addstock',
                     component: () => import('@/views/admin/AddStock.vue')
+                },
+                {
+                    path: '/admin/item-masters',
+                    name: 'itemmasters',
+                    component: () => import('@/views/admin/ItemMasters.vue')
+                },
+                {
+                    path: '/admin/rider-referral',
+                    name: 'riderReferral',
+                    component: () => import('@/views/admin/AddRiderReferral.vue'),
+                    meta: { requiresAdmin: true }
                 },
                 {
                     path: '/admin/farmerorderpost',
                     name: 'farmerorderpost',
                     component: () => import('@/views/admin/FarmerOrderPost.vue')
                 },
+                    {
+                        path: '/admin/farmer-details/add',
+                        name: 'addFarmerDetail',
+                        component: () => import('@/views/admin/AddFarmerDetail.vue')
+                    },
                 {
                     path: '/admin/adminorderstatus',
                     name: 'adminorderstatus',
                     component: () => import('@/views/admin/AdminOrderStatus.vue')
+                }
+                ,
+                {
+                    path: '/rider-dashboard',
+                    name: 'rider-dashboard',
+                    component: () => import('@/views/rider/RiderDashboard.vue')
                 }
             ]
         },
@@ -99,6 +127,22 @@ const router = createRouter({
             component: () => import('@/views/pages/Landing.vue')
         }
     ]
+});
+
+// Global guard to check admin role for routes that require it
+router.beforeEach((to, from, next) => {
+    if (to.meta?.requiresAdmin) {
+        const raw = localStorage.getItem('user');
+        if (!raw) return next({ name: 'login' });
+        try {
+            const user = JSON.parse(raw);
+            if (user.role === 'admin') return next();
+            return next({ name: 'dashboard' });
+        } catch (e) {
+            return next({ name: 'login' });
+        }
+    }
+    return next();
 });
 
 export default router;

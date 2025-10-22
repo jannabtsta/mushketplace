@@ -24,11 +24,23 @@ class AuthController extends Controller
     }
     public function login(Request $request)
     {
-        $user = User::where('email', $request->email)
-                    ->where('password', $request->password)
-                    ->first();
+        $data = $request->only(['email', 'password']);
 
-        if (!$user) {
+        $validator = Validator::make($data, [
+            'email' => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $user = User::where('email', $data['email'])->first();
+
+        if (!$user || !Hash::check($data['password'], $user->password)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invalid credentials',
@@ -37,10 +49,35 @@ class AuthController extends Controller
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
+        // hide sensitive attributes
+        $user->makeHidden(['password', 'remember_token']);
+
+        // determine redirect path based on role (frontend routes)
+        // use routes defined in resources/js/router/index.js
+        switch ($user->role) {
+            case 'admin':
+                $redirect = '/admin/home';
+                break;
+            case 'farmer':
+                $redirect = '/farmer/orderpost';
+                break;
+            case 'rider':
+                $redirect = '/rider-dashboard';
+                break;
+            case 'consumer':
+                // SPA route for consumer preorder
+                $redirect = '/consumer/preorder';
+                break;
+            default:
+                $redirect = '/';
+                break;
+        }
+
         return response()->json([
             'status' => 'success',
             'user' => $user,
             'token' => $token,
+            'redirect' => $redirect,
         ]);
     }
 public function register(Request $request)
@@ -59,7 +96,7 @@ public function register(Request $request)
             'municipality' => 'required|string|max:255',
             'province' => 'required|string|max:255',
             'birth_day' => 'required|date',
-            'role' => 'required|in:admin,consumer,rider,farmer',
+            'role' => 'required|in:consumer,rider',
         ]);
 
         if ($validator->fails()) {
@@ -106,9 +143,6 @@ public function register(Request $request)
             ], 500);
         }
 
-       
-
-    return response()->json(['status' => 'success', 'message' => 'Registered successfully']);
     }
 
     public function finalRegisterConsumer(Request $request)
@@ -177,7 +211,7 @@ public function register(Request $request)
             'vehicle_model' => 'required|string|max:255',
             'vehicle_color' => 'required|string|max:255',
             'license_no' => 'required|string|max:255',
-            'ref_code' => 'nullable|string|max:255',
+          'ref_code' => 'required|string|exists:rider_referrals,code|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -188,14 +222,14 @@ public function register(Request $request)
         }
 
         // ✅ Create consumer using the authenticated user
-        $rider = Rider::create([
+    $rider = Rider::create([
                  'user_id' => $user->id,
                 'vehicle_type' => $request['vehicle_type'],
                 'vehicle_model' => $request['vehicle_model'],
                 'vehicle_color' => $request['vehicle_color'],
                 'license_no' => $request['license_no'],
                 'status' => 0,
-                'ref_code' => $request['ref_code'] ?? null
+        'ref_code' => $request['ref_code']
             ]);
 
         return response()->json([

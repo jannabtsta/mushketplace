@@ -2,13 +2,18 @@
 
 <script>
 import axios from "axios";
+import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
 
 export default {
   name: "Login",
+  components: {
+    FloatingConfigurator
+  },
   data() {
     return {
       email: "",
       password: "",
+      checked: false,
       errorMessage: "",
     };
   },
@@ -25,18 +30,14 @@ export default {
           localStorage.setItem("token", response.data.token);
           localStorage.setItem("user", JSON.stringify(response.data.user));
 
+          // let other parts of the app know the user has changed
+          window.dispatchEvent(new Event('user-changed'));
+
           alert("Login successful!");
 
-          // Example redirect based on role
-          if (response.data.user.role === "admin") {
-            this.$router.push("/admin-dashboard");
-          } else if (response.data.user.role === "farmer") {
-            this.$router.push("/farmer-dashboard");
-          } else if (response.data.user.role === "rider") {
-            this.$router.push("/rider-dashboard");
-          } else {
-            this.$router.push("/home");
-          }
+          // navigate using redirect provided by the API
+          const redirect = response.data.redirect || '/';
+          this.$router.push(redirect);
         }
       } catch (error) {
         console.error(error);

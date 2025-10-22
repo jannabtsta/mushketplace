@@ -1,5 +1,5 @@
 import request from '@/utils/request';
-import CryptoJS from 'crypto-js';
+import * as CryptoJS from 'crypto-js';
 
 class Resource {
     constructor(uri) {

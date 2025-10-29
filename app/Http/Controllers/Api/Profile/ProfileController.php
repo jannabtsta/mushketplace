@@ -41,4 +41,34 @@ class ProfileController extends Controller
 
         return response()->json(['message' => $this->repo->update($input, $id)], 200);
     }
+
+    /**
+     * Change password for authenticated user
+     */
+    public function changePassword(Request $request)
+    {
+        $data = $request->only(['current_password', 'password', 'password_confirmation']);
+
+        $validator = Validator::make($data, [
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:6|confirmed'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $res = $this->repo->changePassword($user->id, $data['current_password'], $data['password']);
+
+        if ($res === true) {
+            return response()->json(['message' => 'Password updated'], 200);
+        }
+
+        return response()->json(['message' => $res], 400);
+    }
 }

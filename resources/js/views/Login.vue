@@ -35,9 +35,14 @@ export default {
 
           alert("Login successful!");
 
-          // navigate using redirect provided by the API
-          const redirect = response.data.redirect || '/';
-          this.$router.push(redirect);
+          // if superadmin, send them to Manage Admins page; else use redirect from API or dashboard
+          const user = response.data.user || {};
+          if (user.role === 'superadmin') {
+            this.$router.push('/admin/manage-admins');
+          } else {
+            const redirect = response.data.redirect || '/';
+            this.$router.push(redirect);
+          }
         }
       } catch (error) {
         console.error(error);

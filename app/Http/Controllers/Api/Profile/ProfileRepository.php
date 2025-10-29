@@ -39,4 +39,24 @@ class ProfileRepository extends Controller
         }
         return $data;
     }
+
+    /**
+     * Change the user's password after verifying current password.
+     */
+    public function changePassword($id, $currentPassword, $newPassword)
+    {
+        try {
+            return DB::transaction(function () use ($id, $currentPassword, $newPassword) {
+                $user = User::findOrFail($id);
+                if (!\Illuminate\Support\Facades\Hash::check($currentPassword, $user->password)) {
+                    return 'Current password is incorrect';
+                }
+                $user->password = \Illuminate\Support\Facades\Hash::make($newPassword);
+                $user->save();
+                return true;
+            });
+        } catch (\Throwable $th) {
+            return 'Error: ' . $th->getMessage();
+        }
+    }
 }

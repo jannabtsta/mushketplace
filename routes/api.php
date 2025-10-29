@@ -42,5 +42,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::post('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'store']);
   Route::get('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'index']);
 
+  // User profile password change
+  Route::post('/user/change-password', [App\Http\Controllers\Api\Profile\ProfileController::class, 'changePassword']);
+
     // Add more routes that require authentication
+  // Superadmin admin management
+  Route::get('/admins', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'index']);
+  Route::post('/admins/invite', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'invite']);
+  // Permission management removed - endpoint deprecated
 });

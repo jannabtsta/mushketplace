@@ -35,7 +35,8 @@ class AdminUserSeeder extends Seeder
                     'last_name' => $last,
                     'email' => $email,
                     'password' => Hash::make($password),
-                    'role' => 'admin',
+                    // make the seeded user's role the literal 'superadmin'
+                    'role' => 'superadmin',
                     'email_verified_at' => now(),
                 ]
             );

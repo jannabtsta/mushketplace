@@ -27,6 +27,15 @@ async function logout() {
 
     router.push({ name: 'login' });
 }
+
+// Open profile page: ensure Authorization header and navigate to profile
+function openProfile() {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    router.push({ name: 'userprofile' });
+}
 </script>
 
 <template>
@@ -76,7 +85,7 @@ async function logout() {
                         <i class="pi pi-inbox"></i>
                         <span>Messages</span>
                     </button>
-                    <button type="button" class="layout-topbar-action">
+                    <button type="button" class="layout-topbar-action" @click="openProfile">
                         <i class="pi pi-user"></i>
                         <span>Profile</span>
                     </button>

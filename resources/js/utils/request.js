@@ -25,6 +25,17 @@ service.interceptors.request.use(
             // console.log('Request Token:', token); // Debugging
             if (token) {
                 config.headers['Authorization'] = `Bearer ${api.decrypt(token)['token']}`; // Set JWT token
+            } else {
+                // Fallback: if token stored directly in localStorage (some parts of app use localStorage.token), use it
+                const raw = localStorage.getItem('token');
+                if (raw) {
+                    // try to decrypt, otherwise use raw
+                    try {
+                        config.headers['Authorization'] = `Bearer ${api.decrypt(raw)['token']}`;
+                    } catch (e) {
+                        config.headers['Authorization'] = `Bearer ${raw}`;
+                    }
+                }
             }
         } catch (error) {
             console.log(error);

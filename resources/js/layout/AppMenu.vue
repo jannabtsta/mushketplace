@@ -1,5 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+import axios from 'axios';
 
 import AppMenuItem from './AppMenuItem.vue';
 
@@ -33,7 +35,51 @@ const adminMenu = ref([
     }
 ]);
 
+// Superadmin menu (includes admin items plus manage-admins)
+const superAdminMenu = ref([
+    {
+        label: 'Superadmin',
+        items: [
+            { label: 'Admin Home', icon: 'pi pi-fw pi-cog', to: '/admin/home' },
+            { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
+            { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
+            { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
+            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
+            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' }
+        ]
+    }
+]);
+
 const currentUser = ref(null);
+const router = useRouter();
+
+function openProfile() {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    router.push({ name: 'userprofile' });
+}
+
+// Simple user menu (Profile) rendered for any logged-in user using the same AppMenuItem component
+const userMenu = ref([
+    {
+        label: 'Account',
+        items: [
+            {
+                label: 'Profile',
+                icon: 'pi pi-fw pi-user',
+                to: { name: 'userprofile' },
+                // ensure Authorization header is present before navigation
+                command: () => {
+                    const t = localStorage.getItem('token');
+                    if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
+                    else delete axios.defaults.headers.common['Authorization'];
+                }
+            }
+        ]
+    }
+]);
 
 function readUser() {
     const raw = localStorage.getItem('user');
@@ -65,6 +111,20 @@ onUnmounted(() => {
         <!-- admin menu rendered only when logged in user is admin -->
         <template v-if="currentUser && currentUser.role === 'admin'">
             <template v-for="(item, i) in adminMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
+        <!-- superadmin menu rendered only when logged in user is superadmin -->
+        <template v-if="currentUser && currentUser.role === 'superadmin'">
+            <template v-for="(item, i) in superAdminMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
+        <!-- user menu (Profile) rendered for any logged-in user -->
+        <template v-if="currentUser">
+            <template v-for="(item, i) in userMenu" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>
         </template>

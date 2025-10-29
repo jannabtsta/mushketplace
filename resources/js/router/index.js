@@ -71,6 +71,12 @@ const router = createRouter({
                     name: 'farmerorderpost',
                     component: () => import('@/views/admin/FarmerOrderPost.vue')
                 },
+                {
+                    path: '/admin/manage-admins',
+                    name: 'manageAdmins',
+                    component: () => import('@/views/admin/AdminsManagement.vue'),
+                    meta: { requiresSuperAdmin: true }
+                },
                     {
                         path: '/admin/farmer-details/add',
                         name: 'addFarmerDetail',
@@ -131,16 +137,20 @@ const router = createRouter({
 
 // Global guard to check admin role for routes that require it
 router.beforeEach((to, from, next) => {
+    const raw = localStorage.getItem('user');
+    const user = raw ? JSON.parse(raw) : null;
+
     if (to.meta?.requiresAdmin) {
-        const raw = localStorage.getItem('user');
-        if (!raw) return next({ name: 'login' });
-        try {
-            const user = JSON.parse(raw);
-            if (user.role === 'admin') return next();
-            return next({ name: 'dashboard' });
-        } catch (e) {
-            return next({ name: 'login' });
-        }
+        if (!user) return next({ name: 'login' });
+        // allow both admin and superadmin
+        if (user.role === 'admin' || user.role === 'superadmin') return next();
+        return next({ name: 'dashboard' });
+    }
+
+    if (to.meta?.requiresSuperAdmin) {
+        if (!user) return next({ name: 'login' });
+        if (user.role === 'superadmin') return next();
+        return next({ name: 'dashboard' });
     }
     return next();
 });

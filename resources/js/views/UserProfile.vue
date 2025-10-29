@@ -128,6 +128,39 @@ async function saveProfile() {
     }
 }
 
+async function changePassword() {
+    try {
+        const current_password = document.getElementById('current_password')?.value || '';
+        const password = document.getElementById('new_password')?.value || '';
+        const password_confirmation = document.getElementById('confirm_password')?.value || '';
+
+        const payload = {
+            current_password,
+            password,
+            password_confirmation
+        };
+
+        const resp = await request.post('/user/change-password', payload);
+        alert(resp.data.message || 'Password changed');
+        // clear fields
+        try {
+            document.getElementById('current_password').value = '';
+            document.getElementById('new_password').value = '';
+            document.getElementById('confirm_password').value = '';
+        } catch (e) {}
+    } catch (err) {
+        console.error('Error changing password', err);
+        if (err?.response?.data?.errors) {
+            const first = Object.values(err.response.data.errors)[0][0];
+            alert(first || 'Failed to change password');
+        } else if (err?.message) {
+            alert(err.message || 'Failed to change password');
+        } else {
+            alert('Failed to change password');
+        }
+    }
+}
+
 onMounted(() => {
     loadUser();
 });
@@ -224,6 +257,19 @@ onMounted(() => {
                                     <span>Drag and drop files here or click to upload.</span>
                                 </template>
                             </FileUpload>
+                        </div>
+                        
+                        <h3 class="text-lg font-semibold mb-4 text-surface-900 dark:text-surface-0 whitespace-pre-line">Change Password</h3>
+                        <div class="card mb-6 w-full max-w-sm">
+                            <label class="block mb-2">Current Password</label>
+                            <InputText id="current_password" type="password" class="w-full mb-3" />
+                            <label class="block mb-2">New Password</label>
+                            <InputText id="new_password" type="password" class="w-full mb-3" />
+                            <label class="block mb-2">Confirm New Password</label>
+                            <InputText id="confirm_password" type="password" class="w-full mb-3" />
+                            <div class="flex justify-end">
+                                <Button label="Change Password" class="p-button-warning" @click="changePassword" />
+                            </div>
                         </div>
                     </div>
                 </div>

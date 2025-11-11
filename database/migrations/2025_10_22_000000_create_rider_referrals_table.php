@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('rider_referrals', function (Blueprint $table) {
             $table->id();
             $table->string('code')->unique();
+            $table->string('name')->nullable();
             $table->timestamps();
         });
     }

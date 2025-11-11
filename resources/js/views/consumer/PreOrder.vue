@@ -25,6 +25,94 @@ const openPreOrder = (product) => {
 
 const closePreOrder = () => {
   showPreOrder.value = false;
+  showPaymentModal.value = false;
+};
+
+// Payment modal state
+const showPaymentModal = ref(false);
+const selectedPayment = ref('cash'); // 'cash' or 'gcash'
+const sending = ref(false);
+
+const proceedToPayment = () => {
+  showPaymentModal.value = true;
+};
+
+// Toast and resend/wait logic
+const toast = useToast();
+const waitTimer = ref(null);
+const resendAvailable = ref(false);
+
+const clearWaitTimer = () => {
+  if (waitTimer.value) {
+    clearTimeout(waitTimer.value);
+    waitTimer.value = null;
+  }
+  resendAvailable.value = false;
+};
+
+const scheduleWaitTimeout = () => {
+  clearWaitTimer();
+  // After 10 minutes, notify the user that QR might not have arrived
+  waitTimer.value = setTimeout(() => {
+    resendAvailable.value = true;
+    toast.add({ severity: 'warn', summary: 'Still no QR?', detail: 'If you have not received the QR within 10 minutes, check your spam folder or try "Resend QR". If problem persists contact support.' });
+  }, 10 * 60 * 1000); // 10 minutes
+};
+
+const payWithGcash = async (opts = { resend: false }) => {
+  // Use axios and ensure Authorization header is set from localStorage token
+  try {
+    sending.value = true;
+    const token = localStorage.getItem('token');
+    if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete window.axios.defaults.headers.common['Authorization'];
+
+    const res = await window.axios.post('/api/gcash/send');
+    const data = res.data;
+    // Inform the user they'll receive the QR within 10 minutes
+    toast.add({ severity: 'success', summary: 'QR will be sent', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    // start wait timer
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } catch (e) {
+    console.error(e);
+    const msg = e.response?.data?.message || 'Failed to send GCash QR.';
+    toast.add({ severity: 'error', summary: 'Send failed', detail: msg });
+  } finally {
+    sending.value = false;
+  }
+};
+
+const resendQr = async () => {
+  if (sending.value) return;
+  // Call send again and restart timeout
+  await payWithGcash({ resend: true });
+};
+
+const payWithGcashRequest = async () => {
+  try {
+    sending.value = true;
+    const token = localStorage.getItem('token');
+    if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete window.axios.defaults.headers.common['Authorization'];
+
+    // Create pending request — backend will return success and we always tell user to wait
+    await window.axios.post('/api/gcash/request');
+    toast.add({ severity: 'success', summary: 'Request received', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } catch (e) {
+    console.error(e);
+    // Per UX requirement: still inform the user to wait rather than fail immediately
+    toast.add({ severity: 'info', summary: 'Request queued', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } finally {
+    sending.value = false;
+  }
 };
 
 </script>
@@ -50,8 +138,8 @@ const closePreOrder = () => {
       </div>
     </div>
 
-    <!-- PRE-ORDER OVERLAY -->
-    <div v-if="showPreOrder" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+  <!-- PRE-ORDER OVERLAY -->
+  <div v-if="showPreOrder" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40">
       <div class="bg-white p-6 rounded-xl shadow-lg w-[400px] relative">
         <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closePreOrder">✖</button>
 
@@ -69,13 +157,42 @@ const closePreOrder = () => {
 
         <!-- Actions -->
         <div class="flex flex-col gap-3">
-          <button class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded">
+          <button class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded" @click="proceedToPayment">
             Proceed to Payment
           </button>
           <a href="/myorders" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-center py-2 px-4 rounded">
             Check My Orders
           </a>
         </div>
+      </div>
+    </div>
+
+  <!-- PAYMENT MODAL -->
+  <div v-if="showPaymentModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white p-6 rounded-xl shadow-lg w-[420px] relative">
+        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="showPaymentModal = false">✖</button>
+        <h3 class="text-lg font-semibold mb-3">Choose Payment Method</h3>
+
+        <div class="flex gap-2 mb-4">
+          <button :class="selectedPayment === 'cash' ? 'bg-gray-800 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'cash'">Cash on Delivery</button>
+          <button :class="selectedPayment === 'gcash' ? 'bg-green-600 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'gcash'">GCash</button>
+        </div>
+
+        <div v-if="selectedPayment === 'cash'">
+          <p class="mb-4">You chose Cash on Delivery. Please be ready to pay the rider when your order arrives.</p>
+          <div class="flex gap-3">
+            <button class="bg-orange-500 text-white px-4 py-2 rounded" @click="{ showPaymentModal = false; showPreOrder = false; }">Confirm Order</button>
+            <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
+          </div>
+        </div>
+
+            <div v-else>
+              <p class="mb-4">You chose GCash. Click below to request the QR — the admin will send it to your email. Please wait up to 10 minutes.</p>
+              <div class="flex gap-3">
+                <button :disabled="sending" class="bg-green-600 text-white px-4 py-2 rounded" @click="(e) => { payWithGcashRequest(); }">{{ sending ? 'Requesting...' : 'Send QR to my Email' }}</button>
+                <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
+              </div>
+            </div>
       </div>
     </div>
   </div>

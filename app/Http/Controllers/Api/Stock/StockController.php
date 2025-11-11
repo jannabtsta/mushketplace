@@ -16,11 +16,33 @@ class StockController extends Controller
     {
         $this->repo = $repo;
     }
+
     public function index()
     {
-        $harvests = Stock::all();
-         return response()->json($harvests, 200);
+        // totals grouped by item (name/variant) — sums qty and total_sales
+        $totals = \DB::table('stocks')
+            ->leftJoin('item_masters', 'stocks.item_id', '=', 'item_masters.id')
+            ->select(
+                'stocks.item_id',
+                'item_masters.name as item_name',
+                'item_masters.variant as item_variant',
+                \DB::raw('SUM(stocks.qty) as total_qty'),
+                \DB::raw('SUM(stocks.total_sales) as total_sales')
+            )
+            ->groupBy('stocks.item_id', 'item_masters.name', 'item_masters.variant')
+            ->get();
+
+        // full history of stock entries with related item and farmer details
+        $history = Stock::with(['itemMaster', 'farmer'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json([
+            'totals' => $totals,
+            'history' => $history,
+        ], 200);
     }
+
     /**
      * Store a newly created resource in storage.
      */

@@ -14,7 +14,7 @@ class RiderReferralController extends Controller
     {
         // ensure user is admin
         $user = $request->user();
-        if (!$user || ($user->role ?? '') !== 'admin') {
+        if (!$user || ! in_array(($user->role ?? null), ['admin', 'superadmin'])) {
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
         // basic validation

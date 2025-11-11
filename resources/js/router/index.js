@@ -77,6 +77,18 @@ const router = createRouter({
                     component: () => import('@/views/admin/AdminsManagement.vue'),
                     meta: { requiresSuperAdmin: true }
                 },
+                {
+                    path: '/admin/gcash',
+                    name: 'adminGcash',
+                    component: () => import('@/views/admin/GcashUpload.vue'),
+                    meta: { requiresSuperAdmin: true }
+                },
+                {
+                    path: '/admin/gcash-requests',
+                    name: 'adminGcashRequests',
+                    component: () => import('@/views/admin/GcashPending.vue'),
+                    meta: { requiresSuperAdmin: true }
+                },
                     {
                         path: '/admin/farmer-details/add',
                         name: 'addFarmerDetail',

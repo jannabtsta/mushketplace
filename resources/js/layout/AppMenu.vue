@@ -45,7 +45,8 @@ const superAdminMenu = ref([
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' }
+            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
+            { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' }
         ]
     }
 ]);

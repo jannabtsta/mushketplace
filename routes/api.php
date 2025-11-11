@@ -38,6 +38,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
     Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
 
+  // Decline terms: delete the incomplete user account
+  Route::post('/auth/decline-terms', [\App\Http\Controllers\Api\Auth\AuthController::class, 'declineTerms']);
+
   // Admin-created rider referral codes
   Route::post('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'store']);
   Route::get('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'index']);
@@ -49,5 +52,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
   // Superadmin admin management
   Route::get('/admins', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'index']);
   Route::post('/admins/invite', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'invite']);
+  // GCash endpoints
+  Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
+  Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
+  // New endpoints for pending-request workflow
+  Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
+  Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
+  Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
   // Permission management removed - endpoint deprecated
 });

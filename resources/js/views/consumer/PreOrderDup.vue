@@ -6,33 +6,196 @@ import InputNumber from 'primevue/inputnumber';
 import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
 
-const products = ref([]);
-const inputNumberValue = ref(null);
-const payment = ref(false);
 
-onMounted(() => {
-    ProductService.getProducts().then((data) => (products.value = data));
-});
+const showPreOrder = ref(false);
+const selectedProduct = ref(null);
+const orderQty = ref(1);
+
+const products = [
+  { name: 'White Oyster', desc: 'Classic oyster mushrooms with mild flavor', price: 180, stock: 25 },
+  { name: 'Brown', desc: 'Rich, earthy flavor perfect for hearty dishes', price: 150, stock: 18 },
+  { name: 'Mixed', desc: 'Variety pack of different oyster mushroom types', price: 200, stock: 12 }
+];
+
+const openPreOrder = (product) => {
+  selectedProduct.value = product;
+  orderQty.value = 1;
+  showPreOrder.value = true;
+};
+
+const closePreOrder = () => {
+  showPreOrder.value = false;
+  showPaymentModal.value = false;
+};
+
+// Payment modal state
+const showPaymentModal = ref(false);
+const selectedPayment = ref('cash'); // 'cash' or 'gcash'
+const sending = ref(false);
+
+const proceedToPayment = () => {
+  showPaymentModal.value = true;
+};
+
+// Toast and resend/wait logic
+const toast = useToast();
+const waitTimer = ref(null);
+const resendAvailable = ref(false);
+
+const clearWaitTimer = () => {
+  if (waitTimer.value) {
+    clearTimeout(waitTimer.value);
+    waitTimer.value = null;
+  }
+  resendAvailable.value = false;
+};
+
+const scheduleWaitTimeout = () => {
+  clearWaitTimer();
+  // After 10 minutes, notify the user that QR might not have arrived
+  waitTimer.value = setTimeout(() => {
+    resendAvailable.value = true;
+    toast.add({ severity: 'warn', summary: 'Still no QR?', detail: 'If you have not received the QR within 10 minutes, check your spam folder or try "Resend QR". If problem persists contact support.' });
+  }, 10 * 60 * 1000); // 10 minutes
+};
+
+const payWithGcash = async (opts = { resend: false }) => {
+  // Use axios and ensure Authorization header is set from localStorage token
+  try {
+    sending.value = true;
+    const token = localStorage.getItem('token');
+    if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete window.axios.defaults.headers.common['Authorization'];
+
+    const res = await window.axios.post('/api/gcash/send');
+    const data = res.data;
+    // Inform the user they'll receive the QR within 10 minutes
+    toast.add({ severity: 'success', summary: 'QR will be sent', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    // start wait timer
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } catch (e) {
+    console.error(e);
+    const msg = e.response?.data?.message || 'Failed to send GCash QR.';
+    toast.add({ severity: 'error', summary: 'Send failed', detail: msg });
+  } finally {
+    sending.value = false;
+  }
+};
+
+const resendQr = async () => {
+  if (sending.value) return;
+  // Call send again and restart timeout
+  await payWithGcash({ resend: true });
+};
+
+const payWithGcashRequest = async () => {
+  try {
+    sending.value = true;
+    const token = localStorage.getItem('token');
+    if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete window.axios.defaults.headers.common['Authorization'];
+
+    // Create pending request — backend will return success and we always tell user to wait
+    await window.axios.post('/api/gcash/request');
+    toast.add({ severity: 'success', summary: 'Request received', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } catch (e) {
+    console.error(e);
+    // Per UX requirement: still inform the user to wait rather than fail immediately
+    toast.add({ severity: 'info', summary: 'Request queued', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    scheduleWaitTimeout();
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+  } finally {
+    sending.value = false;
+  }
+};
+
 </script>
 
 <template>
-    <div class="p-6 max-w-md mx-auto">
-        <div class="card shadow-md p-6 rounded-lg bg-white dark:bg-surface-900">
-            <h2 class="font-semibold text-xl mb-4 text-surface-900 dark:text-surface-0">Quantity to Order (kg)</h2>
+  <div class="p-6">
+    <h1 class="text-2xl font-bold mb-4">Consumer Dashboard</h1>
 
-            <InputNumber v-model="inputNumberValue" showButtons mode="decimal" class="w-full mb-6" inputClass="w-full" />
+    <!-- PRODUCT CARDS -->
+    <div class="grid grid-cols-3 gap-6">
+      <div v-for="product in products" :key="product.name" class="p-4 rounded-lg shadow-md bg-white">
+        <h2 class="text-lg font-semibold">{{ product.name }}</h2>
+        <p class="text-sm text-gray-600">{{ product.desc }}</p>
+        <p class="mt-2 font-bold">₱{{ product.price }} <span class="text-sm text-gray-500">per kilogram</span></p>
+        <p class="text-xs text-gray-500 mt-1">{{ product.stock }}kg available</p>
 
-            <div class="flex flex-col gap-4">
-                <Button label="Proceed to Payment" @click="payment = true" raised class="w-full" />
-                <Button as="a" label="Check my Orders" href="myorders" raised class="w-full" />
-            </div>
+        <button
+          class="w-full mt-3 bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded-lg"
+          @click="openPreOrder(product)"
+        >
+          Place Order
+        </button>
+      </div>
+    </div>
+
+  <!-- PRE-ORDER OVERLAY -->
+  <div v-if="showPreOrder" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40">
+      <div class="bg-white p-6 rounded-xl shadow-lg w-[400px] relative">
+        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closePreOrder">✖</button>
+
+        <h2 class="text-xl font-bold mb-2">Pre-Order: {{ selectedProduct?.name }}</h2>
+        <p class="text-sm text-gray-600 mb-4">{{ selectedProduct?.desc }}</p>
+
+        <!-- Quantity -->
+        <label class="block text-sm font-medium">Quantity (kg)</label>
+        <input type="number" min="1" v-model="orderQty" class="w-full border rounded p-2 mb-4" />
+
+        <!-- Total -->
+        <p class="mb-4 text-lg font-semibold">
+          Total: ₱{{ orderQty * selectedProduct.price }}
+        </p>
+
+        <!-- Actions -->
+        <div class="flex flex-col gap-3">
+          <button class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded" @click="proceedToPayment">
+            Proceed to Payment
+          </button>
+          <a href="/myorders" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-center py-2 px-4 rounded">
+            Check My Orders
+          </a>
+        </div>
+      </div>
+    </div>
+
+  <!-- PAYMENT MODAL -->
+  <div v-if="showPaymentModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white p-6 rounded-xl shadow-lg w-[420px] relative">
+        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="showPaymentModal = false">✖</button>
+        <h3 class="text-lg font-semibold mb-3">Choose Payment Method</h3>
+
+        <div class="flex gap-2 mb-4">
+          <button :class="selectedPayment === 'cash' ? 'bg-gray-800 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'cash'">Cash on Delivery</button>
+          <button :class="selectedPayment === 'gcash' ? 'bg-green-600 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'gcash'">GCash</button>
         </div>
 
-        <Dialog v-model:visible="payment" modal header="Payment" :style="{ width: '25rem' }">
-            <!-- Dialog content goes here -->
-            <p class="text-sm text-surface-700 dark:text-surface-200">Payment functionality coming soon.</p>
-        </Dialog>
+        <div v-if="selectedPayment === 'cash'">
+          <p class="mb-4">You chose Cash on Delivery. Please be ready to pay the rider when your order arrives.</p>
+          <div class="flex gap-3">
+            <button class="bg-orange-500 text-white px-4 py-2 rounded" @click="{ showPaymentModal = false; showPreOrder = false; }">Confirm Order</button>
+            <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
+          </div>
+        </div>
+
+            <div v-else>
+              <p class="mb-4">You chose GCash. Click below to request the QR — the admin will send it to your email. Please wait up to 10 minutes.</p>
+              <div class="flex gap-3">
+                <button :disabled="sending" class="bg-green-600 text-white px-4 py-2 rounded" @click="(e) => { payWithGcashRequest(); }">{{ sending ? 'Requesting...' : 'Send QR to my Email' }}</button>
+                <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
+              </div>
+            </div>
+      </div>
     </div>
+  </div>
 </template>
 
 <style scoped>

@@ -176,6 +176,12 @@ public function register(Request $request)
             'delivery_address' => $request->delivery_address,
         ]);
 
+        // Mark that the user accepted the terms if provided
+        if ($request->has('accepted_terms') && $request->accepted_terms) {
+            $user->accepted_terms = true;
+            $user->save();
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Consumer registered successfully',
@@ -232,6 +238,12 @@ public function register(Request $request)
         'ref_code' => $request['ref_code']
             ]);
 
+        // Mark that the user accepted the terms if provided
+        if ($request->has('accepted_terms') && $request->accepted_terms) {
+            $user->accepted_terms = true;
+            $user->save();
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Rider registered successfully',
@@ -246,4 +258,47 @@ public function register(Request $request)
     }
 
 }
+
+    /**
+     * Decline terms and delete the incomplete user account.
+     * This is called when a user (consumer or rider) declines the Terms & Conditions
+     * after initial registration but before completing final registration.
+     */
+    public function declineTerms(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User not authenticated'
+            ], 401);
+        }
+
+        try {
+            // Remove any related Consumer or Rider rows that might have been created
+            // (likely none if decline happens before final registration, but safe to clean up)
+            Consumer::where('user_id', $user->id)->delete();
+            Rider::where('user_id', $user->id)->delete();
+
+            // Remove personal access tokens
+            if (method_exists($user, 'tokens')) {
+                $user->tokens()->delete();
+            }
+
+            // Delete the user record
+            $user->delete();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Account removed after declining Terms'
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

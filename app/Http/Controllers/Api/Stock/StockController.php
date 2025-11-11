@@ -70,7 +70,8 @@ class StockController extends Controller
         $input = Arr::only($data, ['qty', 'farmer_id', 'item_id']);
         $input['total_sales'] = $total_sales;
         // set variant from item master if available
-        $input['variant'] = $item->name ?? $data['variant'] ?? null;
+        // corrected: use the item's variant (not item->name)
+        $input['variant'] = $item->variant ?? $data['variant'] ?? null;
 
         return response()->json(['message' => $this->repo->store($input)], 200);
     }

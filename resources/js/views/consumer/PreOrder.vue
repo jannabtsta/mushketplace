@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue';
+import axios from 'axios';
 import { ProductService } from '@/service/ProductService';
 import Dialog from 'primevue/dialog';
 import InputNumber from 'primevue/inputnumber';
@@ -8,17 +9,15 @@ import { useToast } from 'primevue/usetoast';
 
 
 const showPreOrder = ref(false);
-const selectedProduct = ref(null);
+const selectedItem = ref(null);
 const orderQty = ref(1);
+const totals = ref([]);
 
-const products = [
-  { name: 'White Oyster', desc: 'Classic oyster mushrooms with mild flavor', price: 180, stock: 25 },
-  { name: 'Brown', desc: 'Rich, earthy flavor perfect for hearty dishes', price: 150, stock: 18 },
-  { name: 'Mixed', desc: 'Variety pack of different oyster mushroom types', price: 200, stock: 12 }
-];
+// replaced hardcoded items with reactive items populated from totals
+const items = ref([]);
 
-const openPreOrder = (product) => {
-  selectedProduct.value = product;
+const openPreOrder = (item) => {
+  selectedItem.value = item;
   orderQty.value = 1;
   showPreOrder.value = true;
 };
@@ -115,23 +114,63 @@ const payWithGcashRequest = async () => {
   }
 };
 
+// load totals (same logic as AdminHome) — populates totals used in the template
+const loadTotals = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    const res = await axios.get('http://127.0.0.1:8000/api/stocks');
+    totals.value = res.data.totals || [];
+
+    // map totals to items used by the product cards
+    items.value = totals.value.map(t => {
+      const total_qty = parseFloat(t.total_qty) || 0;
+      const total_sales = parseFloat(t.total_sales) || 0;
+      const price = total_qty > 0 ? total_sales / total_qty : 0;
+      return {
+        id: t.item_id ?? `${t.item_name || t.item_variant}`,
+        name: t.item_name || t.item_variant || '—',
+        desc: t.item_variant ? `Variant: ${t.item_variant}` : (t.item_name ? '' : '—'),
+        // price derived from total_sales / total_qty so payment UI can still read selectedItem.price
+        price: Number(price.toFixed(2)),
+        stock: Number(total_qty.toFixed(3))
+      };
+    });
+  } catch (err) {
+    console.error('Failed to load totals', err);
+    // keep UX minimal — non-fatal for preorder
+    if (err.response?.status === 401) {
+      toast.add({ severity: 'warn', summary: 'Unauthorized', detail: 'Please log in', life: 3000 });
+    }
+  }
+};
+
+onMounted(() => {
+  // ...existing code...
+  loadTotals();
+});
+
 </script>
 
 <template>
   <div class="p-6">
     <h1 class="text-2xl font-bold mb-4">Consumer Dashboard</h1>
 
-    <!-- PRODUCT CARDS -->
+    
+
+    <!-- PRODUCT CARDS (now sourced from items derived from totals) -->
     <div class="grid grid-cols-3 gap-6">
-      <div v-for="product in products" :key="product.name" class="p-4 rounded-lg shadow-md bg-white">
-        <h2 class="text-lg font-semibold">{{ product.name }}</h2>
-        <p class="text-sm text-gray-600">{{ product.desc }}</p>
-        <p class="mt-2 font-bold">₱{{ product.price }} <span class="text-sm text-gray-500">per kilogram</span></p>
-        <p class="text-xs text-gray-500 mt-1">{{ product.stock }}kg available</p>
+      <div v-for="item in items" :key="item.id" class="p-4 rounded-lg shadow-md bg-white">
+        <h2 class="text-lg font-semibold">{{ item.name }}</h2>
+        <p class="text-sm text-gray-600">{{ item.desc }}</p>
+        <p class="mt-2 font-bold">₱{{ item.price }} <span class="text-sm text-gray-500">per kilogram</span></p>
+        <p class="text-xs text-gray-500 mt-1">{{ item.stock }}kg available</p>
 
         <button
           class="w-full mt-3 bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded-lg"
-          @click="openPreOrder(product)"
+          @click="openPreOrder(item)"
         >
           Place Order
         </button>
@@ -143,8 +182,8 @@ const payWithGcashRequest = async () => {
       <div class="bg-white p-6 rounded-xl shadow-lg w-[400px] relative">
         <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closePreOrder">✖</button>
 
-        <h2 class="text-xl font-bold mb-2">Pre-Order: {{ selectedProduct?.name }}</h2>
-        <p class="text-sm text-gray-600 mb-4">{{ selectedProduct?.desc }}</p>
+        <h2 class="text-xl font-bold mb-2">Pre-Order: {{ selectedItem?.name }}</h2>
+        <p class="text-sm text-gray-600 mb-4">{{ selectedItem?.desc }}</p>
 
         <!-- Quantity -->
         <label class="block text-sm font-medium">Quantity (kg)</label>
@@ -152,7 +191,7 @@ const payWithGcashRequest = async () => {
 
         <!-- Total -->
         <p class="mb-4 text-lg font-semibold">
-          Total: ₱{{ orderQty * selectedProduct.price }}
+          Total: ₱{{ orderQty * selectedItem.price }}
         </p>
 
         <!-- Actions -->

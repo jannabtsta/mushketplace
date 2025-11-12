@@ -1,7 +1,7 @@
 <script setup>
 import apiClient from '@/axios.js';
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import Checkbox from 'primevue/checkbox';
@@ -32,56 +32,217 @@ const form = ref({
 const message = ref('');
 const checked = ref(false);
 
+// Hard-lock the email to the verified value
+const initialEmail = ref('');
+
+// Restrict provinces and dependent cities
+const PROVINCES = [
+  { label: 'Laguna', value: 'Laguna' },
+  { label: 'Batangas', value: 'Batangas' }
+];
+const CITIES_BY_PROVINCE = {
+  Laguna: [
+    { label: 'San Pedro', value: 'San Pedro' },
+    { label: 'Binan', value: 'Binan' },
+    { label: 'Sta Rosa', value: 'Sta Rosa' },
+    { label: 'Cabuyao', value: 'Cabuyao' },
+    { label: 'Calamba', value: 'Calamba' },
+  ],
+  Batangas: [
+    { label: 'Sto Tomas', value: 'Sto Tomas' },
+    { label: 'Balete', value: 'Balete' },
+    { label: 'Mataas na kahoy', value: 'Mataas na kahoy' },
+    { label: 'Lipa', value: 'Lipa' },
+  ],
+};
+const cityOptions = computed(() => CITIES_BY_PROVINCE[form.value.province] || []);
+
+// Barangays per city
+const BARANGAYS_BY_CITY = {
+  // Laguna
+  'San Pedro': [
+    'Bagong Silang','Calendola','Chrysanthemum','Cuyab','Estrella','Fatima','G.S.I.S.','Landayan','Langgam','Laram','Magsaysay','Maharlika','Narra','Nueva','Pacita I','Pacita II','Población','Riverside','Rosario','San Antonio','San Lorenzo','San Roque','San Vicente','Sampaguita Village','Santo Niño','United Bayanihan','United Better Living'
+  ].map(b => ({ label: b, value: b })),
+  'Binan': [
+    'Biñan','Bungahan','Canlalay','Casile','De La Paz','Ganado','Langkiwa','Loma','Malaban','Malamig','Mampalasan','Platero','Poblacion','San Antonio','San Francisco (Halang)','San Jose','San Vicente','Santo Domingo','Santo Niño','Soro-soro','Santo Tomas','Tumbao','Tubigan','Zapote'
+  ].map(b => ({ label: b, value: b })),
+  'Sta Rosa': [
+    'Aplaya','Balibago','Caingin','Dila','Dita','Don Jose','Ibaba','Kanluran (Poblacion Uno)','Labas','Macabling','Malitlit','Malusak (Poblacion Dos)','Market Area (Poblacion Tres)','Pooc','Pulong Santa Cruz','Santo Domingo','Sinalhan','Tagapo'
+  ].map(b => ({ label: b, value: b })),
+  'Cabuyao': [
+    'Baclaran','Banaybanay','Banlic','Bigaa','Butong','Casile','Diezmo','Gulod','Mamatid','Marinig','Niugan','Pittland','Pulo','Sala','San Isidro','Barangay Uno (Pob.)','Barangay Dos (Pob.)','Barangay Tres (Pob.)'
+  ].map(b => ({ label: b, value: b })),
+  'Calamba': [
+    'Bagong Kalsada','Bañadero','Banlic','Barandal','Batino','Bubuyan','Bucal','Bunggo','Burol','Camaligan','Canlubang','Halang','Hornalan','La Mesa','Laguerta','Lawa','Lecheria','Looc','Majada Labas','Makiling','Mapagong','Masili','Mayapa','Milagrosa','Paciano Rizal','Palingon and Lingga, Aplaya','Palo-Alto','Pansol','Parian','Poblacion','Prinza','Punta','Sampiruhan','San Cristobal','Turbina','Ulango','Uwisan'
+  ].map(b => ({ label: b, value: b })),
+
+  // Batangas
+  'Sto Tomas': [
+    'Poblacion I (Barangay I)','Poblacion II (Barangay II)','Poblacion III (Barangay III)','Poblacion IV (Barangay IV)',
+    'San Agustin','San Antonio','San Bartolome','San Felix','San Fernando','San Francisco','San Isidro Norte','San Isidro Sur','San Joaquin','San Jose','San Juan','San Luis','San Miguel','San Pablo','San Pedro','San Rafael','San Roque','San Vicente',
+    'Santa Ana','Santa Anastacia','Santa Clara','Santa Cruz','Santa Elena','Santa Maria','Santiago','Santa Teresita'
+  ].map(b => ({ label: b, value: b })),
+  'Balete': [
+    'Alangilan','Calawit','Looc','Magapi','Makina','Malabanan','Paligawan','Palsara','Poblacion','Sala','Sampalocan','Solis','San Sebastian'
+  ].map(b => ({ label: b, value: b })),
+  'Mataas na kahoy': [
+    'Barangay I (Pob.)','Barangay II (Pob.)','Barangay III (Pob.)','Barangay IV (Pob.)','Bayorbor','Bubuyan','Calingatan','Kinalaglagan'
+  ].map(b => ({ label: b, value: b })),
+  'Lipa': [
+    'Adya','Anilao','Anilao-Labac','Antipolo del Norte','Antipolo del Sur','Bagong Pook','Balintawak','Banaybanay','Barangay 12','Bolbok','Bugtong na Pulo','Bulacnin','Bulaklakan','Calamias','Cumba','Dagatan','Duhatan','Halang','Inosloban','Kayumanggi','Latag','Lodlod','Lumbang','Mabini','Malagonlong','Malitlit','Marauoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata','Pagolingin East','Pagolingin West','Pangao','Pinagkawitan','Pinagtongulan','Plaridel','Poblacion Barangay 1','Poblacion Barangay 10','Poblacion Barangay 11','Poblacion Barangay 2','Poblacion Barangay 3','Poblacion Barangay 4','Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7','Poblacion Barangay 8','Poblacion Barangay 9','Poblacion Barangay 9-A','Pusil','Quezon','Rizal','Sabang','Sampaguita','San Benito','San Carlos','San Celestino','San Francisco','San Guillermo','San Jose','San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio','Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan'
+  ].map(b => ({ label: b, value: b })),
+};
+const barangayOptions = computed(() => BARANGAYS_BY_CITY[form.value.municipality] || []);
+
+// Inline field errors
+const fieldErrors = ref({
+  email: '',
+  password: '',
+  password_confirmation: '',
+  first_name: '',
+  middle_name: '',
+  last_name: '',
+  contact_no: '',
+  address: '',
+  barangay: '',
+  municipality: '',
+  province: '',
+  birth_day: '',
+  role: '',
+});
+
+// Roles
 const roles = ref([
   { label: 'Consumer', value: 'consumer' },
   { label: 'Rider', value: 'rider' },
 ]);
 
 onMounted(() => {
-  form.value.email = route.query.email || '';
+  initialEmail.value = route.query.email || '';
+  form.value.email = initialEmail.value;
 });
 
-// Client-side quick validations before API call
-function validateClient(form) {
-  const errs = [];
+// Prevent any programmatic changes to email
+watch(() => form.value.email, (nv) => {
+  if (nv !== initialEmail.value) form.value.email = initialEmail.value;
+});
 
-  // Required basics
-  if (!form.first_name || !form.last_name) errs.push('First and Last name are required.');
-  if (!form.email) errs.push('Email is required.');
-  if (!form.password) errs.push('Password is required.');
-  if (form.password !== form.password_confirmation) errs.push('Passwords do not match.');
-  if (!form.role) errs.push('Please select an account type.');
+// Helpers
+const maxBirth = computed(() => {
+  const now = new Date();
+  const adult = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+  return adult.toISOString().split('T')[0];
+});
 
-  // Birthdate 18+
-  if (form.birth_day) {
-    const bd = new Date(form.birth_day);
-    const now = new Date();
-    const adult = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
-    if (bd > adult) errs.push('You must be at least 18 years old.');
-  } else {
-    errs.push('Birth date is required.');
-  }
+function validateField(name) {
+  const v = form.value;
+  const set = (msg = '') => (fieldErrors.value[name] = msg);
 
-  // Password strength: min 8, upper, lower, digit, symbol
-  if (form.password) {
-    const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/;
-    if (!strong.test(form.password)) {
-      errs.push('Password must include upper, lower, number, and symbol and be at least 8 characters.');
+  switch (name) {
+    case 'first_name':
+      set(!v.first_name ? 'First name is required.' :
+        !/^[\p{L}\s\-'.]+$/u.test(v.first_name) ? 'Only letters, spaces, hyphens, apostrophes, dots.' : '');
+      break;
+    case 'last_name':
+      set(!v.last_name ? 'Last name is required.' :
+        !/^[\p{L}\s\-'.]+$/u.test(v.last_name) ? 'Only letters, spaces, hyphens, apostrophes, dots.' : '');
+      break;
+    case 'middle_name':
+      set(v.middle_name && !/^[\p{L}\s\-'.]+$/u.test(v.middle_name) ? 'Only letters, spaces, hyphens, apostrophes, dots.' : '');
+      break;
+    case 'email':
+      set(!v.email ? 'Email is required.' :
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? 'Enter a valid email.' : '');
+      break;
+    case 'password': {
+      if (!v.password) return set('Password is required.');
+      const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/;
+      set(!strong.test(v.password) ? 'Password must include upper, lower, number, symbol and be at least 8 chars.' : '');
+      // also revalidate confirmation if filled
+      if (v.password_confirmation) validateField('password_confirmation');
+      break;
     }
+    case 'password_confirmation':
+      set(v.password_confirmation !== v.password ? 'Passwords do not match.' : '');
+      break;
+    case 'contact_no':
+      set(!v.contact_no ? 'Contact number is required.' :
+        !/^\+?[0-9]{10,15}$/.test(v.contact_no) ? 'Must be 10-15 digits, may start with +.' : '');
+      break;
+    case 'province':
+      set(!v.province ? 'Province is required.' :
+        !['Laguna', 'Batangas'].includes(v.province) ? 'Select Laguna or Batangas only.' : '');
+      break;
+    case 'municipality': {
+      const allowed = CITIES_BY_PROVINCE[v.province] || [];
+      const valid = allowed.some(c => c.value === v.municipality);
+      set(!v.municipality ? 'City is required.' : (!valid ? 'Select a valid city for the chosen province.' : ''));
+      break;
+    }
+    case 'barangay': {
+      const allowed = BARANGAYS_BY_CITY[v.municipality] || [];
+      const valid = allowed.some(b => b.value === v.barangay);
+      set(!v.barangay ? 'Barangay is required.' : (!valid ? 'Select a valid barangay for the chosen city.' : ''));
+      break;
+    }
+    case 'address':
+      set(!v.address ? 'Address is required.' : '');
+      break;
+    case 'birth_day': {
+      if (!v.birth_day) return set('Birth date is required.');
+      set(v.birth_day > maxBirth.value ? 'You must be at least 18 years old.' : '');
+      break;
+    }
+    case 'role':
+      set(!v.role ? 'Please select an account type.' : '');
+      break;
+    default:
+      break;
   }
+}
 
-  // Contact number: 10-15 digits, optional +
-  if (form.contact_no) {
-    const phone = /^\+?[0-9]{10,15}$/;
-    if (!phone.test(form.contact_no)) errs.push('Contact number must be 10-15 digits and may start with +.');
-  }
+// Watchers for instant validation
+[
+  'first_name','middle_name','last_name','email',
+  'password','password_confirmation','contact_no',
+  'province','municipality','address','barangay',
+  'birth_day','role'
+].forEach(k => {
+  watch(() => form.value[k], () => validateField(k));
+});
+
+// Reset city when province changes
+watch(() => form.value.province, () => {
+  form.value.municipality = '';
+  form.value.barangay = '';
+  validateField('province');
+});
+watch(() => form.value.municipality, () => {
+  form.value.barangay = '';
+  validateField('municipality');
+});
+
+// Keep quick validation for submit guard (uses first error for banner)
+function validateClient(f) {
+  const errs = [];
+  // run all field-level validators once
+  Object.keys(fieldErrors.value).forEach(k => validateField(k));
+  Object.entries(fieldErrors.value).forEach(([k, msg]) => { if (msg) errs.push(msg); });
 
   return errs;
 }
 
+// Build "street, barangay, city, province"
+const fullAddress = computed(() => {
+  const street = (form.value.address || '').trim();
+  const brgy = (form.value.barangay || '').trim();
+  const city = (form.value.municipality || '').trim();
+  const prov = (form.value.province || '').trim();
+  return [street, brgy, city, prov].filter(Boolean).join(', ');
+});
+
 // ✅ Register function
 const registerUser = async () => {
-  // Client-side guard
   const errs = validateClient(form.value);
   if (errs.length) {
     message.value = errs[0];
@@ -111,7 +272,7 @@ const registerUser = async () => {
 
     // ✅ Route based on role
     if (role === "consumer") {
-      router.push({ name: "finalRegisterConsumer" });
+      router.push({ name: "finalRegisterConsumer", query: { address: fullAddress.value } });
     } else if (role === "rider") {
       router.push({ name: "finalRegisterRider" });
     } else {
@@ -126,96 +287,155 @@ const registerUser = async () => {
       "Something went wrong.";
   }
 };
-    
+
+// Back handler
+const goBack = () => {
+  if (window.history.length > 1) router.back();
+  else router.push({ name: 'register' });
+};
 </script>
 
-
 <template>
-    <FloatingConfigurator />
-    <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden">
-        <div class="flex flex-row gap-12 items-start justify-center">
+  <FloatingConfigurator />
+  <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden">
+    <div class="flex flex-row gap-12 items-start justify-center">
+      <!-- Back -->
+      <div class="absolute left-4 top-4">
+        <Button label="Back" icon="pi pi-arrow-left" text @click="goBack" />
+      </div>
 
-            <!-- FORM Container (Left) -->
-            <div class="flex flex-col items-center justify-center">
-                <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
-                    <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
-                        <div class="text-center mb-8">
-                            <h2>🍄</h2>
-                            <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Welcome to Mushketplace!</div>
-                            <span class="text-muted-color font-medium">Sign up to continue</span>
-                        </div>
-
-                        <div>
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">First Name</label>
-                            <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Middle Name</label>
-                            <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Last Name</label>
-                            <InputText v-model="form.last_name" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email</label>
-                            <InputText v-model="form.email" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Password</label>
-                            <InputText type="password" v-model="form.password" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Confirm Password</label>
-                            <InputText type="password" v-model="form.password_confirmation" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Contact Number</label>
-                            <InputText v-model="form.contact_no" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Address</label>
-                            <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Barangay</label>
-                            <InputText v-model="form.barangay" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Municipality</label>
-                            <InputText v-model="form.municipality" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Province</label>
-                            <InputText v-model="form.province" class="w-full md:w-[30rem] mb-4" />
-
-                            <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Birth Date</label>
-                            <InputText type="date" v-model="form.birth_day" class="w-full md:w-[30rem] mb-8" />
-
-                            <div class="card flex justify-center mb-8">
-                                <Select v-model="form.role" :options="roles" optionLabel="label" optionValue="value" placeholder="Select Account Type" class="w-full md:w-56" />
-                            </div>
-
-                            <div class="flex items-center justify-between mt-2 mb-8 gap-8">
-                                <div class="flex items-center">
-                                    <Checkbox v-model="checked" id="rememberme1" binary class="mr-2" />
-                                    <label for="rememberme1">Remember me</label>
-                                </div>
-                               
-                            </div>
-
-                            <Button label="Sign Up" class="w-full" @click="registerUser" />
-                            <p class="mt-4 text-center text-sm text-gray-600">{{ message }}</p>
-                        </div>
-                    </div>
-                </div>
+      <!-- FORM Container (Left) -->
+      <div class="flex flex-col items-center justify-center">
+        <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
+          <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
+            <div class="text-center mb-8">
+              <h2>🍄</h2>
+              <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Welcome to Mushketplace!</div>
+              <span class="text-muted-color font-medium">Sign up to continue</span>
             </div>
 
+            <div>
+              <!-- Names -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                First Name
+                <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
+              </label>
+              <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.first_name}" />
+
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Middle Name
+                <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
+              </label>
+              <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.middle_name}" />
+
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Last Name
+                <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
+              </label>
+              <InputText v-model="form.last_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.last_name}" />
+
+              <!-- Email (locked) -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Email <span class="text-sm text-muted-color">(locked after verification)</span>
+                <span v-if="fieldErrors.email" class="text-red-500 text-sm ml-2">- {{ fieldErrors.email }}</span>
+              </label>
+              <InputText v-model="form.email" :readonly="true" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.email}" />
+
+              <!-- Passwords -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Password
+                <span v-if="fieldErrors.password" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password }}</span>
+              </label>
+              <InputText type="password" v-model="form.password" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.password}" />
+
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Confirm Password
+                <span v-if="fieldErrors.password_confirmation" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password_confirmation }}</span>
+              </label>
+              <InputText type="password" v-model="form.password_confirmation" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.password_confirmation}" />
+
+              <!-- Contact -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                Contact Number
+                <span v-if="fieldErrors.contact_no" class="text-red-500 text-sm ml-2">- {{ fieldErrors.contact_no }}</span>
+              </label>
+              <InputText v-model="form.contact_no" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.contact_no}" />
+
+              <!-- PROVINCE -> CITY -> (Barangay then Street/House No.) -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-4">
+                Province
+                <span v-if="fieldErrors.province" class="text-red-500 text-sm ml-2">- {{ fieldErrors.province }}</span>
+              </label>
+              <Select v-model="form.province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.province}" />
+
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                City
+                <span v-if="fieldErrors.municipality" class="text-red-500 text-sm ml-2">- {{ fieldErrors.municipality }}</span>
+              </label>
+              <Select v-model="form.municipality" :options="cityOptions" optionLabel="label" optionValue="value" placeholder="Select City" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.municipality}" />
+
+              <!-- Barangay becomes Select and depends on City -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                Barangay
+                <span v-if="fieldErrors.barangay" class="text-red-500 text-sm ml-2">- {{ fieldErrors.barangay }}</span>
+              </label>
+              <Select v-model="form.barangay" :options="barangayOptions" optionLabel="label" optionValue="value" placeholder="Select Barangay" class="w-full md:w-[30rem] mb-4" :disabled="!form.municipality" :class="{'p-invalid': fieldErrors.barangay}" />
+
+              <!-- Street/House No. (was Address) -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                Street/House No.
+                <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
+              </label>
+              <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
+
+              <!-- Birth Date (18+ only) -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                Birth Date
+                <span v-if="fieldErrors.birth_day" class="text-red-500 text-sm ml-2">- {{ fieldErrors.birth_day }}</span>
+              </label>
+              <InputText type="date" v-model="form.birth_day" :max="maxBirth" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.birth_day}" />
+
+              <!-- Role -->
+              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                Account Type
+                <span v-if="fieldErrors.role" class="text-red-500 text-sm ml-2">- {{ fieldErrors.role }}</span>
+              </label>
+              <div class="card flex justify-center mb-8">
+                <Select v-model="form.role" :options="roles" optionLabel="label" optionValue="value" placeholder="Select Account Type" class="w-full md:w-56" :class="{'p-invalid': fieldErrors.role}" />
+              </div>
+
+              <div class="flex items-center justify-between mt-2 mb-8 gap-8">
+                <div class="flex items-center">
+                  <Checkbox v-model="checked" id="rememberme1" binary class="mr-2" />
+                  <label for="rememberme1">Remember me</label>
                 </div>
+              </div>
+
+              <Button label="Sign Up" class="w-full" @click="registerUser" />
+              <p class="mt-4 text-center text-sm text-gray-600">{{ message }}</p>
             </div>
+          </div>
+        </div>
+      </div>
 
-       
+      <!-- ...existing code for layout wrappers if any... -->
 
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .pi-eye {
-    transform: scale(1.6);
-    margin-right: 1rem;
+  transform: scale(1.6);
+  margin-right: 1rem;
 }
-
 .pi-eye-slash {
-    transform: scale(1.6);
-    margin-right: 1rem;
+  transform: scale(1.6);
+  margin-right: 1rem;
 }
+/* PrimeVue invalid state helper */
+.p-invalid {
+  border-color: #f87171 !important;
+}
+.text-red-500 { color: #ef4444; }
 </style>

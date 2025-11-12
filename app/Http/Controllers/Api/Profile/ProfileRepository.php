@@ -29,6 +29,19 @@ class ProfileRepository extends Controller
                 $res =  User::findOrFail($id);
                 $role = $data['role'];
                 unset($data['role']);
+
+                // If any address part is present, rebuild full address "street, barangay, city, province"
+                if (array_intersect(array_keys($data), ['address','barangay','municipality','province'])) {
+                    $parts = [
+                        trim($data['address'] ?? ($res->address ?? '')),
+                        trim($data['barangay'] ?? ($res->barangay ?? '')),
+                        trim($data['municipality'] ?? ($res->municipality ?? '')),
+                        trim($data['province'] ?? ($res->province ?? '')),
+                    ];
+                    $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
+                    $data['address'] = $fullAddress;
+                }
+
                 $res->update($data);
                 $res->syncRoles([]);
                 $res->assignRole($role);

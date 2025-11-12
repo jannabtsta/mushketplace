@@ -83,15 +83,24 @@ class UserController extends Controller
         }
 
         try {
+            // Build full address
+            $parts = [
+                trim($data['address'] ?? ''),
+                trim($data['barangay'] ?? ''),
+                trim($data['municipality'] ?? ''),
+                trim($data['province'] ?? ''),
+            ];
+            $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
+
             $user = User::create([
-                'name' => $data['first_name'] . ' ' . $data['last_name'], // ensure required column
+                'name' => $data['first_name'] . ' ' . $data['last_name'],
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'first_name' => $data['first_name'],
                 'middle_name' => $data['middle_name'] ?? null,
                 'last_name' => $data['last_name'],
                 'contact_no' => $data['contact_no'],
-                'address' => $data['address'],
+                'address' => $fullAddress, // save pieced full address
                 'barangay' => $data['barangay'],
                 'municipality' => $data['municipality'],
                 'province' => $data['province'],
@@ -157,6 +166,18 @@ class UserController extends Controller
     // Optional: default status = 0 (pending)
     $data['status'] = 0;
 
+    // Build full address if any part exists
+    $parts = [
+        trim($data['address'] ?? ''),
+        trim($data['barangay'] ?? ''),
+        trim($data['municipality'] ?? ''),
+        trim($data['province'] ?? ''),
+    ];
+    $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
+    if ($fullAddress !== '') {
+        $data['address'] = $fullAddress; // save pieced full address
+    }
+
     // Filter only allowed fields
     $input = Arr::only($data, [
         'email', 'password', 'first_name', 'middle_name', 'last_name',
@@ -188,6 +209,20 @@ class UserController extends Controller
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
+
+        // Rebuild full address if any address part is present in the payload
+        $hasAddressPart = array_intersect(array_keys($data), ['address','barangay','municipality','province']);
+        if (!empty($hasAddressPart)) {
+            $parts = [
+                trim($data['address'] ?? ''),
+                trim($data['barangay'] ?? ''),
+                trim($data['municipality'] ?? ''),
+                trim($data['province'] ?? ''),
+            ];
+            $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
+            $data['address'] = $fullAddress; // save pieced full address
+        }
+
         //to filter what the system will get only
         $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day','role',
         'status']);

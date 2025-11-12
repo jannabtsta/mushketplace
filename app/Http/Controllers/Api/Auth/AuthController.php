@@ -137,6 +137,15 @@ public function register(Request $request)
         }
 
         try {
+            // Build full address: "street, barangay, city, province"
+            $parts = [
+                trim($data['address'] ?? ''),
+                trim($data['barangay'] ?? ''),
+                trim($data['municipality'] ?? ''),
+                trim($data['province'] ?? ''),
+            ];
+            $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
+
             $user = User::create([
                  'name' => $data['first_name'] . ' ' . $data['last_name'],
                 'email' => $data['email'],
@@ -145,7 +154,7 @@ public function register(Request $request)
                 'middle_name' => $data['middle_name'] ?? null,
                 'last_name' => $data['last_name'],
                 'contact_no' => $data['contact_no'],
-                'address' => $data['address'],
+                'address' => $fullAddress, // save pieced full address
                 'barangay' => $data['barangay'],
                 'municipality' => $data['municipality'],
                 'province' => $data['province'],

@@ -4,11 +4,12 @@ import { ref } from 'vue';
 import axios from 'axios';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 
 const router = useRouter();
+const route = useRoute();
 
 const form = ref({ delivery_address: '' });
 const errors = ref([]);
@@ -39,8 +40,7 @@ const submitConsumer = async () => {
 
 const acceptTerms = () => {
   showTerms.value = false;
-  // proceed to submit
-  submitConsumer();
+  // Do not auto-submit; allow user to review and edit address
 };
 
 const declineTerms = () => {
@@ -59,6 +59,16 @@ const declineTerms = () => {
     }
   })();
 };
+
+const goBack = () => {
+  if (window.history.length > 1) router.back();
+  else router.push({ name: 'final-register' });
+};
+
+// Prefill from query if available
+if (route.query?.address) {
+  form.value.delivery_address = String(route.query.address);
+}
 </script>
 
 <template>
@@ -66,6 +76,11 @@ const declineTerms = () => {
   <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen">
     <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33,150,243,0) 30%)">
       <div class="w-full bg-surface-0 dark:bg-surface-900 py-16 px-8 sm:px-20" style="border-radius: 53px; max-width: 540px">
+        <!-- Back -->
+        <div class="mb-3">
+          <Button label="Back" icon="pi pi-arrow-left" text @click="goBack" />
+        </div>
+
         <div class="text-center mb-8">
           <h2>🍄</h2>
           <div class="text-surface-900 dark:text-surface-0 text-2xl font-medium mb-2">Complete Consumer Registration</div>

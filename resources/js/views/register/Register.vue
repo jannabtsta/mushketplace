@@ -15,12 +15,29 @@ const message = ref('')
 const router = useRouter()
 
 const sendOTP = async () => {
+  message.value = ''
+  const e = (email.value || '').trim().toLowerCase()
+  if (!e) {
+    message.value = 'Please enter your email.'
+    return
+  }
+
   try {
-    const res = await axios.post('http://127.0.0.1:8000/api/send-otp', { email: email.value })
-    message.value = res.data.message
+    // 1) Pre-check email: availability + deliverability
+    const check = await axios.post('http://127.0.0.1:8000/api/check-email', { email: e })
+    const ok = check.data?.success
+    if (!ok) {
+      message.value = check.data?.message || 'Email cannot be used.'
+      return
+    }
+    message.value = 'Email looks good. Sending OTP...'
+
+    // 2) Send OTP
+    const res = await axios.post('http://127.0.0.1:8000/api/send-otp', { email: e })
+    message.value = res.data?.message || 'OTP sent successfully!'
     otpSent.value = true
   } catch (err) {
-    message.value = 'Failed to send OTP'
+    message.value = err.response?.data?.message || 'Failed to send OTP'
   }
 } 
 

@@ -9,6 +9,9 @@ Route::post('/register', [\App\Http\Controllers\Api\Auth\AuthController::class, 
 Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
 Route::post('/registration', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
 
+// Pre-validate email before sending OTP
+Route::post('/check-email', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'checkEmail']);
+
 Route::post('/final-register', [App\Http\Controllers\Api\User\UserController::class, 'store']);
 Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'sendOTP']);
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);

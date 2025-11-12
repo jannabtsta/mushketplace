@@ -84,20 +84,50 @@ public function register(Request $request)
     {
         $data = $request->all();
 
-        $validator = Validator::make($data, [
-            'email' => 'required|string|email|max:255|unique:users,email',
-            'password' => 'required|string|min:6|confirmed',
-            'first_name' => 'required|string|max:255',
-            'middle_name' => 'nullable|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'contact_no' => 'required|string|max:255',
-            'address' => 'required|string|max:500',
-            'barangay' => 'required|string|max:255',
-            'municipality' => 'required|string|max:255',
-            'province' => 'required|string|max:255',
-            'birth_day' => 'required|date',
-            'role' => 'required|in:consumer,rider',
-        ]);
+        // Normalize/trim inputs
+        $data = array_map(fn($v) => is_string($v) ? trim($v) : $v, $data);
+        if (!empty($data['email'])) {
+            $data['email'] = strtolower($data['email']);
+        }
+
+        $adultDate = now()->subYears(18)->toDateString();
+
+        $validator = Validator::make(
+            $data,
+            [
+                'email' => 'bail|required|string|email:rfc,dns|max:255|unique:users,email',
+                'password' => [
+                    'bail',
+                    'required',
+                    'string',
+                    'min:8',
+                    'confirmed',
+                    // at least one lowercase, one uppercase, one digit, one special char
+                    'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'
+                ],
+                'first_name' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
+                'middle_name' => ['nullable', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
+                'last_name' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
+                'contact_no' => ['bail', 'required', 'string', 'regex:/^\+?[0-9]{10,15}$/'],
+                'address' => 'bail|required|string|max:500',
+                'barangay' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
+                'municipality' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
+                'province' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
+                'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
+                'role' => 'bail|required|in:consumer,rider',
+            ],
+            [
+                'birth_day.before_or_equal' => 'You must be at least 18 years old.',
+                'password.regex' => 'Password must include upper, lower, number, and symbol.',
+                'contact_no.regex' => 'Contact number must be 10-15 digits and may start with +.',
+                'first_name.regex' => 'First name may contain letters, spaces, hyphens, apostrophes, and dots only.',
+                'middle_name.regex' => 'Middle name may contain letters, spaces, hyphens, apostrophes, and dots only.',
+                'last_name.regex' => 'Last name may contain letters, spaces, hyphens, apostrophes, and dots only.',
+                'barangay.regex' => 'Barangay may contain letters, spaces, hyphens, dots only.',
+                'municipality.regex' => 'Municipality may contain letters, spaces, hyphens, dots only.',
+                'province.regex' => 'Province may contain letters, spaces, hyphens, dots only.',
+            ]
+        );
 
         if ($validator->fails()) {
             return response()->json([

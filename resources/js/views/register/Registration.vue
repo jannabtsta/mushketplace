@@ -41,8 +41,53 @@ onMounted(() => {
   form.value.email = route.query.email || '';
 });
 
+// Client-side quick validations before API call
+function validateClient(form) {
+  const errs = [];
+
+  // Required basics
+  if (!form.first_name || !form.last_name) errs.push('First and Last name are required.');
+  if (!form.email) errs.push('Email is required.');
+  if (!form.password) errs.push('Password is required.');
+  if (form.password !== form.password_confirmation) errs.push('Passwords do not match.');
+  if (!form.role) errs.push('Please select an account type.');
+
+  // Birthdate 18+
+  if (form.birth_day) {
+    const bd = new Date(form.birth_day);
+    const now = new Date();
+    const adult = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+    if (bd > adult) errs.push('You must be at least 18 years old.');
+  } else {
+    errs.push('Birth date is required.');
+  }
+
+  // Password strength: min 8, upper, lower, digit, symbol
+  if (form.password) {
+    const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/;
+    if (!strong.test(form.password)) {
+      errs.push('Password must include upper, lower, number, and symbol and be at least 8 characters.');
+    }
+  }
+
+  // Contact number: 10-15 digits, optional +
+  if (form.contact_no) {
+    const phone = /^\+?[0-9]{10,15}$/;
+    if (!phone.test(form.contact_no)) errs.push('Contact number must be 10-15 digits and may start with +.');
+  }
+
+  return errs;
+}
+
 // ✅ Register function
 const registerUser = async () => {
+  // Client-side guard
+  const errs = validateClient(form.value);
+  if (errs.length) {
+    message.value = errs[0];
+    return;
+  }
+
   try {
     const res = await apiClient.post("http://127.0.0.1:8000/api/register", form.value);
 

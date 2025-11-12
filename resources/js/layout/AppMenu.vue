@@ -3,9 +3,12 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 
+
 import AppMenuItem from './AppMenuItem.vue';
 
+
 //SIDE BAR
+
 
 /*const model = ref([
     {
@@ -21,6 +24,7 @@ import AppMenuItem from './AppMenuItem.vue';
     }
 ]);*/
 
+
 // Admin-specific menu (only shown for admin users)
 const adminMenu = ref([
     {
@@ -34,6 +38,7 @@ const adminMenu = ref([
         ]
     }
 ]);
+
 
 // Superadmin menu (includes admin items plus manage-admins)
 const superAdminMenu = ref([
@@ -51,16 +56,32 @@ const superAdminMenu = ref([
     }
 ]);
 
+
+// Add My Orders and Place Order menu for consumers (not admin/superadmin)
+const consumerMenu = ref([
+    {
+        label: 'Orders',
+        items: [
+            { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/myorders' },
+            { label: 'Place Order', icon: 'pi pi-fw pi-shopping-cart', to: '/consumer/preorder' }
+        ]
+    }
+]);
+
+
 const currentUser = ref(null);
 const router = useRouter();
+
 
 function openProfile() {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
+
     router.push({ name: 'userprofile' });
 }
+
 
 // Simple user menu (Profile) rendered for any logged-in user using the same AppMenuItem component
 const userMenu = ref([
@@ -82,6 +103,7 @@ const userMenu = ref([
     }
 ]);
 
+
 function readUser() {
     const raw = localStorage.getItem('user');
     try {
@@ -91,17 +113,20 @@ function readUser() {
     }
 }
 
+
 onMounted(() => {
     readUser();
     window.addEventListener('storage', readUser);
     window.addEventListener('user-changed', readUser);
 });
 
+
 onUnmounted(() => {
     window.removeEventListener('storage', readUser);
     window.removeEventListener('user-changed', readUser);
 });
 </script>
+
 
 <template>
     <ul class="layout-menu">
@@ -116,12 +141,22 @@ onUnmounted(() => {
             </template>
         </template>
 
+
         <!-- superadmin menu rendered only when logged in user is superadmin -->
         <template v-if="currentUser && currentUser.role === 'superadmin'">
             <template v-for="(item, i) in superAdminMenu" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>
         </template>
+
+
+        <!-- consumer menu rendered only when logged in user is NOT admin/superadmin -->
+        <template v-if="currentUser && currentUser.role !== 'admin' && currentUser.role !== 'superadmin'">
+            <template v-for="(item, i) in consumerMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
 
         <!-- user menu (Profile) rendered for any logged-in user -->
         <template v-if="currentUser">
@@ -132,4 +167,7 @@ onUnmounted(() => {
     </ul>
 </template>
 
+
 <style lang="scss" scoped></style>
+
+

@@ -62,15 +62,11 @@ function go(route) {
 
     <h2 class="text-2xl font-semibold mb-4">Total Stocks by Variant</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-      <div v-for="t in totals" :key="t.item_id ?? t.id ?? `${t.item?.id ?? ''}-${t.item_name ?? t.name ?? ''}`" class="p-4 bg-white rounded-lg shadow">
-        <div class="text-lg font-medium">
-          {{ t.item_name || t.name || (t.item && t.item.name) || (t.itemMaster && t.itemMaster.name) || '—' }}
-        </div>
-        <div class="text-sm text-gray-600">
-          {{ (t.item_variant || t.variant || (t.item && t.item.variant) || (t.itemMaster && t.itemMaster.variant)) ? `Variant: ${t.item_variant || t.variant || (t.item && t.item.variant) || (t.itemMaster && t.itemMaster.variant)}` : '' }}
-        </div>
-        <div class="mt-3 text-2xl font-bold">{{ Number(t.total_qty || t.qty || 0).toFixed(3) }} kg</div>
-        <div class="text-sm text-gray-500">Total sales: ₱{{ Number(t.total_sales || 0).toFixed(2) }}</div>
+      <div v-for="t in totals" :key="t.item_id" class="p-4 bg-white rounded-lg shadow">
+        <div class="text-lg font-medium">{{ t.item_name || t.item_variant || '—' }}</div>
+        <div class="text-sm text-gray-600">{{ t.item_variant ? `Variant: ${t.item_variant}` : '' }}</div>
+        <div class="mt-3 text-2xl font-bold">{{ Number(t.total_qty).toFixed(3) }} kg</div>
+        <div class="text-sm text-gray-500">Total sales: ₱{{ Number(t.total_sales).toFixed(2) }}</div>
       </div>
     </div>
 
@@ -91,14 +87,10 @@ function go(route) {
         <tbody>
           <tr v-for="h in history" :key="h.id" class="border-t">
             <td class="p-3">{{ h.id }}</td>
-            <td class="p-3">
-              {{ h.item_master?.name || h.itemMaster?.name || h.item?.name || h.name || '—' }}
-            </td>
-            <td class="p-3">
-              {{ h.item_master?.variant || h.itemMaster?.variant || h.item?.variant || h.variant || '—' }}
-            </td>
-            <td class="p-3">{{ Number(h.qty || h.total_qty || 0).toFixed(3) }}</td>
-            <td class="p-3">₱{{ Number(h.total_sales || 0).toFixed(2) }}</td>
+            <td class="p-3">{{ h.item_master?.name || h.itemMaster?.name || '—' }}</td>
+            <td class="p-3">{{ h.item_master?.variant || h.itemMaster?.variant || '—' }}</td>
+            <td class="p-3">{{ Number(h.qty).toFixed(3) }}</td>
+            <td class="p-3">₱{{ Number(h.total_sales).toFixed(2) }}</td>
             <td class="p-3">{{ h.farmer?.business_name || h.farmer_id || '—' }}</td>
             <td class="p-3">{{ new Date(h.created_at).toLocaleString() }}</td>
           </tr>

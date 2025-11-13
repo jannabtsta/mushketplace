@@ -47,7 +47,10 @@ const superAdminMenu = ref([
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' }
+
         ]
+        
+    
     }
 ]);
 
@@ -112,6 +115,16 @@ onUnmounted(() => {
     window.removeEventListener('storage', readUser);
     window.removeEventListener('user-changed', readUser);
 });
+
+// Add User Management menu (visible to admin and superadmin)
+const userManagementMenu = ref([
+    {
+        label: 'User Management',
+        items: [
+            { label: 'Manage People', icon: 'pi pi-fw pi-users', to: '/admin/manage-people' }
+        ]
+    }
+]);
 </script>
 
 <template>
@@ -120,6 +133,14 @@ onUnmounted(() => {
             <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             <li v-if="item.separator" class="menu-separator"></li>
         </template>
+
+        <!-- User Management menu rendered for admin or superadmin (separate section) -->
+        <template v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'superadmin')">
+            <template v-for="(item, i) in userManagementMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
         <!-- admin menu rendered only when logged in user is admin -->
         <template v-if="currentUser && currentUser.role === 'admin'">
             <template v-for="(item, i) in adminMenu" :key="item">

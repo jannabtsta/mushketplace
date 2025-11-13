@@ -69,4 +69,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::get('/consumer/orders/{id}', [\App\Http\Controllers\Api\Order\OrderController::class, 'show']);
   // Upload proof of payment (used by MyOrders.vue)
   Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
+
+  // Admin: aggregated people data (consumers, riders, farmers, users)
+  Route::get('/admin/people', [\App\Http\Controllers\Api\Admin\AdminPeopleController::class, 'index']);
 });

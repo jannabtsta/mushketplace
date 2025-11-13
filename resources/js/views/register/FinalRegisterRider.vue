@@ -10,7 +10,7 @@ import { useToast } from 'primevue/usetoast';
 
 const router = useRouter();
 
-const form = ref({ vehicle_type: '', vehicle_model: '', vehicle_color: '', license_no: '', ref_code: '' });
+const form = ref({ vehicle_type: '', vehicle_model: '', vehicle_color: '', vehicle_capacity_kilo: '', license_no: '', ref_code: '' });
 const errors = ref([]);
 const successMessage = ref('');
 const showTerms = ref(true);
@@ -125,6 +125,11 @@ const goBack = () => {
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Color</label>
             <InputText v-model="form.vehicle_color" class="w-full" />
+          </div>
+
+           <div>
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Capacity (kg)</label>
+            <InputText v-model="form.vehicle_capacity_kilo" class="w-full" />
           </div>
 
           <div>

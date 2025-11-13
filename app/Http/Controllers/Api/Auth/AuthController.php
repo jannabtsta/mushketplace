@@ -272,6 +272,7 @@ public function register(Request $request)
                 'vehicle_type' => $request['vehicle_type'],
                 'vehicle_model' => $request['vehicle_model'],
                 'vehicle_color' => $request['vehicle_color'],
+                'vehicle_capacity_kilo' => $request['vehicle_capacity_kilo'],
                 'license_no' => $request['license_no'],
                 'status' => 0,
         'ref_code' => $request['ref_code']

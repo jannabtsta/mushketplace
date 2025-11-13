@@ -104,6 +104,12 @@ const router = createRouter({
                     path: '/rider-dashboard',
                     name: 'rider-dashboard',
                     component: () => import('@/views/rider/RiderDashboard.vue')
+                },
+                {
+                    path: '/admin/manage-people',
+                    name: 'managePeople',
+                    component: () => import('@/views/admin/AdminPeople.vue'),
+                    meta: { requiresAdmin: true }
                 }
             ]
         },

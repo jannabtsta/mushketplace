@@ -4,80 +4,143 @@ namespace App\Http\Controllers\Api\Order;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\Order;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Arr;
+use Carbon\Carbon;
 
 class OrderController extends Controller
 {
-    private $repo;
-
-    public function __construct(OrderRepository $repo)
-    {
-        $this->repo = $repo;
-    }
-    public function index()
-    {
-        $harvests = Order::all();
-         return response()->json($harvests, 200);
-    }
     /**
-     * Store a newly created resource in storage.
+     * Return orders for the authenticated consumer.
+     */
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        if (! $user) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $orders = DB::table('orders')
+            ->where('consumer_id', $user->id)
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($o) {
+                if (isset($o->items) && is_string($o->items)) {
+                    $decoded = json_decode($o->items, true);
+                    $o->items = $decoded ?? [];
+                }
+                return $o;
+            });
+
+        return response()->json($orders, 200);
+    }
+
+    /**
+     * Store a newly created order (consumer pre-order / COD or GCash request).
      */
     public function store(Request $request)
     {
-        //variable to get the data without repeating the code
         $data = $request->all();
 
-
-        //validation of the data
         $validator = Validator::make($data, [
-            'qty' => 'required|numeric|max:255', 
-            'variant' => 'required|string|max:255',
-            'total_sales' => 'required|numeric|max:1000000',
+            'items' => 'required|array|min:1',
+            'items.*.item_id' => 'required',
+            'items.*.quantity' => 'required|numeric|min:0.001',
+            'items.*.price' => 'nullable|numeric|min:0',
+            'payment_method' => 'required|string|in:cod,gcash',
+            'total_amount' => 'required|numeric|min:0',
+            'delivery_charge' => 'nullable|numeric|min:0',
         ]);
+
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
-        //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'variant','total_sales']);
 
-        return response()->json(['message' => $this->repo->store($input)], 200);
+        $consumer_id = $request->user()->id ?? null;
+        $now = Carbon::now();
+
+        $orderData = [
+            'consumer_id' => $consumer_id,
+            'payment_method' => $data['payment_method'],
+            'total_amount' => $data['total_amount'],
+            'delivery_charge' => $data['delivery_charge'] ?? 0,
+            'status' => ($data['payment_method'] === 'gcash') ? 'awaiting_payment' : 'pending',
+            'items' => json_encode($data['items']),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+
+        $id = DB::table('orders')->insertGetId($orderData);
+
+        $order = DB::table('orders')->where('id', $id)->first();
+        if ($order && isset($order->items) && is_string($order->items)) {
+            $order->items = json_decode($order->items, true) ?? [];
+        }
+
+        return response()->json($order, 201);
     }
-    
-    public function update(Request $request, $id)
-    {
-        //variable to get the data without repeating the code
-        $data = $request->all();
 
-        //validation of the data
-        $validator = Validator::make($data, [
-             'qty' => 'required|numeric|max:255', 
-            'variant' => 'required|string|max:255',
-            'total_sales' => 'required|numeric|max:1000000',
+    /**
+     * Display a single order (only allow owner or admin depending on your auth logic).
+     */
+    public function show(Request $request, $id)
+    {
+        $order = DB::table('orders')->where('id', $id)->first();
+        if (! $order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
+
+        // optional: ensure the requester owns the order (consumer) or has privilege
+        $user = $request->user();
+        if ($user && $order->consumer_id && $order->consumer_id != $user->id) {
+            // adjust logic if admins need to access
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        if (isset($order->items) && is_string($order->items)) {
+            $order->items = json_decode($order->items, true) ?? [];
+        }
+
+        return response()->json($order, 200);
+    }
+
+    /**
+     * Upload proof of payment (consumer).
+     */
+    public function uploadProof(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'proof_of_payment' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'order_id' => 'required|integer|exists:orders,id',
         ]);
+
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
-        //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'variant', 'total_sales']);
 
-        return response()->json(['message' => $this->repo->update($input, $id)], 200);
-    }
-  
-    public function show($id)
-    {
-         // Find the harvest or fail with 404
-    $harvest = Order::findOrFail($id);
+        $order = DB::table('orders')->where('id', $request->order_id)->first();
+        if (! $order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
 
-    // Return as JSON
-    return response()->json($harvest);
-    }
+        $user = $request->user();
+        if ($user && $order->consumer_id && $order->consumer_id != $user->id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
 
- 
+        $file = $request->file('proof_of_payment');
+        // store under storage/app/public/order_proofs
+        $path = $file->store('public/order_proofs');
 
-    public function destroy(string $id)
-    {
-        //
+        // Convert to public storage path (requires php artisan storage:link)
+        $publicPath = str_replace('public/', 'storage/', $path);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'proof_of_payment_path' => $publicPath,
+            'status' => 'awaiting_verification',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Proof uploaded successfully', 'path' => $publicPath], 200);
     }
 }

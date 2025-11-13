@@ -62,5 +62,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
   Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
   Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
-  // Permission management removed - endpoint deprecated
+
+  // Consumer orders (MyOrders / PreOrder)
+  Route::get('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'index']);
+  Route::post('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'store']);
+  Route::get('/consumer/orders/{id}', [\App\Http\Controllers\Api\Order\OrderController::class, 'show']);
+  // Upload proof of payment (used by MyOrders.vue)
+  Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
 });

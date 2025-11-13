@@ -32,6 +32,9 @@ const showPaymentModal = ref(false);
 const selectedPayment = ref('cash'); // 'cash' or 'gcash'
 const sending = ref(false);
 
+// new: placing state for order creation
+const placingOrder = ref(false);
+
 const proceedToPayment = () => {
   showPaymentModal.value = true;
 };
@@ -111,6 +114,56 @@ const payWithGcashRequest = async () => {
     showPreOrder.value = false;
   } finally {
     sending.value = false;
+  }
+};
+
+// New: place COD order
+const confirmCodOrder = async () => {
+  if (!selectedItem.value || !orderQty.value || orderQty.value <= 0) {
+    toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Please select a quantity', life: 3000 });
+    return;
+  }
+
+  try {
+    placingOrder.value = true;
+    // prepare payload
+    const itemPayload = {
+      item_id: selectedItem.value.id,
+      name: selectedItem.value.name,
+      price: selectedItem.value.price,
+      quantity: Number(orderQty.value)
+    };
+
+    const total_amount = Number((selectedItem.value.price * orderQty.value).toFixed(2));
+    const delivery_charge = 0; // adjust if you have delivery calculation
+
+    const payload = {
+      items: [itemPayload],
+      total_amount,
+      delivery_charge,
+      payment_method: 'cod'
+    };
+
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    await axios.post('http://127.0.0.1:8000/api/consumer/orders', payload);
+
+    toast.add({ severity: 'success', summary: 'Order placed', detail: 'Your order is now pending. Check My Orders.', life: 3000 });
+
+    // close modals and redirect to My Orders (Active Orders)
+    showPaymentModal.value = false;
+    showPreOrder.value = false;
+
+    // navigate to My Orders page so the consumer sees the new order
+    window.location.href = '/myorders';
+  } catch (err) {
+    console.error(err);
+    const msg = err.response?.data?.message || 'Failed to place order';
+    toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 4000 });
+  } finally {
+    placingOrder.value = false;
   }
 };
 
@@ -220,7 +273,8 @@ onMounted(() => {
         <div v-if="selectedPayment === 'cash'">
           <p class="mb-4">You chose Cash on Delivery. Please be ready to pay the rider when your order arrives.</p>
           <div class="flex gap-3">
-            <button class="bg-orange-500 text-white px-4 py-2 rounded" @click="{ showPaymentModal = false; showPreOrder = false; }">Confirm Order</button>
+            <!-- wire Confirm to backend -->
+            <button class="bg-orange-500 text-white px-4 py-2 rounded" :disabled="placingOrder" @click="confirmCodOrder">{{ placingOrder ? 'Placing...' : 'Confirm Order' }}</button>
             <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
           </div>
         </div>

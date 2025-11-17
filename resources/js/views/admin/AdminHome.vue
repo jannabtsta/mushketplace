@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
+import { onUnmounted } from 'vue';
 
 const router = useRouter();
 const toast = useToast();
@@ -34,6 +35,17 @@ const loadDashboard = async () => {
 };
 
 onMounted(loadDashboard);
+
+// add: simple polling
+let dashTimer = null;
+onMounted(() => {
+  dashTimer = setInterval(loadDashboard, 5000); // 5s
+});
+
+// clear when component is destroyed
+onUnmounted(() => {
+  if (dashTimer) clearInterval(dashTimer);
+});
 
 const cards = [
   { label: 'Add Farmer', route: '/admin/farmer-details/add', color: 'bg-green-500' },

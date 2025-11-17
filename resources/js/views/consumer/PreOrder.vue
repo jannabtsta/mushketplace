@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { ProductService } from '@/service/ProductService';
 import Dialog from 'primevue/dialog';
@@ -99,19 +99,44 @@ const payWithGcashRequest = async () => {
     if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete window.axios.defaults.headers.common['Authorization'];
 
-    // Create pending request — backend will return success and we always tell user to wait
-    await window.axios.post('/api/gcash/request');
+    // Create order first (awaiting_payment), then request QR
+    if (!selectedItem.value || !orderQty.value || orderQty.value <= 0) {
+      toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Please select a quantity', life: 3000 });
+      return;
+    }
+
+    const itemPayload = {
+      item_id: Number(selectedItem.value.id), // ensure numeric
+      name: selectedItem.value.name,
+      price: selectedItem.value.price,
+      quantity: Number(orderQty.value)
+    };
+
+    const total_amount = Number((selectedItem.value.price * orderQty.value).toFixed(2));
+    const delivery_charge = 0;
+
+    const orderPayload = {
+      items: [itemPayload],
+      total_amount,
+      delivery_charge,
+      payment_method: 'gcash'
+    };
+
+    const orderRes = await window.axios.post('http://127.0.0.1:8000/api/consumer/orders', orderPayload);
+    const order = orderRes.data;
+    const orderId = order?.id;
+
+    // Now queue QR request, link order if available
+    await window.axios.post('/api/gcash/request', { order_id: orderId });
+
     toast.add({ severity: 'success', summary: 'Request received', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
     scheduleWaitTimeout();
     showPaymentModal.value = false;
     showPreOrder.value = false;
   } catch (e) {
     console.error(e);
-    // Per UX requirement: still inform the user to wait rather than fail immediately
-    toast.add({ severity: 'info', summary: 'Request queued', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
-    scheduleWaitTimeout();
-    showPaymentModal.value = false;
-    showPreOrder.value = false;
+    const msg = e.response?.data?.message || 'Failed to create order or request QR';
+    toast.add({ severity: 'error', summary: 'Error', detail: msg });
   } finally {
     sending.value = false;
   }
@@ -128,7 +153,7 @@ const confirmCodOrder = async () => {
     placingOrder.value = true;
     // prepare payload
     const itemPayload = {
-      item_id: selectedItem.value.id,
+      item_id: Number(selectedItem.value.id), // ensure numeric
       name: selectedItem.value.name,
       price: selectedItem.value.price,
       quantity: Number(orderQty.value)
@@ -203,6 +228,15 @@ const loadTotals = async () => {
 onMounted(() => {
   // ...existing code...
   loadTotals();
+});
+
+// add: polling timer
+let totalsTimer = null;
+onMounted(() => {
+  totalsTimer = setInterval(loadTotals, 5000); // 5s
+});
+onUnmounted(() => {
+  if (totalsTimer) clearInterval(totalsTimer);
 });
 
 </script>

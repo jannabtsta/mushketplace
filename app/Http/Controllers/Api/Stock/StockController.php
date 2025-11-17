@@ -37,10 +37,15 @@ class StockController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return response()->json([
-            'totals' => $totals,
-            'history' => $history,
-        ], 200);
+        // return with no-cache headers to prevent stale responses
+        return response()
+            ->json([
+                'totals' => $totals,
+                'history' => $history,
+            ], 200)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**

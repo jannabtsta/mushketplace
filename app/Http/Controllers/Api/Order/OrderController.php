@@ -59,27 +59,28 @@ class OrderController extends Controller
         $consumer_id = $request->user()->id ?? null;
         $now = Carbon::now();
 
-        // 1) If COD, ensure stock is sufficient for each ordered item
-        if (($data['payment_method'] ?? '') === 'cod') {
-            foreach ($data['items'] as $it) {
-                $itemId = $it['item_id'] ?? null;
-                $needed = (float) ($it['quantity'] ?? 0);
-                if (!$itemId) {
-                    return response()->json(['message' => 'Invalid item identifier'], 422);
-                }
-                $totalAvailable = DB::table('stocks')
-                    ->where('item_id', $itemId)
-                    ->where('qty', '>', 0)
-                    ->sum('qty');
+        // Always ensure stock is sufficient (for both COD and GCash)
+        foreach ($data['items'] as $it) {
+            $itemId = $it['item_id'] ?? null;
+            $needed = (float) ($it['quantity'] ?? 0);
+            if (!$itemId) {
+                return response()->json(['message' => 'Invalid item identifier'], 422);
+            }
+            // force numeric to match DB
+            $itemId = is_numeric($itemId) ? (int) $itemId : $itemId;
 
-                if ($totalAvailable < $needed) {
-                    return response()->json(['message' => "Insufficient stock for item_id {$itemId}. Available: {$totalAvailable}, requested: {$needed}"], 422);
-                }
+            $totalAvailable = \DB::table('stocks')
+                ->where('item_id', $itemId)
+                ->where('qty', '>', 0)
+                ->sum('qty');
+
+            if ($totalAvailable < $needed) {
+                return response()->json(['message' => "Insufficient stock for item_id {$itemId}. Available: {$totalAvailable}, requested: {$needed}"], 422);
             }
         }
 
         // Wrap order creation and stock mutation in a transaction
-        DB::beginTransaction();
+        \DB::beginTransaction();
         try {
             $orderData = [
                 'consumer_id' => $consumer_id,
@@ -92,73 +93,65 @@ class OrderController extends Controller
                 'updated_at' => $now,
             ];
 
-            $id = DB::table('orders')->insertGetId($orderData);
+            $id = \DB::table('orders')->insertGetId($orderData);
 
-            // If COD, deduct stocks (FIFO: oldest stock entries first)
-            if ($data['payment_method'] === 'cod') {
-                foreach ($data['items'] as $it) {
-                    $itemId = $it['item_id'];
-                    $needed = (float) $it['quantity'];
+            // Deduct stocks (FIFO: oldest stock entries first) for both COD and GCash
+            foreach ($data['items'] as $it) {
+                $itemId = is_numeric($it['item_id']) ? (int) $it['item_id'] : $it['item_id'];
+                $needed = (float) $it['quantity'];
 
-                    // get stock rows with positive qty ordered by oldest first
-                    $stocks = DB::table('stocks')
-                        ->where('item_id', $itemId)
-                        ->where('qty', '>', 0)
-                        ->orderBy('created_at', 'asc')
-                        ->get();
+                $stocks = \DB::table('stocks')
+                    ->where('item_id', $itemId)
+                    ->where('qty', '>', 0)
+                    ->orderBy('created_at', 'asc')
+                    ->get();
 
-                    foreach ($stocks as $s) {
-                        if ($needed <= 0) break;
+                foreach ($stocks as $s) {
+                    if ($needed <= 0) break;
 
-                        $avail = (float) $s->qty;
-                        $take = min($avail, $needed);
+                    $avail = (float) $s->qty;
+                    $take = min($avail, $needed);
 
-                        // compute unit price for this stock row to adjust total_sales proportionally
-                        $unit_price = 0.0;
-                        if (isset($s->total_sales) && (float)$s->qty > 0) {
-                            $unit_price = ((float)$s->total_sales) / ((float)$s->qty);
-                        }
-
-                        $newQty = $avail - $take;
-                        $newTotalSales = null;
-                        if (isset($s->total_sales)) {
-                            $newTotalSales = max(0, ((float)$s->total_sales) - ($unit_price * $take));
-                        }
-
-                        // update stock row
-                        $updateData = [
-                            'qty' => $newQty,
-                            'updated_at' => Carbon::now(),
-                        ];
-                        if (!is_null($newTotalSales)) {
-                            $updateData['total_sales'] = $newTotalSales;
-                        }
-
-                        DB::table('stocks')->where('id', $s->id)->update($updateData);
-
-                        $needed -= $take;
+                    $unit_price = 0.0;
+                    if (isset($s->total_sales) && (float)$s->qty > 0) {
+                        $unit_price = ((float)$s->total_sales) / ((float)$s->qty);
                     }
 
-                    // At this point, needed should be zero because we validated availability earlier
-                    if ($needed > 0) {
-                        // Should not happen, but guard in case of race conditions
-                        DB::rollBack();
-                        return response()->json(['message' => "Failed to deduct full quantity for item_id {$itemId} due to concurrent updates"], 409);
+                    $newQty = $avail - $take;
+                    $newTotalSales = null;
+                    if (isset($s->total_sales)) {
+                        $newTotalSales = max(0, ((float)$s->total_sales) - ($unit_price * $take));
                     }
+
+                    $updateData = [
+                        'qty' => $newQty,
+                        'updated_at' => Carbon::now(),
+                    ];
+                    if (!is_null($newTotalSales)) {
+                        $updateData['total_sales'] = $newTotalSales;
+                    }
+
+                    \DB::table('stocks')->where('id', $s->id)->update($updateData);
+
+                    $needed -= $take;
+                }
+
+                if ($needed > 0) {
+                    \DB::rollBack();
+                    return response()->json(['message' => "Failed to deduct full quantity for item_id {$itemId} due to concurrent updates"], 409);
                 }
             }
 
-            DB::commit();
+            \DB::commit();
 
-            $order = DB::table('orders')->where('id', $id)->first();
+            $order = \DB::table('orders')->where('id', $id)->first();
             if ($order && isset($order->items) && is_string($order->items)) {
                 $order->items = json_decode($order->items, true) ?? [];
             }
 
             return response()->json($order, 201);
         } catch (\Exception $e) {
-            DB::rollBack();
-            // Log exception as needed
+            \DB::rollBack();
             return response()->json(['message' => 'Failed to place order', 'error' => $e->getMessage()], 500);
         }
     }

@@ -97,22 +97,17 @@ public function register(Request $request)
             [
                 'email' => 'bail|required|string|email:rfc,dns|max:255|unique:users,email',
                 'password' => [
-                    'bail',
-                    'required',
-                    'string',
-                    'min:8',
-                    'confirmed',
-                    // at least one lowercase, one uppercase, one digit, one special char
+                    'bail','required','string','min:8','confirmed',
                     'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'
                 ],
-                'first_name' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
-                'middle_name' => ['nullable', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
-                'last_name' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
-                'contact_no' => ['bail', 'required', 'string', 'regex:/^\+?[0-9]{10,15}$/'],
+                'first_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+                'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+                'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+                'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
                 'address' => 'bail|required|string|max:500',
-                'barangay' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
-                'municipality' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
-                'province' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
+                'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+                'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+                'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
                 'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
                 'role' => 'bail|required|in:consumer,rider',
             ],
@@ -130,173 +125,208 @@ public function register(Request $request)
         );
 
         if ($validator->fails()) {
-            return response()->json([
-                'status' => 'error',
-                'errors' => $validator->errors()
-            ], 422);
+            return response()->json(['status' => 'error','errors' => $validator->errors()], 422);
         }
 
-        try {
-            // Build full address: "street, barangay, city, province"
-            $parts = [
-                trim($data['address'] ?? ''),
-                trim($data['barangay'] ?? ''),
-                trim($data['municipality'] ?? ''),
-                trim($data['province'] ?? ''),
-            ];
-            $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
-
-            $user = User::create([
-                 'name' => $data['first_name'] . ' ' . $data['last_name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
-                'first_name' => $data['first_name'],
-                'middle_name' => $data['middle_name'] ?? null,
-                'last_name' => $data['last_name'],
-                'contact_no' => $data['contact_no'],
-                'address' => $fullAddress, // save pieced full address
-                'barangay' => $data['barangay'],
-                'municipality' => $data['municipality'],
-                'province' => $data['province'],
-                'birth_day' => $data['birth_day'],
-                'role' => $data['role'],
-                'email_verified_at' => now(),
-            ]);
-
-            $token = $user->createToken('auth_token')->plainTextToken;
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'User registered successfully',
-                'data' => [
-                    'user_id' => $user->id, 
-                    'role' => $user->role,
-                    'token' => $token
-                ]
-            ], 200);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage()
-            ], 500);
-        }
-
+        // Do NOT create the user here anymore.
+        return response()->json([
+            'status' => 'pending',
+            'message' => 'Validation passed. Proceed to final registration to accept Terms and complete your profile.'
+        ], 200);
     }
 
     public function finalRegisterConsumer(Request $request)
 {
     try {
-        // ✅ Get authenticated user (requires Sanctum token)
-        $user = $request->user();
-
-        if (!$user) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'User not authenticated'
-            ], 401);
+        // Expect payload: { delivery_address, accepted_terms: true, registration: {...} }
+        $accepted = (bool) $request->boolean('accepted_terms');
+        if (!$accepted) {
+            return response()->json(['status' => 'error','message' => 'You must accept the Terms and Conditions.'], 422);
         }
 
-        // ✅ Validate only the delivery address (user_id not needed anymore)
-        $validator = Validator::make($request->all(), [
-            'delivery_address' => 'required|string|max:255',
+        $reg = $request->input('registration', []);
+        if (!is_array($reg)) $reg = [];
+
+        // Normalize
+        $reg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $reg);
+        if (!empty($reg['email'])) $reg['email'] = strtolower($reg['email']);
+        $adultDate = now()->subYears(18)->toDateString();
+
+        // Validate the original registration fields again
+        $validator = Validator::make($reg, [
+            'email' => 'bail|required|string|email:rfc,dns|max:255|unique:users,email',
+            'password' => ['bail','required','string','min:8','regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'],
+            'first_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
+            'address' => 'bail|required|string|max:500',
+            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
+            'role' => 'bail|required|in:consumer',
+        ], [
+            'birth_day.before_or_equal' => 'You must be at least 18 years old.'
         ]);
+
+        $validator->after(function($v) use ($request) {
+            if (!$request->filled('delivery_address')) {
+                $v->errors()->add('delivery_address', 'Delivery address is required.');
+            }
+        });
 
         if ($validator->fails()) {
-            return response()->json([
-                'status' => 'error',
-                'errors' => $validator->errors()
-            ], 422);
+            return response()->json(['status'=>'error','errors'=>$validator->errors()], 422);
         }
 
-        // ✅ Create consumer using the authenticated user
-        $consumer = Consumer::create([
-            'user_id' => $user->id, // use 'user_id' column since your users table uses this
-            'delivery_address' => $request->delivery_address,
+        // Build full address and create the user now
+        $parts = [
+            trim($reg['address'] ?? ''),
+            trim($reg['barangay'] ?? ''),
+            trim($reg['municipality'] ?? ''),
+            trim($reg['province'] ?? ''),
+        ];
+        $fullAddress = implode(', ', array_filter($parts, fn($p)=>$p!==''));
+
+        $user = User::create([
+            'name' => $reg['first_name'].' '.$reg['last_name'],
+            'email' => $reg['email'],
+            'password' => Hash::make($reg['password']),
+            'first_name' => $reg['first_name'],
+            'middle_name' => $reg['middle_name'] ?? null,
+            'last_name' => $reg['last_name'],
+            'contact_no' => $reg['contact_no'],
+            'address' => $fullAddress,
+            'barangay' => $reg['barangay'],
+            'municipality' => $reg['municipality'],
+            'province' => $reg['province'],
+            'birth_day' => $reg['birth_day'],
+            'role' => 'consumer',
+            'email_verified_at' => now(),
+            'accepted_terms' => true,
         ]);
 
-        // Mark that the user accepted the terms if provided
-        if ($request->has('accepted_terms') && $request->accepted_terms) {
-            $user->accepted_terms = true;
-            $user->save();
-        }
+        $consumer = Consumer::create([
+            'user_id' => $user->id,
+            'delivery_address' => $request->input('delivery_address'),
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'status' => 'success',
             'message' => 'Consumer registered successfully',
-            'data' => $consumer
+            'data' => [
+                'user_id' => $user->id,
+                'role' => $user->role,
+                'token' => $token,
+                'consumer_id' => $consumer->id
+            ]
         ], 201);
 
     } catch (\Exception $e) {
-        return response()->json([
-            'status' => 'error',
-            'message' => $e->getMessage()
-        ], 500);
+        return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
     }
 }
 
-
-    public function finalRegisterRider(Request $request)
-    {
-       
-  try {
-        // ✅ Get authenticated user (requires Sanctum token)
-        $user = $request->user();
-
-        if (!$user) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'User not authenticated'
-            ], 401);
+public function finalRegisterRider(Request $request)
+{
+    try {
+        // Expect payload: { accepted_terms: true, registration: {...}, vehicle fields..., ref_code }
+        $accepted = (bool) $request->boolean('accepted_terms');
+        if (!$accepted) {
+            return response()->json(['status' => 'error','message' => 'You must accept the Terms and Conditions.'], 422);
         }
 
-        // ✅ Validate only the delivery address (user_id not needed anymore)
-       $validator = Validator::make($request->all(), [
+        $reg = $request->input('registration', []);
+        if (!is_array($reg)) $reg = [];
+        $reg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $reg);
+        if (!empty($reg['email'])) $reg['email'] = strtolower($reg['email']);
+        $adultDate = now()->subYears(18)->toDateString();
+
+        $validator = Validator::make($reg, [
+            'email' => 'bail|required|string|email:rfc,dns|max:255|unique:users,email',
+            'password' => ['bail','required','string','min:8','regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'],
+            'first_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
+            'address' => 'bail|required|string|max:500',
+            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
+            'role' => 'bail|required|in:rider',
+        ]);
+
+        // Validate rider details
+        $request->validate([
             'vehicle_type' => 'required|string|max:255',
             'vehicle_model' => 'required|string|max:255',
             'vehicle_color' => 'required|string|max:255',
             'license_no' => 'required|string|max:255',
-          'ref_code' => 'required|string|exists:rider_referrals,code|max:255',
+            'vehicle_capacity_kilo' => 'nullable|string|max:255',
+            'ref_code' => 'required|string|exists:rider_referrals,code|max:255',
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'status' => 'error',
-                'errors' => $validator->errors()
-            ], 422);
+            return response()->json(['status'=>'error','errors'=>$validator->errors()], 422);
         }
 
-        // ✅ Create consumer using the authenticated user
-    $rider = Rider::create([
-                 'user_id' => $user->id,
-                'vehicle_type' => $request['vehicle_type'],
-                'vehicle_model' => $request['vehicle_model'],
-                'vehicle_color' => $request['vehicle_color'],
-                'vehicle_capacity_kilo' => $request['vehicle_capacity_kilo'],
-                'license_no' => $request['license_no'],
-                'status' => 0,
-        'ref_code' => $request['ref_code']
-            ]);
+        $parts = [
+            trim($reg['address'] ?? ''),
+            trim($reg['barangay'] ?? ''),
+            trim($reg['municipality'] ?? ''),
+            trim($reg['province'] ?? ''),
+        ];
+        $fullAddress = implode(', ', array_filter($parts, fn($p)=>$p!==''));
 
-        // Mark that the user accepted the terms if provided
-        if ($request->has('accepted_terms') && $request->accepted_terms) {
-            $user->accepted_terms = true;
-            $user->save();
-        }
+        $user = User::create([
+            'name' => $reg['first_name'].' '.$reg['last_name'],
+            'email' => $reg['email'],
+            'password' => Hash::make($reg['password']),
+            'first_name' => $reg['first_name'],
+            'middle_name' => $reg['middle_name'] ?? null,
+            'last_name' => $reg['last_name'],
+            'contact_no' => $reg['contact_no'],
+            'address' => $fullAddress,
+            'barangay' => $reg['barangay'],
+            'municipality' => $reg['municipality'],
+            'province' => $reg['province'],
+            'birth_day' => $reg['birth_day'],
+            'role' => 'rider',
+            'email_verified_at' => now(),
+            'accepted_terms' => true,
+        ]);
+
+        $rider = Rider::create([
+            'user_id' => $user->id,
+            'vehicle_type' => $request->input('vehicle_type'),
+            'vehicle_model' => $request->input('vehicle_model'),
+            'vehicle_color' => $request->input('vehicle_color'),
+            'vehicle_capacity_kilo' => $request->input('vehicle_capacity_kilo'),
+            'license_no' => $request->input('license_no'),
+            'status' => 0,
+            'ref_code' => $request->input('ref_code'),
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'status' => 'success',
             'message' => 'Rider registered successfully',
-            'data' => $rider
+            'data' => [
+                'user_id' => $user->id,
+                'role' => $user->role,
+                'token' => $token,
+                'rider_id' => $rider->id
+            ]
         ], 201);
 
     } catch (\Exception $e) {
-        return response()->json([
-            'status' => 'error',
-            'message' => $e->getMessage()
-        ], 500);
+        return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
     }
-
 }
 
     /**

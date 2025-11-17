@@ -12,6 +12,10 @@ Route::post('/registration', [\App\Http\Controllers\Api\Auth\AuthController::cla
 // Pre-validate email before sending OTP
 Route::post('/check-email', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'checkEmail']);
 
+// Make final registration public to allow creating the user after accepting terms
+Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
+Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
+
 Route::post('/final-register', [App\Http\Controllers\Api\User\UserController::class, 'store']);
 Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'sendOTP']);
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);
@@ -38,8 +42,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::apiResource('request-order', App\Http\Controllers\Api\RequestOrder\RequestOrderController::class);
 
     //FINAL REGISTRATION ROUTES
-    Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
-    Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
+    // Removed from here; now public above
+    // Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
+    // Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
 
   // Decline terms: delete the incomplete user account
   Route::post('/auth/decline-terms', [\App\Http\Controllers\Api\Auth\AuthController::class, 'declineTerms']);

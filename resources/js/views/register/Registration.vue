@@ -250,41 +250,20 @@ const registerUser = async () => {
   }
 
   try {
-    const res = await apiClient.post("http://127.0.0.1:8000/api/register", form.value);
+    // Store the initial registration payload locally; account is NOT created yet
+    localStorage.setItem('pendingRegistration', JSON.stringify(form.value));
 
-    console.log("📦 Register response:", res.data);
-
-    const data = res.data?.data;
-    if (!data) {
-      console.error("❌ No data returned from API");
-      message.value = "Unexpected server response. Please try again.";
-      return;
-    }
-
-    // ✅ Extract values exactly as your backend returns them
-    const token = data.token;
-    const userId = data.user_id;
-    const role = data.role;
-
-    // ✅ Save to localStorage
-    if (token) localStorage.setItem("token", token);
-    if (userId) localStorage.setItem("user_id", userId);
-
-    // ✅ Route based on role
-    if (role === "consumer") {
-      router.push({ name: "finalRegisterConsumer", query: { address: fullAddress.value } });
-    } else if (role === "rider") {
-      router.push({ name: "finalRegisterRider" });
+    // Route based on role to complete and accept Terms
+    if (form.value.role === 'consumer') {
+      router.push({ name: 'finalRegisterConsumer', query: { address: fullAddress.value } });
+    } else if (form.value.role === 'rider') {
+      router.push({ name: 'finalRegisterRider' });
     } else {
-      router.push({ name: "home" });
+      message.value = 'Unknown account type.';
     }
-
   } catch (err) {
-    console.error("❌ Registration error:", err.response?.data || err);
-    message.value =
-      err.response?.data?.message ||
-      Object.values(err.response?.data?.errors || {}).flat().join(", ") ||
-      "Something went wrong.";
+    console.error('❌ Registration staging error:', err);
+    message.value = 'Something went wrong.';
   }
 };
 

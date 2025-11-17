@@ -419,9 +419,35 @@ public function finalRegisterRider(Request $request)
 
     public function debugDistance(Request $request)
     {
-        $addr = trim((string) $request->input('address', ''));
-        if ($addr === '') {
-            return response()->json(['status' => 'error', 'message' => 'address is required'], 422);
+        // Robustly extract address from JSON
+        $rawContent = $request->getContent();
+        $addr = $request->input('address')
+            ?? $request->input('delivery_address')
+            ?? $request->input('addr');
+
+        if (!$addr && !empty($rawContent)) {
+            try {
+                $decoded = json_decode($rawContent, true);
+                if (is_array($decoded)) {
+                    $addr = $decoded['address']
+                        ?? $decoded['delivery_address']
+                        ?? $decoded['addr']
+                        ?? null;
+                }
+            } catch (\Throwable $e) {
+                // ignore decode errors
+            }
+        }
+
+        if (is_string($addr)) $addr = trim($addr);
+
+        if (!$addr) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'address is required (send JSON with Content-Type: application/json)',
+                'received_keys' => array_keys((array) $request->all()),
+                'raw_body_excerpt' => $rawContent ? substr($rawContent, 0, 200) : null
+            ], 422);
         }
 
         $normalized = $this->preprocessAddress($addr);

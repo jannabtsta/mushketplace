@@ -39,7 +39,10 @@ const selectedItem = computed(() => items.value.find(i => i.id === Number(select
 
 watch([qty, selectedItemId], () => {
   const q = parseFloat(qty.value) || 0;
-  const price = selectedItem.value ? parseFloat(selectedItem.value.farmer_price || selectedItem.value.selling_price || 0) : 0;
+  // prefer SELLING price for reflected price, fallback to farmer_price only if needed
+  const price = selectedItem.value
+    ? parseFloat(selectedItem.value.selling_price || selectedItem.value.farmer_price || 0)
+    : 0;
   total_sales.value = (q * price).toFixed(2);
 });
 
@@ -91,7 +94,10 @@ const addStock = async () => {
         <label class="block text-gray-700 font-medium mb-2">Item Variant</label>
         <select v-model="selectedItemId" class="w-full p-2 border rounded-md">
           <option value="" disabled>Select variant</option>
-          <option v-for="item in items" :key="item.id" :value="item.id">{{ item.variant || item.name }} - ₱{{ item.farmer_price }}</option>
+          <!-- show SELLING price instead of farmer price -->
+          <option v-for="item in items" :key="item.id" :value="item.id">
+            {{ item.variant || item.name }} - ₱{{ item.selling_price }}
+          </option>
         </select>
       </div>
 

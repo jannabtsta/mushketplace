@@ -16,6 +16,26 @@ const totals = ref([]);
 // replaced hardcoded items with reactive items populated from totals
 const items = ref([]);
 
+// NEW: cache selling prices from item masters
+const itemPriceMap = ref({});
+
+const loadItemMasters = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+    const map = {};
+    (res.data || []).forEach(im => {
+      map[Number(im.id)] = Number(im.selling_price);
+    });
+    itemPriceMap.value = map;
+  } catch (err) {
+    console.error('Failed to load item masters', err);
+  }
+};
+
 const openPreOrder = (item) => {
   selectedItem.value = item;
   orderQty.value = 1;
@@ -202,18 +222,25 @@ const loadTotals = async () => {
     const res = await axios.get('http://127.0.0.1:8000/api/stocks');
     totals.value = res.data.totals || [];
 
-    // map totals to items used by the product cards
+    // map totals to items used by the product cards using SELLING PRICE
     items.value = totals.value.map(t => {
       const total_qty = parseFloat(t.total_qty) || 0;
       const total_sales = parseFloat(t.total_sales) || 0;
-      const price = total_qty > 0 ? total_sales / total_qty : 0;
+      const derived = total_qty > 0 ? total_sales / total_qty : 0;
+
+      const idKey = Number(t.item_id ?? 0);
+      const selling = itemPriceMap.value[idKey];
+
+      const finalPrice = Number(
+        (Number.isFinite(selling) && selling > 0 ? selling : derived).toFixed(2)
+      );
+
       return {
-        id: t.item_id ?? `${t.item_name || t.item_variant}`,
+        id: idKey || `${t.item_name || t.item_variant}`,
         name: t.item_name || t.item_variant || '—',
         desc: t.item_variant ? `Variant: ${t.item_variant}` : (t.item_name ? '' : '—'),
-        // price derived from total_sales / total_qty so payment UI can still read selectedItem.price
-        price: Number(price.toFixed(2)),
-        stock: Number(total_qty.toFixed(3))
+        price: finalPrice, // use selling price if available
+        stock: Number((total_qty || 0).toFixed(3))
       };
     });
   } catch (err) {
@@ -227,6 +254,7 @@ const loadTotals = async () => {
 
 onMounted(() => {
   // ...existing code...
+  loadItemMasters();
   loadTotals();
 });
 

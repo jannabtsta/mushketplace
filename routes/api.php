@@ -88,4 +88,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::get('/admin/orders-to-assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminOrdersToAssign']);
   Route::get('/admin/riders', [\App\Http\Controllers\Api\Order\OrderController::class, 'listRiders']);
   Route::post('/admin/orders/{id}/assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'assignRider']);
+
+    // Rider endpoints
+    Route::get('/rider/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderOrders']);
+    Route::post('/rider/orders/{id}/accept', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderAccept']);
+    Route::post('/rider/orders/{id}/decline', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDecline']);
 });

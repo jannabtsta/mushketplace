@@ -1,15 +1,148 @@
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue';
+import axios from 'axios';
+
+const orders = ref([]);
+const loading = ref(false);
+const initialLoaded = ref(false);
+const refreshing = ref(false);
+const saving = ref({});
+let poller = null;
+
+const auth = () => {
+  const t = localStorage.getItem('token');
+  if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
+  else delete axios.defaults.headers.common['Authorization'];
+};
+
+const loadOrders = async () => {
+  try {
+    if (!initialLoaded.value) loading.value = true;
+    else refreshing.value = true;
+    auth();
+    const res = await axios.get('http://127.0.0.1:8000/api/rider/orders');
+    const newData = Array.isArray(res.data) ? res.data : [];
+    orders.value = newData;
+  } catch (e) {
+    console.error('Load failed', e);
+  } finally {
+    if (!initialLoaded.value) {
+      initialLoaded.value = true;
+      loading.value = false;
+    }
+    refreshing.value = false;
+  }
+};
+
+const acceptOrder = async (o) => {
+  if (saving.value[o.id]) return;
+  saving.value[o.id] = true;
+  try {
+    auth();
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/accept`);
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Accept failed');
+  } finally {
+    saving.value[o.id] = false;
+  }
+};
+
+const declineOrder = async (o) => {
+  if (!confirm(`Decline Order #${o.id}?`)) return;
+  if (saving.value[o.id]) return;
+  saving.value[o.id] = true;
+  try {
+    auth();
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/decline`);
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Decline failed');
+  } finally {
+    saving.value[o.id] = false;
+  }
+};
+
+onMounted(async () => {
+  await loadOrders();
+  poller = setInterval(loadOrders, 5000);
+});
+onUnmounted(() => poller && clearInterval(poller));
+
+const fmtWeight = (n) => Number(n || 0).toFixed(3);
+const fmtTotal = (items) =>
+  (items || []).reduce((s, it) => s + (Number(it.price || 0) * Number(it.quantity || 0)), 0).toFixed(2);
+</script>
+
 <template>
-  <div class="flex items-center justify-center min-h-screen">
-    <div class="text-center">
-      <h1 class="text-4xl font-bold mb-4">Rider Dashboard</h1>
-      <p class="text-lg text-gray-600">Coming soon 🚀</p>
+  <div class="p-6 max-w-5xl mx-auto relative">
+    <!-- Refresh badge -->
+    <div v-if="refreshing" class="absolute top-2 right-2 text-xs px-2 py-1 rounded bg-gray-800 text-white opacity-80">
+      Refreshing…
+    </div>
+
+    <h1 class="text-3xl font-bold mb-2">Rider Dashboard</h1>
+    <p class="text-gray-600 mb-6">Assigned orders (auto-refresh every 5s).</p>
+
+    <!-- Only show loader before first data -->
+    <div v-if="loading && !initialLoaded" class="py-8 text-center">Loading…</div>
+
+    <!-- Keep previous data visible during refresh -->
+    <div v-else-if="orders.length === 0" class="py-8 text-center text-gray-500">No assigned orders.</div>
+
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-for="o in orders" :key="o.id" class="border rounded-lg p-4 shadow-sm">
+        <div class="flex justify-between mb-1">
+          <h3 class="font-semibold text-lg">Order #{{ o.id }}</h3>
+          <span
+            class="px-2 py-1 text-xs rounded-full text-white"
+            :class="{
+              'bg-blue-600': o.status === 'assigned',
+              'bg-green-600': o.status === 'accepted',
+              'bg-gray-500': !['assigned','accepted'].includes(o.status)
+            }"
+          >{{ (o.status || '').replace('_',' ') }}</span>
+        </div>
+        <p class="text-xs text-gray-500 mb-2">{{ new Date(o.created_at).toLocaleString() }}</p>
+
+        <div class="text-sm mb-3 space-y-1">
+          <p><span class="text-gray-600">Customer:</span> {{ o.consumer?.name || '—' }}</p>
+          <p><span class="text-gray-600">Contact:</span> {{ o.consumer?.contact || '—' }}</p>
+          <p><span class="text-gray-600">Address:</span> {{ o.consumer?.address || '—' }}</p>
+          <p><span class="text-gray-600">Total Weight:</span> {{ fmtWeight(o.total_kg) }} kg</p>
+        </div>
+
+        <details class="mb-3">
+          <summary class="cursor-pointer text-sm font-medium">Items</summary>
+          <div class="mt-2 space-y-1 text-sm">
+            <div v-for="it in (o.items || [])" :key="it.id" class="flex justify-between border-b pb-1">
+              <span>{{ it.name || ('Item ' + (it.id || it.item_id)) }} x{{ it.quantity }}</span>
+              <span>₱{{ (Number(it.price || 0) * Number(it.quantity || 0)).toFixed(2) }}</span>
+            </div>
+            <div class="flex justify-between font-semibold pt-1">
+              <span>Total</span>
+              <span>₱{{ fmtTotal(o.items) }}</span>
+            </div>
+          </div>
+        </details>
+
+        <div class="flex gap-2">
+          <button
+            class="flex-1 bg-green-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+            :disabled="saving[o.id] || o.status !== 'assigned'"
+            @click="acceptOrder(o)"
+          >{{ saving[o.id] ? 'Processing…' : 'Accept' }}</button>
+          <button
+            class="flex-1 bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+            :disabled="saving[o.id] || o.status !== 'assigned'"
+            @click="declineOrder(o)"
+          >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
-<script setup>
-// placeholder dashboard for riders
-</script>
-
 <style scoped>
+/* minimal */
 </style>

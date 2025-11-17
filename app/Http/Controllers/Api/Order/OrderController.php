@@ -402,4 +402,97 @@ class OrderController extends Controller
 
         return response()->json(['message' => 'Rider assigned successfully'], 200);
     }
+
+    /**
+     * Rider: list orders assigned to authenticated rider
+     */
+    public function riderOrders(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $rows = DB::table('orders as o')
+            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->where('o.rider_id', $rider->rider_id)
+            ->orderBy('o.created_at', 'desc')
+            ->select(
+                'o.*',
+                'u.name as consumer_name',
+                'u.contact_no as consumer_contact',
+                'u.address as consumer_address'
+            )
+            ->get()
+            ->map(function ($o) {
+                if (isset($o->items) && is_string($o->items)) {
+                    $decoded = json_decode($o->items, true);
+                    $o->items = $decoded ?? [];
+                }
+                $totalKg = 0;
+                if (is_array($o->items)) {
+                    foreach ($o->items as $it) {
+                        $qty = isset($it['quantity']) ? (float)$it['quantity'] : 0;
+                        $totalKg += $qty;
+                    }
+                }
+                $o->total_kg = round($totalKg, 3);
+                $o->consumer = [
+                    'name' => $o->consumer_name ?? null,
+                    'contact' => $o->consumer_contact ?? null,
+                    'address' => $o->consumer_address ?? null,
+                ];
+                return $o;
+            });
+
+        return response()->json($rows, 200);
+    }
+
+    /**
+     * Rider: accept an assigned order
+     */
+    public function riderAccept(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if ((int)$order->rider_id !== (int)$rider->rider_id) return response()->json(['message' => 'Forbidden'], 403);
+        if (($order->status ?? '') !== 'assigned') return response()->json(['message' => 'Order cannot be accepted now'], 422);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => 'accepted',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order accepted'], 200);
+    }
+
+    /**
+     * Rider: decline an assigned order (return to pool)
+     */
+    public function riderDecline(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if ((int)$order->rider_id !== (int)$rider->rider_id) return response()->json(['message' => 'Forbidden'], 403);
+        if (($order->status ?? '') !== 'assigned') return response()->json(['message' => 'Order cannot be declined now'], 422);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'rider_id' => null,
+            'status' => 'pending',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order declined and returned to admin pool'], 200);
+    }
 }

@@ -17,7 +17,7 @@ class Resource {
     // User login
     login(resource) {
         return request({
-            url: '/login',
+            url: 'api/login',
             method: 'post',
             data: { encrypt: this.encrypt(resource) }
         });
@@ -26,15 +26,7 @@ class Resource {
     // User registration
     register(resource) {
         return request({
-            url: '/register',
-            method: 'post',
-            data: { encrypt: this.encrypt(resource) }
-        });
-    }
-    // User registration
-    register(resource) {
-        return request({
-            url: '/registration',
+            url: 'api/registration',
             method: 'post',
             data: { encrypt: this.encrypt(resource) }
         });

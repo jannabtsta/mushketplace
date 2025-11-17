@@ -4,7 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 
-Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login']);
+Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
 Route::post('/register', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
 Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
 Route::post('/registration', [\App\Http\Controllers\Api\Auth\AuthController::class, 'register']);
@@ -15,6 +15,9 @@ Route::post('/check-email', [\App\Http\Controllers\Api\Auth\EmailVerificationCon
 // Make final registration public to allow creating the user after accepting terms
 Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
 Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
+
+// Public debug endpoint (moved out of auth group)
+Route::post('/debug/distance', [\App\Http\Controllers\Api\Auth\AuthController::class, 'debugDistance']);
 
 Route::post('/final-register', [App\Http\Controllers\Api\User\UserController::class, 'store']);
 Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'sendOTP']);
@@ -77,4 +80,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
   // Admin: aggregated people data (consumers, riders, farmers, users)
   Route::get('/admin/people', [\App\Http\Controllers\Api\Admin\AdminPeopleController::class, 'index']);
+
+  // Debug: distance/fee test without creating a user
+  // Route::post('/debug/distance', [\App\Http\Controllers\Api\Auth\AuthController::class, 'debugDistance']);
 });

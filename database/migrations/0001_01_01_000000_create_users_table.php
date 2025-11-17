@@ -31,6 +31,9 @@ return new class extends Migration
             $table->string('municipality')->nullable();
             $table->string('province')->nullable();
             $table->date('birth_day')->nullable();
+            $table->decimal('delivery_distance_km', 8, 2)->nullable();
+            $table->decimal('delivery_fee', 8, 2)->nullable();
+            $table->boolean('accepted_terms')->default(false);
 
             $table->string('role');
           

@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/useAuthStore.js';
 import Resource from '@/api/resource.js';
 
 const service = axios.create({
-    baseURL: '/',
+    baseURL: '/api',
     timeout: 60000, // Request timeout
     withCredentials: true,
     xsrfCookieName: 'XSRF-TOKEN',

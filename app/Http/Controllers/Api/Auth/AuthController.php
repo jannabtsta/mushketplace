@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Auth\AuthRepository;
 use App\Models\User;
 use App\Models\Consumer;
 use App\Models\Rider;
+use GuzzleHttp\Client;
 
 
 class AuthController extends Controller
@@ -212,6 +213,47 @@ public function register(Request $request)
             'delivery_address' => $request->input('delivery_address'),
         ]);
 
+        // Distance + delivery fee calculation (non-fatal on failure)
+        $distanceKm = null;
+        $deliveryFee = null;
+        $fallbackUsed = false;
+        try {
+            $addr = $request->input('delivery_address');
+            if ($addr) {
+                // normalize and use the same geocode flow as debug endpoint
+                $normalized = $this->preprocessAddress($addr);
+                $attempts = [];
+                $source = null;
+                $geo = $this->geocodeAddress($normalized, $attempts, $source);
+
+                if ($geo && isset($geo['lat'], $geo['lng'])) {
+                    $warehouseLat = (float) env('WAREHOUSE_LAT', 14.039078);
+                    $warehouseLng = (float) env('WAREHOUSE_LNG', 121.203282);
+
+                    $meters = $this->routeDistanceMeters(
+                        $warehouseLat, $warehouseLng,
+                        $geo['lat'], $geo['lng']
+                    );
+
+                    if ($meters === null) {
+                        // fallback straight-line distance for resilience
+                        $meters = $this->haversineDistanceMeters($warehouseLat, $warehouseLng, $geo['lat'], $geo['lng']);
+                        $fallbackUsed = true;
+                    }
+
+                    if ($meters !== null) {
+                        $distanceKm = round($meters / 1000, 2);
+                        $deliveryFee = $this->computeDeliveryFee($distanceKm);
+                        $user->delivery_distance_km = $distanceKm;
+                        $user->delivery_fee = $deliveryFee;
+                        $user->save();
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // silent
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -221,7 +263,10 @@ public function register(Request $request)
                 'user_id' => $user->id,
                 'role' => $user->role,
                 'token' => $token,
-                'consumer_id' => $consumer->id
+                'consumer_id' => $consumer->id,
+                'delivery_distance_km' => $distanceKm,
+                'delivery_fee' => $deliveryFee,
+                'distance_fallback_used' => $fallbackUsed
             ]
         ], 201);
 
@@ -370,5 +415,211 @@ public function finalRegisterRider(Request $request)
                 'message' => $e->getMessage()
             ], 500);
         }
+    }
+
+    public function debugDistance(Request $request)
+    {
+        $addr = trim((string) $request->input('address', ''));
+        if ($addr === '') {
+            return response()->json(['status' => 'error', 'message' => 'address is required'], 422);
+        }
+
+        $normalized = $this->preprocessAddress($addr);
+        $attempts = ['original' => $addr, 'normalized' => $normalized];
+        $geo = null;
+        $source = null;
+
+        try {
+            $geo = $this->geocodeAddress($normalized, $attempts, $source);
+            if (!$geo) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Geocoding failed after Nominatim and ORS attempts.',
+                    'attempts' => $attempts,
+                    'ors_key_present' => (bool) env('ORS_API_KEY')
+                ], 422);
+            }
+
+            $warehouseLat = (float) env('WAREHOUSE_LAT', 14.039078);
+            $warehouseLng = (float) env('WAREHOUSE_LNG', 121.203282);
+
+            $meters = $this->routeDistanceMeters($warehouseLat, $warehouseLng, $geo['lat'], $geo['lng']);
+            $fallbackUsed = false;
+
+            if ($meters === null) {
+                // Fallback to straight-line (Haversine)
+                $meters = $this->haversineDistanceMeters($warehouseLat, $warehouseLng, $geo['lat'], $geo['lng']);
+                $fallbackUsed = true;
+            }
+
+            $km = $meters !== null ? round($meters / 1000, 2) : null;
+            $fee = $km !== null ? $this->computeDeliveryFee($km) : null;
+
+            return response()->json([
+                'status' => 'ok',
+                'source' => $source,
+                'attempts' => $attempts,
+                'input_address' => $addr,
+                'normalized_address' => $normalized,
+                'geocode' => $geo,
+                'warehouse' => ['lat' => $warehouseLat, 'lng' => $warehouseLng],
+                'distance_meters' => $meters,
+                'distance_km' => $km,
+                'fee' => $fee,
+                'fallback_used' => $fallbackUsed,
+                'ors_key_present' => (bool) env('ORS_API_KEY')
+            ], 200);
+        } catch (\Throwable $e) {
+            Log::error('debugDistance error: '.$e->getMessage());
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    private function preprocessAddress(string $address): string
+    {
+        // Replace " - " with ", "
+        $clean = preg_replace('/\s*-\s*/', ', ', $address);
+        // Remove trailing period
+        $clean = rtrim($clean, '.');
+        // Remove standalone postal codes (4–5 digits) and commas before them
+        $clean = preg_replace('/,\s*\d{4,5}\b/', '', $clean);
+        // Collapse multiple spaces
+        $clean = preg_replace('/\s+/', ' ', $clean);
+        // Ensure country suffix
+        $country = env('GEOCODE_COUNTRY', 'Philippines');
+        if (!preg_match('/philippines/i', $clean)) {
+            $clean .= ', '.$country;
+        }
+        return trim($clean);
+    }
+
+    private function geocodeAddress(string $address, array &$attempts = [], ?string &$source = null): ?array
+    {
+        $countryCode = env('GEOCODE_COUNTRY_CODE', 'PH');
+        $contactEmail = env('GEOCODE_CONTACT_EMAIL', env('ADMIN_EMAIL', 'support@yourdomain.com'));
+        $client = new Client([
+            'timeout' => 10,
+            'headers' => [
+                // Updated User-Agent with dynamic contact email
+                'User-Agent' => 'MushketplaceGeocoder/1.0 (contact: ' . $contactEmail . ')',
+                'Accept' => 'application/json',
+                'Accept-Language' => 'en'
+            ]
+        ]);
+
+        // First attempt: Nominatim
+        $queryParams = [
+            'format' => 'json',
+            'limit' => 1,
+            'addressdetails' => 0,
+            'q' => $address
+        ];
+        $attempts['nominatim_query'] = $queryParams;
+        try {
+            $resp = $client->get('https://nominatim.openstreetmap.org/search', ['query' => $queryParams]);
+            $json = json_decode($resp->getBody()->getContents(), true);
+            if (!empty($json[0]['lat']) && !empty($json[0]['lon'])) {
+                $source = 'nominatim';
+                return [
+                    'lat' => (float) $json[0]['lat'],
+                    'lng' => (float) $json[0]['lon'],
+                ];
+            }
+        } catch (\Throwable $e) {
+            $attempts['nominatim_error'] = $e->getMessage();
+        }
+
+        // Fallback: OpenRouteService geocode (if API key present)
+        $apiKey = env('ORS_API_KEY');
+        if ($apiKey) {
+            try {
+                $orsClient = new Client([
+                    'timeout' => 10,
+                    'headers' => [
+                        'Authorization' => $apiKey,
+                        'Accept' => 'application/json'
+                    ]
+                ]);
+                $orsParams = [
+                    'text' => $address,
+                    'boundary.country' => $countryCode,
+                    'size' => 1
+                ];
+                $attempts['ors_query'] = $orsParams;
+                $resp2 = $orsClient->get('https://api.openrouteservice.org/geocode/search', [
+                    'query' => $orsParams
+                ]);
+                $j2 = json_decode($resp2->getBody()->getContents(), true);
+                if (!empty($j2['features'][0]['geometry']['coordinates'])) {
+                    $coords = $j2['features'][0]['geometry']['coordinates'];
+                    $source = 'openrouteservice';
+                    return [
+                        'lat' => (float) $coords[1],
+                        'lng' => (float) $coords[0],
+                    ];
+                }
+            } catch (\Throwable $e) {
+                $attempts['ors_error'] = $e->getMessage();
+            }
+        }
+
+        return null;
+    }
+
+    private function routeDistanceMeters(float $fromLat, float $fromLng, float $toLat, float $toLng): ?float
+    {
+        $apiKey = env('ORS_API_KEY');
+        if (!$apiKey) return null;
+
+        try {
+            $client = new Client([
+                'timeout' => 12,
+                'headers' => [
+                    'Authorization' => $apiKey,
+                    'Content-Type' => 'application/json',
+                    'Accept' => 'application/json'
+                ]
+            ]);
+
+            $body = [
+                'coordinates' => [
+                    [$fromLng, $fromLat],
+                    [$toLng, $toLat]
+                ]
+            ];
+
+            $resp = $client->post('https://api.openrouteservice.org/v2/directions/driving-car', [
+                'json' => $body
+            ]);
+
+            $json = json_decode($resp->getBody()->getContents(), true);
+            // distance in meters if present
+            if (!empty($json['features'][0]['properties']['summary']['distance'])) {
+                return (float) $json['features'][0]['properties']['summary']['distance'];
+            }
+            return null;
+        } catch (\Throwable $e) {
+            // swallow; debugDistance adds fallback
+            return null;
+        }
+    }
+
+    private function haversineDistanceMeters(float $fromLat, float $fromLng, float $toLat, float $toLng): float
+    {
+        $R = 6371000; // Earth radius meters
+        $dLat = deg2rad($toLat - $fromLat);
+        $dLng = deg2rad($toLng - $fromLng);
+        $a = sin($dLat/2)**2 + cos(deg2rad($fromLat)) * cos(deg2rad($toLat)) * sin($dLng/2)**2;
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return $R * $c;
+    }
+
+    private function computeDeliveryFee(float $km): float
+    {
+        $km = round($km, 2);
+        $firstSegment = min($km, 5);
+        $remaining = max($km - 5, 0);
+        $fee = 49 + ($firstSegment * 6) + ($remaining * 5);
+        return round($fee, 2);
     }
 }

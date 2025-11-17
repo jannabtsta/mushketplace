@@ -285,4 +285,121 @@ class OrderController extends Controller
 
         return response()->json(['message' => 'Proof uploaded successfully', 'path' => $publicPath], 200);
     }
+
+    /**
+     * Admin: list orders that need rider assignment.
+     * Criteria: no rider_id and status in pending/awaiting_verification/paid
+     */
+    public function adminOrdersToAssign(Request $request)
+    {
+        $rows = DB::table('orders as o')
+            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->whereNull('o.rider_id')
+            ->whereIn('o.status', ['pending', 'awaiting_verification', 'paid'])
+            ->orderBy('o.created_at', 'desc')
+            ->select(
+                'o.*',
+                'u.name as consumer_name',
+                'u.address as consumer_address'
+            )
+            ->get()
+            ->map(function ($o) {
+                // decode items
+                if (isset($o->items) && is_string($o->items)) {
+                    $decoded = json_decode($o->items, true);
+                    $o->items = $decoded ?? [];
+                }
+                // compute total kg from order items
+                $totalKg = 0;
+                if (is_array($o->items)) {
+                    foreach ($o->items as $it) {
+                        $qty = isset($it['quantity']) ? (float)$it['quantity'] : 0;
+                        $totalKg += $qty;
+                    }
+                }
+                $o->total_kg = round($totalKg, 3);
+                return $o;
+            });
+
+        return response()->json($rows, 200);
+    }
+
+    /**
+     * Admin: list riders with capacity info.
+     */
+    public function listRiders(Request $request)
+    {
+        $rows = DB::table('riders as r')
+            ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
+            ->orderBy('u.name')
+            ->select(
+                'r.rider_id',
+                'r.user_id',
+                'r.vehicle_type',
+                'r.vehicle_model',
+                'r.vehicle_color',
+                'r.vehicle_capacity_kilo',
+                'u.name',
+                'u.contact_no'
+            )
+            ->get();
+
+        return response()->json($rows, 200);
+    }
+
+    /**
+     * Admin: assign rider to order with capacity validation.
+     */
+    public function assignRider(Request $request, $id)
+    {
+        $data = $request->all();
+        $validator = Validator::make($data, [
+            'rider_id' => 'required|integer'
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $order = DB::table('orders')->where('id', $id)->first();
+        if (!$order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
+        if (!is_null($order->rider_id)) {
+            return response()->json(['message' => 'Order already assigned'], 409);
+        }
+
+        // decode items and compute total kg
+        $items = [];
+        if (isset($order->items) && is_string($order->items)) {
+            $items = json_decode($order->items, true) ?: [];
+        } elseif (is_array($order->items)) {
+            $items = $order->items;
+        }
+        $totalKg = 0;
+        foreach ($items as $it) {
+            $qty = isset($it['quantity']) ? (float)$it['quantity'] : 0;
+            $totalKg += $qty;
+        }
+
+        $rider = DB::table('riders')->where('rider_id', (int)$data['rider_id'])->first();
+        if (!$rider) {
+            return response()->json(['message' => 'Rider not found'], 404);
+        }
+        $capacity = isset($rider->vehicle_capacity_kilo) ? (float)$rider->vehicle_capacity_kilo : 0;
+        if ($capacity > 0 && $totalKg > $capacity) {
+            return response()->json([
+                'message' => 'Selected rider capacity exceeded',
+                'required_kg' => round($totalKg, 3),
+                'capacity_kg' => $capacity
+            ], 422);
+        }
+
+        DB::table('orders')->where('id', $id)->update([
+            'rider_id' => (int)$data['rider_id'],
+            'status' => 'assigned',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Rider assigned successfully'], 200);
+    }
 }

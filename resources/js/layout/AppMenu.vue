@@ -30,7 +30,8 @@ const adminMenu = ref([
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
-            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' }
+            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
+            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' }
         ]
     }
 ]);
@@ -46,8 +47,8 @@ const superAdminMenu = ref([
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
-            { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' }
-
+            { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
+            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' }
         ]
         
     

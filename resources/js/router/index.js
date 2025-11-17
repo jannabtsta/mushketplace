@@ -89,17 +89,22 @@ const router = createRouter({
                     component: () => import('@/views/admin/GcashPending.vue'),
                     meta: { requiresSuperAdmin: true }
                 },
-                    {
-                        path: '/admin/farmer-details/add',
-                        name: 'addFarmerDetail',
-                        component: () => import('@/views/admin/AddFarmerDetail.vue')
-                    },
+                {
+                    path: '/admin/farmer-details/add',
+                    name: 'addFarmerDetail',
+                    component: () => import('@/views/admin/AddFarmerDetail.vue')
+                },
                 {
                     path: '/admin/adminorderstatus',
                     name: 'adminorderstatus',
                     component: () => import('@/views/admin/AdminOrderStatus.vue')
-                }
-                ,
+                },
+                {
+                    path: '/admin/assign-orders',
+                    name: 'assignOrders',
+                    component: () => import('@/views/admin/AssignOrders.vue'),
+                    meta: { requiresAdmin: true }
+                },
                 {
                     path: '/rider-dashboard',
                     name: 'rider-dashboard',
@@ -123,22 +128,22 @@ const router = createRouter({
             name: 'register',
             component: () => import('@/views/register/Register.vue')
         },
-       {
+        {
             path: '/final-registration',
             name: 'final-register',
             component: () => import('@/views/register/Registration.vue')
-         },
+        },
         {
             path: '/register/final-register-consumer',
             name: 'finalRegisterConsumer',
             component: () => import('@/views/register/FinalRegisterConsumer.vue')
         },
-          {
+        {
             path: '/register/final/final-register-rider',
             name: 'finalRegisterRider',
             component: () => import('@/views/register/FinalRegisterRider.vue')
         },
-          
+
         {
             path: '/userprofile',
             name: 'userprofile',

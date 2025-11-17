@@ -1,12 +1,13 @@
 <script setup>
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import { ref } from 'vue';
+import { ref, computed, watch } from 'vue';
 import axios from 'axios';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import { useRouter } from 'vue-router';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
+import Select from 'primevue/select';
 
 const router = useRouter();
 
@@ -15,6 +16,71 @@ const errors = ref([]);
 const successMessage = ref('');
 const showTerms = ref(true);
 const toast = useToast();
+
+// NEW: vehicle type options
+const vehicleTypes = [
+  { label: 'Motorcycle', value: 'motorcycle' },
+  { label: 'Tricycle', value: 'tricycle' },
+  { label: 'Sedan', value: 'sedan' },
+  { label: 'SUV', value: 'suv' },
+  { label: 'Van', value: 'van' },
+  { label: 'Pickup Truck', value: 'pickup_truck' },
+  { label: 'Light Truck', value: 'light_truck' }
+];
+
+// Optional stricter numeric enforcement (keeps only digits + single dot)
+const onCapacityInput = (e) => {
+  let v = e.target.value.replace(/[^0-9.]/g, '');
+  const parts = v.split('.');
+  if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+  form.value.vehicle_capacity_kilo = v;
+};
+
+// NEW: license plate formatting/validation
+const isMoto = computed(() => ['motorcycle', 'tricycle'].includes(String(form.value.vehicle_type || '').toLowerCase()));
+const plateMaxLen = computed(() => (isMoto.value ? 6 : 8)); // 123ABC (6) vs "ABC 1234" (8 incl. space)
+const platePlaceholder = computed(() => (isMoto.value ? '123ABC' : 'ABC 1234'));
+
+const onLicenseInput = (e) => {
+  const raw = String(e.target.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (isMoto.value) {
+    // 3 numbers + 3 letters (no space)
+    const digits = raw.replace(/[^0-9]/g, '').slice(0, 3);
+    const letters = raw.replace(/[^A-Z]/g, '').slice(0, 3);
+    form.value.license_no = (digits + letters).slice(0, 6);
+  } else {
+    // 3 letters + space + 4 numbers
+    const letters = raw.replace(/[^A-Z]/g, '').slice(0, 3);
+    const numbers = raw.replace(/[^0-9]/g, '').slice(0, 4);
+    form.value.license_no = (letters + (letters.length === 3 ? ' ' : '') + numbers).slice(0, 8);
+  }
+};
+
+// Reset license when type changes so user sees correct format/length
+watch(() => form.value.vehicle_type, () => {
+  form.value.license_no = '';
+});
+
+// NEW: live plate validity and error helpers
+const plateTouched = ref(false);
+const licenseRegexMoto = /^[0-9]{3}[A-Z]{3}$/;     // 123ABC
+const licenseRegexCar = /^[A-Z]{3}\s[0-9]{4}$/;    // ABC 1234
+const plateValidFlag = computed(() => {
+  const v = String(form.value.license_no || '').toUpperCase();
+  return isMoto.value ? licenseRegexMoto.test(v) : licenseRegexCar.test(v);
+});
+const plateError = computed(() => {
+  if (!form.value.license_no) return '';
+  return plateValidFlag.value ? '' : (isMoto.value
+    ? 'Use 3 numbers then 3 letters (e.g., 123ABC).'
+    : 'Use 3 letters, space, then 4 numbers (e.g., ABC 1234).'
+  );
+});
+// mark license field as touched when user starts typing
+watch(() => form.value.license_no, () => { plateTouched.value = true; });
+
+// Update submit-time validator to use the same computed flag
+const plateValid = () => plateValidFlag.value;
 
 const submitRider = async () => {
   errors.value = [];
@@ -26,6 +92,14 @@ const submitRider = async () => {
   }
   if (!form.value.ref_code || form.value.ref_code.trim() === '') {
     errors.value = ['Referral code is required. Please enter the referral code provided by the admin.'];
+    return;
+  }
+  // NEW: license format validation
+  if (!plateValid()) {
+    errors.value = [isMoto.value
+      ? 'Invalid license plate. For motorcycle/tricycle use 3 numbers then 3 letters (e.g., 123ABC).'
+      : 'Invalid license plate. For other vehicles use 3 letters, space, then 4 numbers (e.g., ABC 1234).'
+    ];
     return;
   }
 
@@ -153,7 +227,14 @@ const goBack = () => {
           </Dialog>
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Type</label>
-            <InputText v-model="form.vehicle_type" class="w-full" />
+            <Select
+              v-model="form.vehicle_type"
+              :options="vehicleTypes"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select Vehicle Type"
+              class="w-full"
+            />
           </div>
 
           <div>
@@ -168,12 +249,31 @@ const goBack = () => {
 
            <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Capacity (kg)</label>
-            <InputText v-model="form.vehicle_capacity_kilo" class="w-full" />
+            <InputText
+              v-model="form.vehicle_capacity_kilo"
+              type="number"
+              min="0"
+              step="0.001"
+              inputmode="decimal"
+              @input="onCapacityInput"
+              class="w-full"
+              placeholder="e.g. 50"
+            />
           </div>
 
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">License Number</label>
-            <InputText v-model="form.license_no" class="w-full" />
+            <InputText
+              v-model="form.license_no"
+              :placeholder="platePlaceholder"
+              :maxlength="plateMaxLen"
+              @input="onLicenseInput"
+              class="w-full"
+              :class="{ 'p-invalid': plateTouched && form.license_no && !plateValidFlag }"
+            />
+            <!-- NEW: live helper text -->
+            <small v-if="plateTouched && plateError" class="text-red-600">{{ plateError }}</small>
+            <small v-else-if="plateTouched && form.license_no && plateValidFlag" class="text-green-600">Format looks good.</small>
           </div>
 
           <div>
@@ -181,7 +281,12 @@ const goBack = () => {
             <InputText v-model="form.ref_code" class="w-full" />
           </div>
 
-          <Button label="Complete Registration" class="w-full" @click="submitRider" />
+          <Button
+            label="Complete Registration"
+            class="w-full"
+            :disabled="!plateValidFlag || showTerms"
+            @click="submitRider"
+          />
 
           <div v-if="errors.length" class="text-red-600 mt-4">
             <ul>

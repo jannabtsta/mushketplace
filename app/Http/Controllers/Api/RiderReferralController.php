@@ -35,14 +35,14 @@ class RiderReferralController extends Controller
     // list referral codes (admins)
     public function index(Request $request)
     {
-        // ensure user is admin
+        // allow admin or superadmin
         $user = $request->user();
-        if (!$user || ($user->role ?? '') !== 'admin') {
+        if (!$user || ! in_array(($user->role ?? ''), ['admin','superadmin'])) {
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
-        $perPage = (int) $request->get('per_page', 20);
-        $list = RiderReferral::orderBy('created_at', 'desc')->paginate($perPage);
+        // return all referral codes (ordered newest first)
+        $list = RiderReferral::orderBy('created_at', 'desc')->get();
         return response()->json(['status' => 'success', 'data' => $list]);
     }
 }

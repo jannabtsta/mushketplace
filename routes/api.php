@@ -83,4 +83,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
   // Debug: distance/fee test without creating a user
   // Route::post('/debug/distance', [\App\Http\Controllers\Api\Auth\AuthController::class, 'debugDistance']);
+
+  // NEW: Admin - orders assignment endpoints
+  Route::get('/admin/orders-to-assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminOrdersToAssign']);
+  Route::get('/admin/riders', [\App\Http\Controllers\Api\Order\OrderController::class, 'listRiders']);
+  Route::post('/admin/orders/{id}/assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'assignRider']);
 });

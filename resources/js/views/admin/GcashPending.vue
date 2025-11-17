@@ -110,36 +110,41 @@ const printInvoice = () => window.print();
   <div class="p-6 max-w-4xl mx-auto bg-white rounded-2xl shadow-md mt-10">
     <h2 class="text-2xl font-bold mb-4">Pending GCash Requests</h2>
     <div v-if="loading">Loading…</div>
-    <table v-else class="w-full table-auto">
-      <thead>
-        <tr>
-          <th class="p-2">ID</th>
-          <th class="p-2">Email</th>
-          <th class="p-2">Order</th>
-          <th class="p-2">Total</th>
-          <th class="p-2">Delivery Address</th>
-          <th class="p-2">Created</th>
-          <th class="p-2">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="r in requests" :key="r.id" class="border-t">
-          <td class="p-2">{{ r.id }}</td>
-          <td class="p-2">{{ r.email }}</td>
-          <td class="p-2">{{ r.order_id || '-' }}</td>
-          <td class="p-2">₱{{ (parseFloat(r.total_amount || 0) + getDeliveryCharge(r)).toFixed(2) }}</td>
-          <td class="p-2">{{ r.delivery_address || '-' }}</td>
-          <td class="p-2">{{ new Date(r.created_at).toLocaleString() }}</td>
-          <td class="p-2">
-            <div class="flex items-center gap-2">
-              <button class="bg-slate-200 px-3 py-1 rounded" :disabled="!r.order_id" @click="openInvoice(r)">View Invoice</button>
-              <input type="file" accept="image/*" @change="onFileChange(r.id, $event)" />
-              <button class="bg-green-600 text-white px-3 py-1 rounded" @click="upload(r.id)">Upload & Send</button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+
+    <!-- NEW: horizontal scroll container to keep table inside card -->
+    <div class="overflow-x-auto">
+      <table class="min-w-[60rem] w-full table-fixed text-sm">
+        <thead>
+          <tr>
+            <th class="p-2 text-left w-16">ID</th>
+            <th class="p-2 text-left w-56">Email</th>
+            <th class="p-2 text-left w-24">Order</th>
+            <th class="p-2 text-left w-32">Total</th>
+            <th class="p-2 text-left w-96">Delivery Address</th>
+            <th class="p-2 text-left w-48">Created</th>
+            <th class="p-2 text-left w-[22rem]">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in requests" :key="r.id" class="border-t align-top">
+            <td class="p-2">{{ r.id }}</td>
+            <td class="p-2 break-words">{{ r.email }}</td>
+            <td class="p-2">{{ r.order_id || '-' }}</td>
+            <td class="p-2">₱{{ (parseFloat(r.total_amount || 0) + getDeliveryCharge(r)).toFixed(2) }}</td>
+            <td class="p-2 break-words">{{ r.delivery_address || '-' }}</td>
+            <td class="p-2">{{ new Date(r.created_at).toLocaleString() }}</td>
+            <td class="p-2">
+              <!-- NEW: flex-wrap so controls don’t push table width -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button class="bg-slate-200 px-3 py-1 rounded whitespace-nowrap" :disabled="!r.order_id" @click="openInvoice(r)">View Invoice</button>
+                <input type="file" accept="image/*" class="w-48 shrink-0" @change="onFileChange(r.id, $event)" />
+                <button class="bg-green-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="upload(r.id)">Upload & Send</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <!-- Invoice Dialog -->
     <div v-if="showInvoiceDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -203,3 +208,6 @@ const printInvoice = () => window.print();
     </div>
   </div>
 </template>
+
+<style scoped>
+</style>

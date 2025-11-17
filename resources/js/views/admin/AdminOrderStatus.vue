@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { ProductService } from '@/service/ProductService';
 import { useToast } from 'primevue/usetoast';
+import axios from 'axios';
 
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -9,6 +10,28 @@ import Button from 'primevue/button';
 
 const products = ref([]);
 const toast = useToast();
+
+// map of item_id -> selling_price
+const itemPriceMap = ref({});
+
+const loadItemMasters = async () => {
+    try {
+        const token = localStorage.getItem('token');
+        if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        else delete axios.defaults.headers.common['Authorization'];
+
+        const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+        const map = {};
+        (res.data || []).forEach(im => {
+            const id = Number(im.id);
+            const sp = Number(im.selling_price);
+            if (Number.isFinite(id) && Number.isFinite(sp)) map[id] = sp;
+        });
+        itemPriceMap.value = map;
+    } catch (e) {
+        console.error('Failed to load item-masters', e);
+    }
+};
 
 onMounted(() => {
     ProductService.getProducts().then((data) => {
@@ -20,7 +43,16 @@ onMounted(() => {
             status: p.status || 'Pending'
         }));
     });
+    loadItemMasters();
 });
+
+// prefer selling price over any farmer or stored item price
+const getSellingPriceForItem = (it) => {
+    const id = Number(it?.item_id ?? it?.id);
+    const sp = itemPriceMap.value[id];
+    const fallback = parseFloat(it?.price || 0);
+    return (Number.isFinite(sp) && sp > 0) ? sp : fallback;
+};
 
 function toggleStatus(order) {
     // Simple toggle demo between Packed and Out for Delivery
@@ -39,6 +71,34 @@ function toggleStatus(order) {
         life: 3000
     });
 }
+
+const showInvoiceDialog = ref(false);
+const invoiceOrder = ref(null);
+
+const openInvoice = (order) => {
+    invoiceOrder.value = order;
+    showInvoiceDialog.value = true;
+};
+const closeInvoice = () => {
+    showInvoiceDialog.value = false;
+    invoiceOrder.value = null;
+};
+const orderSubtotal = (order) => {
+    const items = order?.items || [];
+    return items.reduce((sum, it) => sum + (getSellingPriceForItem(it) * Number(it.quantity || 0)), 0);
+};
+const getDeliveryCharge = (order) => {
+    const v =
+        order?.delivery_charge ??
+        order?.user_delivery_fee ??
+        order?.consumer?.delivery_fee ??
+        0;
+    return parseFloat(v) || 0;
+};
+const grandTotal = (order) => {
+    return orderSubtotal(order) + getDeliveryCharge(order);
+};
+const printInvoice = () => window.print();
 </script>
 
 <template>
@@ -54,14 +114,17 @@ function toggleStatus(order) {
                 <Column field="status" header="Status" />
                 <Column field="rider_id" header="Rider's ID" />
 
-                <Column header="Action" :style="{ minWidth: '140px' }">
+                <Column header="Action" :style="{ minWidth: '220px' }">
                     <template #body="slotProps">
-                        <Button
-                            :label="slotProps.data.status === 'Packed' ? 'Mark Out for Delivery' : slotProps.data.status === 'Out for Delivery' ? 'Mark Delivered' : 'Mark Packed'"
-                            :severity="slotProps.data.status === 'Packed' ? 'warning' : slotProps.data.status === 'Out for Delivery' ? 'info' : 'success'"
-                            size="small"
-                            @click="toggleStatus(slotProps.data)"
-                        />
+                        <div class="flex gap-2">
+                            <Button
+                                :label="slotProps.data.status === 'Packed' ? 'Mark Out for Delivery' : slotProps.data.status === 'Out for Delivery' ? 'Mark Delivered' : 'Mark Packed'"
+                                :severity="slotProps.data.status === 'Packed' ? 'warning' : slotProps.data.status === 'Out for Delivery' ? 'info' : 'success'"
+                                size="small"
+                                @click="toggleStatus(slotProps.data)"
+                            />
+                            <Button label="View Invoice" size="small" severity="secondary" @click="openInvoice(slotProps.data)" />
+                        </div>
                     </template>
                 </Column>
 
@@ -72,6 +135,69 @@ function toggleStatus(order) {
 
         <div class="flex justify-between items-center mt-6">
             <Button as="a" label="Back to Dashboard" href="adminorderreceived" />
+        </div>
+
+        <!-- Invoice Dialog -->
+        <div v-if="showInvoiceDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 max-w-2xl w-full relative">
+                <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closeInvoice">✖</button>
+                <div class="mb-4">
+                    <h3 class="text-2xl font-bold">Invoice</h3>
+                    <p class="text-sm text-gray-600">Order #{{ invoiceOrder?.id }}</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 text-sm mb-4">
+                    <div>
+                        <p class="text-gray-600">Consumer</p>
+                        <p class="font-semibold">{{ (invoiceOrder?.consumer?.name) || `Consumer ${invoiceOrder?.id}` }}</p>
+                        <p class="text-gray-600 mt-2">Delivery Address</p>
+                        <p class="font-semibold">{{ invoiceOrder?.delivery_address || '-' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-600">Status</p>
+                        <p class="font-semibold capitalize">{{ (invoiceOrder?.status || '').replace('_',' ') }}</p>
+                        <p class="text-gray-600 mt-2">Payment Method</p>
+                        <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method || '-' }}</p>
+                    </div>
+                </div>
+
+                <div class="border rounded">
+                    <div class="grid grid-cols-12 bg-gray-50 px-3 py-2 text-xs font-semibold">
+                        <div class="col-span-6">Item</div>
+                        <div class="col-span-2 text-right">Qty</div>
+                        <div class="col-span-2 text-right">Price</div>
+                        <div class="col-span-2 text-right">Total</div>
+                    </div>
+                    <div v-for="it in (invoiceOrder?.items || [])" :key="it.id" class="grid grid-cols-12 px-3 py-2 text-sm border-t">
+                        <div class="col-span-6">{{ it.name }}<span v-if="it.variant"> ({{ it.variant }})</span></div>
+                        <div class="col-span-2 text-right">{{ it.quantity }}</div>
+                        <div class="col-span-2 text-right">₱{{ getSellingPriceForItem(it).toFixed(2) }}</div>
+                        <div class="col-span-2 text-right">₱{{ (getSellingPriceForItem(it) * Number(it.quantity || 0)).toFixed(2) }}</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <div class="w-full sm:w-80">
+                        <div class="flex justify-between text-sm">
+                            <span>Subtotal</span>
+                            <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
+                        </div>
+                        <div class="flex justify-between text-sm mt-1">
+                            <span>Delivery Charge</span>
+                            <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
+                        </div>
+                        <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
+                            <span>Grand Total</span>
+                            <span>₱{{ grandTotal(invoiceOrder).toFixed(2) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end gap-2">
+                    <Button label="Close" severity="secondary" @click="closeInvoice" />
+                    <Button label="Print" severity="primary" @click="printInvoice" />
+                </div>
+            </div>
         </div>
     </div>
 </template>

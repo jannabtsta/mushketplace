@@ -10,9 +10,14 @@ const showProofDialog = ref(false);
 const selectedOrder = ref(null);
 const proofFile = ref(null);
 const uploading = ref(false);
+const showInvoiceDialog = ref(false);
+const invoiceOrder = ref(null);
 let timerInterval = null;
 
 const activeTab = ref('active');
+
+// map of item_id -> selling_price
+const itemPriceMap = ref({});
 
 const loadOrders = async () => {
   try {
@@ -30,19 +35,33 @@ const loadOrders = async () => {
   }
 };
 
-onMounted(() => {
-  loadOrders();
-  // Update timer every second
-  timerInterval = setInterval(() => {
-    orders.value = [...orders.value]; // Trigger reactivity
-  }, 1000);
-});
+const loadItemMasters = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
 
-onUnmounted(() => {
-  if (timerInterval) {
-    clearInterval(timerInterval);
+    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+    const map = {};
+    (res.data || []).forEach(im => {
+      const id = Number(im.id);
+      const sp = Number(im.selling_price);
+      if (Number.isFinite(id) && Number.isFinite(sp)) map[id] = sp;
+    });
+    itemPriceMap.value = map;
+  } catch (e) {
+    // silent fail; fallback to item.price from order
+    console.error('Failed to load item-masters', e);
   }
-});
+};
+
+// pick selling price if available; fallback to order item price
+const getSellingPriceForItem = (it) => {
+  const id = Number(it?.item_id ?? it?.id);
+  const sp = itemPriceMap.value[id];
+  const fallback = parseFloat(it?.price || 0);
+  return (Number.isFinite(sp) && sp > 0) ? sp : fallback;
+};
 
 const getStatusColor = (status) => {
   const colors = {
@@ -122,6 +141,55 @@ const filteredOrders = () => {
       return orders.value;
   }
 };
+
+const openInvoice = (order) => {
+  invoiceOrder.value = order;
+  showInvoiceDialog.value = true;
+};
+
+const closeInvoice = () => {
+  showInvoiceDialog.value = false;
+  invoiceOrder.value = null;
+};
+
+const orderSubtotal = (order) => {
+  if (!order?.items?.length) return 0;
+  return order.items.reduce((sum, it) => sum + (getSellingPriceForItem(it) * Number(it.quantity || 0)), 0);
+};
+
+const getDeliveryCharge = (order) => {
+  // Prefer order.delivery_charge, fallback to user_delivery_fee or consumer.delivery_fee
+  const v =
+    order?.delivery_charge ??
+    order?.user_delivery_fee ??
+    order?.consumer?.delivery_fee ??
+    0;
+  return parseFloat(v) || 0;
+};
+
+const grandTotal = (order) => {
+  const subtotal = orderSubtotal(order);
+  return subtotal + getDeliveryCharge(order);
+};
+
+const printInvoice = () => {
+  window.print();
+};
+
+onMounted(() => {
+  loadOrders();
+  loadItemMasters();
+  // Update timer every second
+  timerInterval = setInterval(() => {
+    orders.value = [...orders.value]; // Trigger reactivity
+  }, 1000);
+});
+
+onUnmounted(() => {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+  }
+});
 </script>
 
 <template>
@@ -154,9 +222,12 @@ const filteredOrders = () => {
             <h3 class="font-bold text-lg">Order #{{ order.id }}</h3>
             <p class="text-sm text-gray-600">{{ new Date(order.created_at).toLocaleString() }}</p>
           </div>
-          <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
-            {{ order.status.replace('_', ' ').toUpperCase() }}
-          </span>
+          <div class="flex items-center gap-2">
+            <button class="px-3 py-1 rounded border text-sm" @click="openInvoice(order)">View Invoice</button>
+            <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
+              {{ order.status.replace('_', ' ').toUpperCase() }}
+            </span>
+          </div>
         </div>
         
         <div class="grid grid-cols-2 gap-4 mb-3">
@@ -170,11 +241,11 @@ const filteredOrders = () => {
           </div>
           <div>
             <p class="text-sm text-gray-600">Delivery Charge</p>
-            <p class="font-semibold">₱{{ parseFloat(order.delivery_charge).toFixed(2) }}</p>
+            <p class="font-semibold">₱{{ getDeliveryCharge(order).toFixed(2) }}</p>
           </div>
           <div>
             <p class="text-sm text-gray-600">Grand Total</p>
-            <p class="font-bold text-lg">₱{{ (parseFloat(order.total_amount) + parseFloat(order.delivery_charge)).toFixed(2) }}</p>
+            <p class="font-bold text-lg">₱{{ (parseFloat(order.total_amount) + getDeliveryCharge(order)).toFixed(2) }}</p>
           </div>
         </div>
         
@@ -210,7 +281,7 @@ const filteredOrders = () => {
           <div class="mt-2 space-y-2">
             <div v-for="item in order.items" :key="item.id" class="flex justify-between text-sm border-b pb-2">
               <span>{{ item.name }} ({{ item.variant }}) x{{ item.quantity }}</span>
-              <span class="font-semibold">₱{{ (parseFloat(item.price) * item.quantity).toFixed(2) }}</span>
+              <span class="font-semibold">₱{{ (getSellingPriceForItem(item) * item.quantity).toFixed(2) }}</span>
             </div>
           </div>
         </details>
@@ -232,6 +303,69 @@ const filteredOrders = () => {
           <button @click="showProofDialog = false" class="flex-1 bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700">
             Cancel
           </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Invoice Dialog -->
+    <div v-if="showInvoiceDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 max-w-2xl w-full relative">
+        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closeInvoice">✖</button>
+        <div class="mb-4">
+          <h3 class="text-2xl font-bold">Invoice</h3>
+          <p class="text-sm text-gray-600">Order #{{ invoiceOrder?.id }} • {{ invoiceOrder?.created_at ? new Date(invoiceOrder.created_at).toLocaleString() : '' }}</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 text-sm mb-4">
+          <div>
+            <p class="text-gray-600">Customer</p>
+            <p class="font-semibold">{{ (invoiceOrder?.consumer?.name) || (invoiceOrder?.user?.name) || '-' }}</p>
+            <p class="text-gray-600 mt-2">Delivery Address</p>
+            <p class="font-semibold">{{ invoiceOrder?.delivery_address || invoiceOrder?.shipping_address || '-' }}</p>
+          </div>
+          <div>
+            <p class="text-gray-600">Status</p>
+            <p class="font-semibold capitalize">{{ (invoiceOrder?.status || '').replace('_',' ') }}</p>
+            <p class="text-gray-600 mt-2">Payment Method</p>
+            <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method }}</p>
+          </div>
+        </div>
+
+        <div class="border rounded">
+          <div class="grid grid-cols-12 bg-gray-50 px-3 py-2 text-xs font-semibold">
+            <div class="col-span-6">Item</div>
+            <div class="col-span-2 text-right">Qty</div>
+            <div class="col-span-2 text-right">Price</div>
+            <div class="col-span-2 text-right">Total</div>
+          </div>
+          <div v-for="it in (invoiceOrder?.items || [])" :key="it.id" class="grid grid-cols-12 px-3 py-2 text-sm border-t">
+            <div class="col-span-6">{{ it.name }}<span v-if="it.variant"> ({{ it.variant }})</span></div>
+            <div class="col-span-2 text-right">{{ it.quantity }}</div>
+            <div class="col-span-2 text-right">₱{{ getSellingPriceForItem(it).toFixed(2) }}</div>
+            <div class="col-span-2 text-right">₱{{ (getSellingPriceForItem(it) * Number(it.quantity || 0)).toFixed(2) }}</div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex justify-end">
+          <div class="w-full sm:w-80">
+            <div class="flex justify-between text-sm">
+              <span>Subtotal</span>
+              <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
+            </div>
+            <div class="flex justify-between text-sm mt-1">
+              <span>Delivery Charge</span>
+              <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
+            </div>
+            <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
+              <span>Grand Total</span>
+              <span>₱{{ grandTotal(invoiceOrder).toFixed(2) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-end gap-2">
+          <button class="bg-gray-200 px-4 py-2 rounded" @click="closeInvoice">Close</button>
+          <button class="bg-blue-600 text-white px-4 py-2 rounded" @click="printInvoice">Print</button>
         </div>
       </div>
     </div>

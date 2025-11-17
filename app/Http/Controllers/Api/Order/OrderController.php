@@ -21,14 +21,33 @@ class OrderController extends Controller
         }
 
         $orders = DB::table('orders')
-            ->where('consumer_id', $user->id)
-            ->orderBy('created_at', 'desc')
+            ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+            ->where('orders.consumer_id', $user->id)
+            ->orderBy('orders.created_at', 'desc')
+            ->select(
+                'orders.*',
+                'users.delivery_fee as user_delivery_fee',
+                'users.delivery_distance_km',
+                'users.name as consumer_name',
+                'users.address as consumer_address'
+            )
             ->get()
             ->map(function ($o) {
                 if (isset($o->items) && is_string($o->items)) {
                     $decoded = json_decode($o->items, true);
                     $o->items = $decoded ?? [];
                 }
+                // Fallback: if delivery_charge not set on order, use user's delivery_fee
+                if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
+                    $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
+                }
+                // Attach minimal consumer info (optional for UI)
+                $o->consumer = [
+                    'name' => $o->consumer_name ?? null,
+                    'address' => $o->consumer_address ?? null,
+                    'delivery_fee' => $o->user_delivery_fee ?? null,
+                    'delivery_distance_km' => $o->delivery_distance_km ?? null,
+                ];
                 return $o;
             });
 
@@ -82,11 +101,16 @@ class OrderController extends Controller
         // Wrap order creation and stock mutation in a transaction
         \DB::beginTransaction();
         try {
+            // Prefer provided delivery_charge; fallback to authenticated user's delivery_fee
+            $deliveryCharge = array_key_exists('delivery_charge', $data)
+                ? (float) $data['delivery_charge']
+                : (float) ($request->user()->delivery_fee ?? 0);
+
             $orderData = [
                 'consumer_id' => $consumer_id,
                 'payment_method' => $data['payment_method'],
                 'total_amount' => $data['total_amount'],
-                'delivery_charge' => $data['delivery_charge'] ?? 0,
+                'delivery_charge' => $deliveryCharge,
                 'status' => ($data['payment_method'] === 'gcash') ? 'awaiting_payment' : 'pending',
                 'items' => json_encode($data['items']),
                 'created_at' => $now,
@@ -144,9 +168,31 @@ class OrderController extends Controller
 
             \DB::commit();
 
-            $order = \DB::table('orders')->where('id', $id)->first();
+            $order = \DB::table('orders')
+                ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+                ->where('orders.id', $id)
+                ->select(
+                    'orders.*',
+                    'users.delivery_fee as user_delivery_fee',
+                    'users.delivery_distance_km',
+                    'users.name as consumer_name',
+                    'users.address as consumer_address'
+                )
+                ->first();
+
             if ($order && isset($order->items) && is_string($order->items)) {
                 $order->items = json_decode($order->items, true) ?? [];
+            }
+            if ($order && (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0)) {
+                $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
+            }
+            if ($order) {
+                $order->consumer = [
+                    'name' => $order->consumer_name ?? null,
+                    'address' => $order->consumer_address ?? null,
+                    'delivery_fee' => $order->user_delivery_fee ?? null,
+                    'delivery_distance_km' => $order->delivery_distance_km ?? null,
+                ];
             }
 
             return response()->json($order, 201);
@@ -161,7 +207,18 @@ class OrderController extends Controller
      */
     public function show(Request $request, $id)
     {
-        $order = DB::table('orders')->where('id', $id)->first();
+        $order = DB::table('orders')
+            ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+            ->where('orders.id', $id)
+            ->select(
+                'orders.*',
+                'users.delivery_fee as user_delivery_fee',
+                'users.delivery_distance_km',
+                'users.name as consumer_name',
+                'users.address as consumer_address'
+            )
+            ->first();
+
         if (! $order) {
             return response()->json(['message' => 'Order not found'], 404);
         }
@@ -176,6 +233,15 @@ class OrderController extends Controller
         if (isset($order->items) && is_string($order->items)) {
             $order->items = json_decode($order->items, true) ?? [];
         }
+        if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
+            $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
+        }
+        $order->consumer = [
+            'name' => $order->consumer_name ?? null,
+            'address' => $order->consumer_address ?? null,
+            'delivery_fee' => $order->user_delivery_fee ?? null,
+            'delivery_distance_km' => $order->delivery_distance_km ?? null,
+        ];
 
         return response()->json($order, 200);
     }

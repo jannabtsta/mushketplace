@@ -54,6 +54,21 @@ const sending = ref(false);
 
 // new: placing state for order creation
 const placingOrder = ref(false);
+// add: my delivery fee from user profile
+const myDeliveryFee = ref(0);
+
+// load user profile to get delivery_fee
+const loadUser = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+    const res = await axios.get('http://127.0.0.1:8000/api/user');
+    myDeliveryFee.value = Number(res.data?.delivery_fee || 0);
+  } catch (e) {
+    myDeliveryFee.value = 0;
+  }
+};
 
 const proceedToPayment = () => {
   showPaymentModal.value = true;
@@ -133,7 +148,8 @@ const payWithGcashRequest = async () => {
     };
 
     const total_amount = Number((selectedItem.value.price * orderQty.value).toFixed(2));
-    const delivery_charge = 0;
+    // use user's delivery_fee
+    const delivery_charge = Number(myDeliveryFee.value || 0);
 
     const orderPayload = {
       items: [itemPayload],
@@ -180,7 +196,8 @@ const confirmCodOrder = async () => {
     };
 
     const total_amount = Number((selectedItem.value.price * orderQty.value).toFixed(2));
-    const delivery_charge = 0; // adjust if you have delivery calculation
+    // use user's delivery_fee
+    const delivery_charge = Number(myDeliveryFee.value || 0);
 
     const payload = {
       items: [itemPayload],
@@ -222,7 +239,7 @@ const loadTotals = async () => {
     const res = await axios.get('http://127.0.0.1:8000/api/stocks');
     totals.value = res.data.totals || [];
 
-    // map totals to items used by the product cards using SELLING PRICE
+    // map totals to items using SELLING PRICE
     items.value = totals.value.map(t => {
       const total_qty = parseFloat(t.total_qty) || 0;
       const total_sales = parseFloat(t.total_sales) || 0;
@@ -253,7 +270,7 @@ const loadTotals = async () => {
 };
 
 onMounted(() => {
-  // ...existing code...
+  loadUser();
   loadItemMasters();
   loadTotals();
 });

@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use App\Models\Setting;
+use Illuminate\Support\Facades\DB;
 
 class GcashController extends Controller
 {
@@ -119,7 +120,44 @@ class GcashController extends Controller
     {
         $user = $request->user();
         if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
-        $rows = \App\Models\GcashRequest::where('status', 'pending')->orderBy('created_at')->get();
+
+        $rows = DB::table('gcash_requests as gr')
+            ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
+            ->leftJoin('users as u', 'u.id', '=', 'gr.user_id')
+            ->leftJoin('consumers as c', 'c.user_id', '=', 'u.id')
+            ->where('gr.status', 'pending')
+            ->orderBy('gr.created_at')
+            ->select(
+                'gr.*',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.items',
+                DB::raw('o.created_at as order_created_at'),
+                'u.name as consumer_name',
+                'u.address as consumer_address',
+                'u.delivery_fee as user_delivery_fee',
+                'c.delivery_address as consumer_delivery_address'
+            )
+            ->get()
+            ->map(function ($r) {
+                // decode items if JSON string
+                if (isset($r->items) && is_string($r->items)) {
+                    $decoded = json_decode($r->items, true);
+                    $r->items = $decoded ?: [];
+                }
+
+                // effective delivery charge: order.delivery_charge fallback to user's delivery_fee
+                $charge = (isset($r->delivery_charge) && (float)$r->delivery_charge > 0)
+                    ? (float)$r->delivery_charge
+                    : (float)($r->user_delivery_fee ?? 0);
+                $r->delivery_charge = $charge;
+
+                // delivery address: prefer consumer.delivery_address, fallback to user.address
+                $r->delivery_address = $r->consumer_delivery_address ?? $r->consumer_address;
+
+                return $r;
+            });
+
         return response()->json($rows, 200);
     }
 

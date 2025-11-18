@@ -45,8 +45,28 @@ const decide = async (r, decision) => {
   }
 };
 
+// NEW: revert refund to return order to admin/order-status
+const revertRefund = async (r) => {
+  try {
+    setAuth();
+    await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-revert`);
+    toast.add({ severity: 'success', summary: 'Reverted', detail: `Order #${r.id} returned to queue`, life: 2000 });
+    loadRefunds();
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to revert', life: 3000 });
+  }
+};
+
 const openChat = (r) => {
   toast.add({ severity: 'info', summary: 'Chat', detail: 'Chat feature placeholder', life: 2000 });
+};
+
+const evidenceUrl = (p) => {
+  if (!p) return '';
+  if (/^https?:\/\//i.test(p)) return p;
+  if (p.startsWith('storage/')) return `http://127.0.0.1:8000/${p}`;
+  if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
+  return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
 };
 
 onMounted(() => {
@@ -96,7 +116,10 @@ onUnmounted(() => {
               <span class="font-semibold">Reason:</span> {{ r.refund_reason }}
             </div>
             <div class="flex gap-2 mt-2 flex-wrap" v-if="r.refund_evidence && r.refund_evidence.length">
-              <img v-for="(img,i) in r.refund_evidence" :key="i" :src="img" class="w-20 h-20 object-cover border rounded" />
+              <img v-for="(img,i) in r.refund_evidence"
+                   :key="i"
+                   :src="evidenceUrl(img)"
+                   class="w-20 h-20 object-cover border rounded" />
             </div>
           </div>
           <div class="flex flex-col gap-2">
@@ -113,6 +136,13 @@ onUnmounted(() => {
               severity="danger"
               @click="decide(r,'deny')"
               v-if="r.refund_status==='pending'"
+            />
+            <!-- NEW: Revert Order always available to clear refund and return to Order Status -->
+            <Button
+              label="Revert Order"
+              size="small"
+              severity="warning"
+              @click="revertRefund(r)"
             />
             <Button label="Chat" size="small" severity="info" @click="openChat(r)" />
           </div>

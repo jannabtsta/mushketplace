@@ -6,10 +6,33 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 class OrderController extends Controller
 {
+    // NEW: central evidence path normalizer
+    private function normalizeEvidencePaths($raw)
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+        if (!is_array($raw)) return [];
+        return array_map(function ($p) {
+            if (!$p) return $p;
+            // legacy stored: "storage/refund_evidence/..." or new: "refund_evidence/..."
+            if (str_starts_with($p, 'http')) return $p;
+            if (str_starts_with($p, 'storage/')) {
+                return asset($p); // already has storage/
+            }
+            if (str_starts_with($p, 'refund_evidence/')) {
+                // convert to /storage/refund_evidence/...
+                return asset('storage/' . $p);
+            }
+            return asset($p);
+        }, $raw);
+    }
+
     /**
      * Return orders for the authenticated consumer.
      */
@@ -51,7 +74,16 @@ class OrderController extends Controller
                 // Attach refund fields (ensure proper types)
                 if (isset($o->refund_evidence) && is_string($o->refund_evidence)) {
                     $decoded = json_decode($o->refund_evidence, true);
-                    $o->refund_evidence = is_array($decoded) ? $decoded : [];
+                    // CHANGED: ensure full URLs
+                    if (is_array($decoded)) {
+                        $o->refund_evidence = array_map(function ($p) {
+                            return str_starts_with($p, 'http')
+                                ? $p
+                                : asset($p); // assumes $p like storage/refund_evidence/abc.jpg
+                        }, $decoded);
+                    } else {
+                        $o->refund_evidence = [];
+                    }
                 }
                 return $o;
             });
@@ -243,7 +275,9 @@ class OrderController extends Controller
         }
         if (isset($order->refund_evidence) && is_string($order->refund_evidence)) {
             $decoded = json_decode($order->refund_evidence, true);
-            $order->refund_evidence = is_array($decoded) ? $decoded : [];
+            $order->refund_evidence = is_array($decoded)
+                ? array_map(fn($p) => str_starts_with($p,'http') ? $p : asset($p), $decoded)
+                : [];
         }
         $order->consumer = [
             'name' => $order->consumer_name ?? null,
@@ -639,8 +673,10 @@ class OrderController extends Controller
         $paths = [];
         if ($request->hasFile('evidence')) {
             foreach ($request->file('evidence') as $f) {
-                $p = $f->store('public/refund_evidence');
-                $paths[] = str_replace('public/', 'storage/', $p);
+                $stored = $f->store('public/refund_evidence'); // storage/app/public/refund_evidence/filename
+                // Store relative WITHOUT "public/" and WITHOUT "storage/" (new format)
+                $relative = str_replace('public/', '', $stored); // refund_evidence/filename
+                $paths[] = $relative;
             }
         }
 
@@ -747,9 +783,8 @@ class OrderController extends Controller
         }
 
         $rows = $q->get()->map(function ($o) {
-            if (isset($o->refund_evidence) && is_string($o->refund_evidence)) {
-                $decoded = json_decode($o->refund_evidence, true);
-                $o->refund_evidence = is_array($decoded) ? $decoded : [];
+            if (isset($o->refund_evidence)) {
+                $o->refund_evidence = $this->normalizeEvidencePaths($o->refund_evidence);
             }
             return $o;
         });
@@ -800,5 +835,32 @@ class OrderController extends Controller
         // return minimal updated record
         $updated = DB::table('orders')->where('id', $order->id)->first();
         return response()->json($updated, 200);
+    }
+
+    /**
+     * Admin: revert a refund request (clear refund fields).
+     * POST /admin/orders/{id}/refund-revert
+     */
+    public function adminRefundRevert(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if (is_null($order->refund_status)) {
+            return response()->json(['message' => 'No refund to revert'], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'refund_status' => null,
+            'refund_reason' => null,
+            'refund_evidence' => null,
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Refund reverted; order returned to queue'], 200);
     }
 }

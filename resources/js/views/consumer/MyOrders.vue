@@ -221,6 +221,16 @@ const submitRefund = async () => {
   }
 };
 
+const evidenceUrl = (p) => {
+  if (!p) return '';
+  if (/^https?:\/\//i.test(p)) return p;
+  // legacy stored: storage/refund_evidence/...
+  if (p.startsWith('storage/')) return `http://127.0.0.1:8000/${p}`;
+  // new stored: refund_evidence/...
+  if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
+  return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
+};
+
 onMounted(() => {
   loadOrders();
   loadItemMasters();
@@ -340,7 +350,7 @@ onUnmounted(() => {
             <img
               v-for="(img,i) in order.refund_evidence"
               :key="i"
-              :src="img"
+              :src="evidenceUrl(img)"
               alt="evidence"
               class="w-20 h-20 object-cover border rounded"
             />

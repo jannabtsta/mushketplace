@@ -16,16 +16,12 @@ const adminMenu = ref([
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
-            // CHANGED: Order Status now at /admin/order-status
-            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
-            // NEW: Refunds tab
-            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+            // ...removed from here: Assigning Orders, Order Status, Refunds...
         ]
     }
 ]);
 
-// Superadmin menu (includes admin items plus manage-admins)
+// Superadmin menu (includes admin items but without manage-admins now)
 const superAdminMenu = ref([
     {
         label: 'Superadmin',
@@ -35,7 +31,27 @@ const superAdminMenu = ref([
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
+            // ...removed from here: Pending GCash Requests, Assigning Orders, Order Status, Refunds...
+        ]
+    }
+]);
+
+// NEW: Order Management grouped menus
+const orderManagementAdmin = ref([
+    {
+        label: 'Order Management',
+        items: [
+            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
+            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
+            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+        ]
+    }
+]);
+
+const orderManagementSuper = ref([
+    {
+        label: 'Order Management',
+        items: [
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
             { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
@@ -49,7 +65,7 @@ const consumerMenu = ref([
     {
         label: 'Orders',
         items: [
-            { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/consumer/myorders' }, // CHANGED
+            { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/consumer/myorders' },
             { label: 'Place Order', icon: 'pi pi-fw pi-shopping-cart', to: '/consumer/preorder' }
         ]
     }
@@ -126,15 +142,19 @@ onUnmounted(() => {
     window.removeEventListener('user-changed', readUser);
 });
 
-// Add User Management menu (visible to admin and superadmin)
+// User Management menu (now includes Manage Admins)
 const userManagementMenu = ref([
     {
         label: 'User Management',
         items: [
-            { label: 'Manage People', icon: 'pi pi-fw pi-users', to: '/admin/manage-people' }
+            { label: 'Manage People', icon: 'pi pi-fw pi-users', to: '/admin/manage-people' },
+            // ADDED: Manage Admins moved here
+            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' }
         ]
     }
 ]);
+
+
 
 // NEW: Live pending refunds count (badge-like label) and notifications
 const pendingRefundsCount = ref(0);
@@ -147,13 +167,18 @@ const setAuthHeader = () => {
     else delete axios.defaults.headers.common['Authorization'];
 };
 
-// updateRefundsLabel now targets Refunds item
+// CHANGED: updateRefundsLabel now targets Order Management menus too
 const updateRefundsLabel = (count) => {
     const label = count > 0 ? `Refunds (${count})` : 'Refunds';
     const a = adminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
     if (a) a.label = label;
     const s = superAdminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
     if (s) s.label = label;
+
+    const oa = orderManagementAdmin.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
+    if (oa) oa.label = label;
+    const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
+    if (os) os.label = label;
 };
 
 const fetchRefundCount = async () => {
@@ -210,12 +235,20 @@ onUnmounted(() => {
             <template v-for="(item, i) in adminMenu" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>
+            <!-- NEW: Order Management (admin) -->
+            <template v-for="(item, i) in orderManagementAdmin" :key="'om-admin-'+i">
+                <app-menu-item :item="item" :index="i"></app-menu-item>
+            </template>
         </template>
 
         <!-- superadmin menu rendered only when logged in user is superadmin -->
         <template v-if="currentUser && currentUser.role === 'superadmin'">
             <template v-for="(item, i) in superAdminMenu" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+            <!-- NEW: Order Management (superadmin) -->
+            <template v-for="(item, i) in orderManagementSuper" :key="'om-super-'+i">
+                <app-menu-item :item="item" :index="i"></app-menu-item>
             </template>
         </template>
 

@@ -40,7 +40,24 @@ const loadOrders = async () => {
         else delete axios.defaults.headers.common['Authorization'];
 
         const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
-        products.value = res.data || [];
+        // CHANGED: normalize items, total_kg and delivery charge fallback
+        const rows = (res.data || []).map(o => {
+            // decode items if string
+            if (typeof o.items === 'string') {
+                try { o.items = JSON.parse(o.items) || []; } catch { o.items = []; }
+            }
+            // compute total kg if not present
+            if (!Number.isFinite(Number(o.total_kg))) {
+                const kg = (Array.isArray(o.items) ? o.items : []).reduce((s, it) => s + Number(it.quantity || 0), 0);
+                o.total_kg = Number(kg.toFixed(3));
+            }
+            // normalize delivery charge with fallback to user's delivery_fee
+            const dc = parseFloat(o.delivery_charge);
+            const uf = parseFloat(o.user_delivery_fee);
+            o._delivery_charge = (Number.isFinite(dc) && dc > 0) ? dc : (Number.isFinite(uf) ? uf : 0);
+            return o;
+        });
+        products.value = rows;
     } catch (e) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
     }
@@ -102,6 +119,8 @@ const orderSubtotal = (order) => {
     return items.reduce((sum, it) => sum + (getSellingPriceForItem(it) * Number(it.quantity || 0)), 0);
 };
 const getDeliveryCharge = (order) => {
+    // CHANGED: prefer normalized value computed on load
+    if (Number.isFinite(order?._delivery_charge)) return Number(order._delivery_charge);
     const v =
         order?.delivery_charge ??
         order?.user_delivery_fee ??
@@ -148,10 +167,31 @@ const displayedOrders = computed(() => {
 
             <DataTable :value="displayedOrders" stripedRows tableStyle="min-width: 50rem" responsiveLayout="scroll">
                 <Column field="id" header="Order ID" />
-                <Column field="consumer" header="Consumer" />
-                <Column field="farmer" header="Farmer" />
-                <Column field="qty" header="Quantity (kg)" />
-                <Column field="status" header="Status" />
+                <!-- Consumer Name -->
+                <Column header="Consumer">
+                    <template #body="slotProps">
+                        {{ slotProps.data.consumer_name || '—' }}
+                    </template>
+                </Column>
+                <!-- Total KG -->
+                <Column header="Quantity (kg)">
+                    <template #body="slotProps">
+                        {{ Number(slotProps.data.total_kg || 0).toFixed(3) }}
+                    </template>
+                </Column>
+                <!-- Delivery Charge -->
+                <Column header="Delivery Charge">
+                    <template #body="slotProps">
+                        ₱{{ getDeliveryCharge(slotProps.data).toFixed(2) }}
+                    </template>
+                </Column>
+                <!-- Status -->
+                <Column header="Status">
+                    <template #body="slotProps">
+                        {{ (slotProps.data.status || '').replace('_',' ') }}
+                    </template>
+                </Column>
+                <!-- Rider -->
                 <Column field="rider_id" header="Rider's ID" />
 
                 <Column header="Action" :style="{ minWidth: '220px' }">
@@ -169,9 +209,6 @@ const displayedOrders = computed(() => {
                         </div>
                     </template>
                 </Column>
-
-                <Column field="rate" header="Rate" />
-                <Column field="note" header="Note" />
             </DataTable>
         </div>
 
@@ -191,9 +228,9 @@ const displayedOrders = computed(() => {
                 <div class="grid grid-cols-2 gap-4 text-sm mb-4">
                     <div>
                         <p class="text-gray-600">Consumer</p>
-                        <p class="font-semibold">{{ (invoiceOrder?.consumer?.name) || `Consumer ${invoiceOrder?.id}` }}</p>
+                        <!-- FIX: use consumer_name from API, fallback to nested if present -->
+                        <p class="font-semibold">{{ invoiceOrder?.consumer_name || (invoiceOrder?.consumer?.name) || '-' }}</p>
                         <p class="text-gray-600 mt-2">Delivery Address</p>
-                        <!-- ADD: fallback to consumer_address returned from API -->
                         <p class="font-semibold">{{ invoiceOrder?.delivery_address || invoiceOrder?.consumer_address || '-' }}</p>
                     </div>
                     <div>

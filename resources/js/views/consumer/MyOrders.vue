@@ -470,3 +470,5 @@ onUnmounted(() => {
 <style scoped>
 /* Add any component-specific styles here */
 </style>
+
+<!-- NOTE: AdminRefunds.vue polls /api/admin/refunds; nothing to change here. -->

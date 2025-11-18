@@ -17,8 +17,10 @@ const adminMenu = ref([
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
-            // NEW: Order Status tab (renamed)
-            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/refunds' } // CHANGED ICON
+            // CHANGED: Order Status now at /admin/order-status
+            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
+            // NEW: Refunds tab
+            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -36,8 +38,8 @@ const superAdminMenu = ref([
             { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
             { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
-            // NEW: Order Status tab
-            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/refunds' } // CHANGED ICON
+            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
+            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -134,9 +136,9 @@ const setAuthHeader = () => {
     else delete axios.defaults.headers.common['Authorization'];
 };
 
-// updateRefundsLabel keeps dynamic count if desired
+// updateRefundsLabel now targets Refunds item
 const updateRefundsLabel = (count) => {
-    const label = count > 0 ? `Order Status (${count})` : 'Order Status'; // RENAMED
+    const label = count > 0 ? `Refunds (${count})` : 'Refunds';
     const a = adminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
     if (a) a.label = label;
     const s = superAdminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
@@ -150,22 +152,19 @@ const fetchRefundCount = async () => {
         const pending = Number(res.data?.pending || 0);
         pendingRefundsCount.value = pending;
         updateRefundsLabel(pending);
-        // Notify only if pending increased
         if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
             if (pending > lastPending) {
                 const diff = pending - lastPending;
                 toast.add({
                     severity: 'info',
-                    summary: 'New orders update', // CHANGED
-                    detail: diff === 1 ? '1 new order requires attention' : `${diff} new orders require attention`, // CHANGED
+                    summary: 'New refund requests',
+                    detail: diff === 1 ? '1 new refund requires review' : `${diff} new refunds require review`,
                     life: 3000
                 });
             }
             lastPending = pending;
         }
-    } catch (e) {
-        // silent
-    }
+    } catch (e) { /* silent */ }
 };
 
 onMounted(() => {

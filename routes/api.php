@@ -109,3 +109,4 @@ Route::middleware(['auth:sanctum'])->group(function () {
     // NEW: admin update order status (packed -> out_for_delivery -> delivered)
     Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
 });
+// (No changes required for refund path rename; front-end only)

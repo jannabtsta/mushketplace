@@ -51,10 +51,10 @@ const loadAll = async () => {
 onMounted(loadAll);
 
 const canCarry = (r, kg) => {
-  const cap = parseFloat(r.vehicle_capacity_kilo || 0);
   const need = parseFloat(kg || 0);
-  if (!isFinite(cap) || cap <= 0) return false;
-  return cap >= need;
+  const avail = parseFloat(r.available_capacity_kilo || 0);
+  if (!isFinite(avail) || avail <= 0) return false;
+  return avail >= need;
 };
 
 const assign = async (order) => {
@@ -120,7 +120,9 @@ const assign = async (order) => {
                   >
                     {{ r.name || ('Rider #' + r.rider_id) }} • {{ r.vehicle_type || '—' }}
                     • cap: {{ r.vehicle_capacity_kilo || 0 }}kg
-                    <span v-if="!canCarry(r, o.total_kg)"> (exceeds)</span>
+                    • used: {{ r.used_capacity_kilo || 0 }}kg
+                    • avail: {{ r.available_capacity_kilo || 0 }}kg
+                    <span v-if="!canCarry(r, o.total_kg)"> (insufficient)</span>
                   </option>
                 </select>
 

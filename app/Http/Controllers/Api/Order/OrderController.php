@@ -438,7 +438,30 @@ class OrderController extends Controller
                 'u.name',
                 'u.contact_no'
             )
-            ->get();
+            ->get()
+            ->map(function ($r) {
+                // NEW: compute used capacity from active orders
+                $activeOrders = DB::table('orders')
+                    ->where('rider_id', $r->rider_id)
+                    ->whereIn('status', ['assigned','accepted','out_for_delivery'])
+                    ->get();
+
+                $used = 0.0;
+                foreach ($activeOrders as $o) {
+                    if (isset($o->items) && is_string($o->items)) {
+                        $items = json_decode($o->items, true) ?: [];
+                    } else {
+                        $items = is_array($o->items) ? $o->items : [];
+                    }
+                    foreach ($items as $it) {
+                        $used += (float) ($it['quantity'] ?? 0);
+                    }
+                }
+                $capacity = (float) ($r->vehicle_capacity_kilo ?? 0);
+                $r->used_capacity_kilo = round($used, 3);
+                $r->available_capacity_kilo = round(max($capacity - $used, 0), 3);
+                return $r;
+            });
 
         return response()->json($rows, 200);
     }
@@ -464,7 +487,7 @@ class OrderController extends Controller
             return response()->json(['message' => 'Order already assigned'], 409);
         }
 
-        // decode items and compute total kg
+        // decode items & compute order kg
         $items = [];
         if (isset($order->items) && is_string($order->items)) {
             $items = json_decode($order->items, true) ?: [];
@@ -473,20 +496,44 @@ class OrderController extends Controller
         }
         $totalKg = 0;
         foreach ($items as $it) {
-            $qty = isset($it['quantity']) ? (float)$it['quantity'] : 0;
-            $totalKg += $qty;
+            $totalKg += (float) ($it['quantity'] ?? 0);
         }
 
         $rider = DB::table('riders')->where('rider_id', (int)$data['rider_id'])->first();
         if (!$rider) {
             return response()->json(['message' => 'Rider not found'], 404);
         }
-        $capacity = isset($rider->vehicle_capacity_kilo) ? (float)$rider->vehicle_capacity_kilo : 0;
-        if ($capacity > 0 && $totalKg > $capacity) {
+
+        $capacity = (float) ($rider->vehicle_capacity_kilo ?? 0);
+
+        // NEW: compute rider current used capacity
+        $activeOrders = DB::table('orders')
+            ->where('rider_id', $rider->rider_id)
+            ->whereIn('status', ['assigned','accepted','out_for_delivery'])
+            ->get();
+
+        $used = 0.0;
+        foreach ($activeOrders as $oActive) {
+            $oItems = [];
+            if (isset($oActive->items) && is_string($oActive->items)) {
+                $oItems = json_decode($oActive->items, true) ?: [];
+            } elseif (is_array($oActive->items)) {
+                $oItems = $oActive->items;
+            }
+            foreach ($oItems as $itA) {
+                $used += (float) ($itA['quantity'] ?? 0);
+            }
+        }
+
+        $remaining = $capacity - $used;
+
+        if ($capacity > 0 && $totalKg > $remaining) {
             return response()->json([
                 'message' => 'Selected rider capacity exceeded',
-                'required_kg' => round($totalKg, 3),
-                'capacity_kg' => $capacity
+                'order_required_kg' => round($totalKg, 3),
+                'rider_capacity_kg' => round($capacity, 3),
+                'rider_used_kg' => round($used, 3),
+                'rider_available_kg' => round(max($remaining, 0), 3)
             ], 422);
         }
 
@@ -496,7 +543,12 @@ class OrderController extends Controller
             'updated_at' => Carbon::now(),
         ]);
 
-        return response()->json(['message' => 'Rider assigned successfully'], 200);
+        return response()->json([
+            'message' => 'Rider assigned successfully',
+            'rider_capacity_kg' => round($capacity, 3),
+            'rider_used_kg' => round($used + $totalKg, 3),
+            'rider_available_kg' => round(max($capacity - ($used + $totalKg), 0), 3)
+        ], 200);
     }
 
     /**

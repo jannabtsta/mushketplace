@@ -29,12 +29,12 @@ const vehicleTypes = [
   { label: 'Light Truck', value: 'light_truck' }
 ];
 
-// Optional stricter numeric enforcement (keeps only digits + single dot)
-const onCapacityInput = (e) => {
-  let v = e.target.value.replace(/[^0-9.]/g, '');
-  const parts = v.split('.');
-  if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
-  form.value.vehicle_capacity_kilo = v;
+// NEW: fixed capacity per vehicle type (kg)
+const capacityMap = {
+  motorcycle: 20,
+  sedan: 200,
+  suv: 300,
+  pickup_truck: 600
 };
 
 // NEW: license plate formatting/validation
@@ -60,6 +60,10 @@ const onLicenseInput = (e) => {
 // Reset license when type changes so user sees correct format/length
 watch(() => form.value.vehicle_type, () => {
   form.value.license_no = '';
+  // NEW: auto-fill capacity per type
+  const key = String(form.value.vehicle_type || '').toLowerCase();
+  const cap = capacityMap[key];
+  form.value.vehicle_capacity_kilo = cap != null ? String(cap) : '';
 });
 
 // NEW: live plate validity and error helpers
@@ -256,17 +260,21 @@ const goBack = () => {
             <InputText v-model="form.vehicle_color" class="w-full" />
           </div>
 
-           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Capacity (kg)</label>
+          <!-- CHANGED: Vehicle Capacity auto-filled and read-only -->
+          <div>
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">
+              Vehicle Capacity (kg)
+              <span class="block text-xs text-gray-500">Auto-set based on Vehicle Type</span>
+            </label>
             <InputText
               v-model="form.vehicle_capacity_kilo"
               type="number"
               min="0"
               step="0.001"
               inputmode="decimal"
-              @input="onCapacityInput"
+              :readonly="true"
               class="w-full"
-              placeholder="e.g. 50"
+              placeholder="Auto"
             />
           </div>
 

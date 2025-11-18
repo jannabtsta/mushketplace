@@ -100,6 +100,12 @@ const router = createRouter({
                     component: () => import('@/views/admin/AdminOrderStatus.vue')
                 },
                 {
+                    path: '/admin/refunds',
+                    name: 'adminOrderStatus', // RENAMED ROUTE NAME
+                    component: () => import('@/views/admin/AdminOrderStatus.vue'),
+                    meta: { requiresAdmin: true }
+                },
+                {
                     path: '/admin/assign-orders',
                     name: 'assignOrders',
                     component: () => import('@/views/admin/AssignOrders.vue'),

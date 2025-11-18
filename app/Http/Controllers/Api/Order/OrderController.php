@@ -334,6 +334,59 @@ class OrderController extends Controller
     }
 
     /**
+     * Admin: list all orders with consumer and rider info.
+     */
+    public function adminAllOrders(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $rows = DB::table('orders as o')
+            ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+            ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+            ->leftJoin('users as ur', 'ur.id', '=', 'r.user_id')
+            ->orderBy('o.created_at', 'desc')
+            ->select(
+                'o.id',
+                'o.consumer_id',
+                'o.rider_id',
+                'o.status',
+                'o.payment_method',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.items',
+                'o.refund_status',
+                'o.refund_reason',
+                'o.created_at',
+                'o.updated_at',
+                'uc.name as consumer_name',
+                'uc.address as consumer_address',
+                // ADD: expose consumer delivery fee and distance for invoice fallback
+                'uc.delivery_fee as user_delivery_fee',
+                'uc.delivery_distance_km as user_delivery_distance_km',
+                'ur.name as rider_name',
+                'ur.contact_no as rider_contact'
+            )
+            ->get()
+            ->map(function ($o) {
+                if (isset($o->items) && is_string($o->items)) {
+                    $decoded = json_decode($o->items, true);
+                    $o->items = is_array($decoded) ? $decoded : [];
+                }
+                $totalKg = 0;
+                foreach ($o->items as $it) {
+                    $totalKg += (float)($it['quantity'] ?? 0);
+                }
+                $o->total_kg = round($totalKg, 3);
+                return $o;
+            });
+
+        return response()->json($rows, 200);
+    }
+
+    /**
      * Admin: list riders with capacity info.
      */
     public function listRiders(Request $request)
@@ -628,5 +681,124 @@ class OrderController extends Controller
         ]);
 
         return response()->json(['message' => 'Refund '.$newStatus, 'refund_status' => $newStatus], 200);
+    }
+
+    /**
+     * Admin: refund counts (for badges / polling).
+     * GET /admin/refunds/count
+     */
+    public function adminRefundCounts(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $agg = DB::table('orders')
+            ->selectRaw("SUM(CASE WHEN refund_status='pending' THEN 1 ELSE 0 END) AS pending")
+            ->selectRaw("SUM(CASE WHEN refund_status='approved' THEN 1 ELSE 0 END) AS approved")
+            ->selectRaw("SUM(CASE WHEN refund_status='denied' THEN 1 ELSE 0 END) AS denied")
+            ->whereNotNull('refund_status')
+            ->first();
+
+        return response()->json([
+            'pending' => (int)($agg->pending ?? 0),
+            'approved' => (int)($agg->approved ?? 0),
+            'denied' => (int)($agg->denied ?? 0),
+            'total' => (int)(($agg->pending ?? 0) + ($agg->approved ?? 0) + ($agg->denied ?? 0)),
+        ], 200);
+    }
+
+    /**
+     * Admin: list refund requests (default pending).
+     * GET /admin/refunds?status=pending|approved|denied|all
+     */
+    public function adminRefunds(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $status = strtolower((string)$request->query('status', 'pending'));
+        $q = DB::table('orders as o')
+            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->orderBy('o.updated_at', 'desc')
+            ->select(
+                'o.id',
+                'o.consumer_id',
+                'o.status',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.refund_status',
+                'o.refund_reason',
+                'o.refund_evidence',
+                'o.created_at',
+                'o.updated_at',
+                'u.name as consumer_name',
+                'u.email as consumer_email',
+                'u.contact_no as consumer_contact',
+                'u.address as consumer_address'
+            )
+            ->whereNotNull('o.refund_status');
+
+        if (in_array($status, ['pending','approved','denied'])) {
+            $q->where('o.refund_status', $status);
+        }
+
+        $rows = $q->get()->map(function ($o) {
+            if (isset($o->refund_evidence) && is_string($o->refund_evidence)) {
+                $decoded = json_decode($o->refund_evidence, true);
+                $o->refund_evidence = is_array($decoded) ? $decoded : [];
+            }
+            return $o;
+        });
+
+        return response()->json($rows, 200);
+    }
+
+    /**
+     * Admin: update order status with guarded transitions.
+     * POST /admin/orders/{id}/status  { status: packed|out_for_delivery|delivered }
+     */
+    public function adminUpdateStatus(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $payloadStatus = strtolower(trim((string)$request->input('status', '')));
+        if (!in_array($payloadStatus, ['packed', 'out_for_delivery', 'delivered'])) {
+            return response()->json(['message' => 'Invalid target status'], 422);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+
+        $current = strtolower((string)($order->status ?? ''));
+        $allowed = [
+            'packed' => ['pending', 'paid', 'awaiting_verification'],
+            'out_for_delivery' => ['packed'],
+            'delivered' => ['out_for_delivery'],
+        ];
+        $can = in_array($current, $allowed[$payloadStatus] ?? [], true);
+
+        if (!$can) {
+            return response()->json([
+                'message' => 'Transition not allowed',
+                'from' => $current,
+                'to' => $payloadStatus
+            ], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => $payloadStatus,
+            'updated_at' => Carbon::now(),
+        ]);
+
+        // return minimal updated record
+        $updated = DB::table('orders')->where('id', $order->id)->first();
+        return response()->json($updated, 200);
     }
 }

@@ -100,4 +100,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
     // Admin refund decision
     Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
+
+    // NEW: Admin refunds endpoints (list + counts)
+    Route::get('/admin/refunds', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefunds']);
+    Route::get('/admin/refunds/count', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundCounts']);
+    // NEW: all orders listing for admin
+    Route::get('/admin/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminAllOrders']);
+    // NEW: admin update order status (packed -> out_for_delivery -> delivered)
+    Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
 });

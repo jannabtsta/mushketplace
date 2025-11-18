@@ -8,7 +8,7 @@ import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Button from 'primevue/button';
 
-const products = ref([]);
+const products = ref([]); // now real orders
 const toast = useToast();
 
 // map of item_id -> selling_price
@@ -33,16 +33,21 @@ const loadItemMasters = async () => {
     }
 };
 
+const loadOrders = async () => {
+    try {
+        const token = localStorage.getItem('token');
+        if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        else delete axios.defaults.headers.common['Authorization'];
+
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
+        products.value = res.data || [];
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
+    }
+};
+
 onMounted(() => {
-    ProductService.getProducts().then((data) => {
-        // Example: ensure each product has consumer and farmer info for demo
-        products.value = data.map((p) => ({
-            ...p,
-            consumer: p.consumer || `Consumer ${p.id}`,
-            farmer: p.farmer || `Farmer ${p.id}`,
-            status: p.status || 'Pending'
-        }));
-    });
+    loadOrders();
     loadItemMasters();
 });
 
@@ -55,21 +60,30 @@ const getSellingPriceForItem = (it) => {
 };
 
 function toggleStatus(order) {
-    // Simple toggle demo between Packed and Out for Delivery
-    if (order.status === 'Packed') {
-        order.status = 'Out for Delivery';
-    } else if (order.status === 'Out for Delivery') {
-        order.status = 'Delivered';
-    } else {
-        order.status = 'Packed';
+    // decide next status based on current status
+    const cur = String(order?.status || '').toLowerCase();
+    let next = null;
+    if (['pending', 'paid', 'awaiting_verification'].includes(cur)) next = 'packed';
+    else if (cur === 'packed') next = 'out_for_delivery';
+    else if (cur === 'out_for_delivery') next = 'delivered';
+
+    if (!next) {
+        toast.add({ severity: 'warn', summary: 'Not allowed', detail: `Cannot advance from "${cur.replaceAll('_',' ')}"`, life: 2500 });
+        return;
     }
 
-    toast.add({
-        severity: 'info',
-        summary: 'Status Updated',
-        detail: `Order #${order.id} status changed to ${order.status}`,
-        life: 3000
-    });
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`; else delete axios.defaults.headers.common['Authorization'];
+
+    axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/status`, { status: next })
+        .then(() => {
+            toast.add({ severity: 'success', summary: 'Status Updated', detail: `Order #${order.id} → ${next.replaceAll('_',' ')}`, life: 2000 });
+            loadOrders();
+        })
+        .catch(err => {
+            const msg = err.response?.data?.message || 'Failed to update';
+            toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 3000 });
+        });
 }
 
 const showInvoiceDialog = ref(false);
@@ -104,7 +118,7 @@ const printInvoice = () => window.print();
 <template>
     <div class="p-6 bg-surface-50 dark:bg-surface-950 min-h-screen">
         <div class="card p-6 bg-white dark:bg-surface-900 rounded shadow-md">
-            <div class="font-semibold text-4xl mb-4 text-surface-900 dark:text-surface-0">My Orders</div>
+            <div class="font-semibold text-4xl mb-4 text-surface-900 dark:text-surface-0">Order Status</div>
 
             <DataTable :value="products" stripedRows tableStyle="min-width: 50rem" responsiveLayout="scroll">
                 <Column field="id" header="Order ID" />
@@ -118,8 +132,8 @@ const printInvoice = () => window.print();
                     <template #body="slotProps">
                         <div class="flex gap-2">
                             <Button
-                                :label="slotProps.data.status === 'Packed' ? 'Mark Out for Delivery' : slotProps.data.status === 'Out for Delivery' ? 'Mark Delivered' : 'Mark Packed'"
-                                :severity="slotProps.data.status === 'Packed' ? 'warning' : slotProps.data.status === 'Out for Delivery' ? 'info' : 'success'"
+                                :label="(slotProps.data.status || '').toLowerCase()==='packed' ? 'Mark Out for Delivery' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'Mark Delivered' : 'Mark Packed'"
+                                :severity="(slotProps.data.status || '').toLowerCase()==='packed' ? 'warning' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'info' : 'success'"
                                 size="small"
                                 @click="toggleStatus(slotProps.data)"
                             />
@@ -151,7 +165,8 @@ const printInvoice = () => window.print();
                         <p class="text-gray-600">Consumer</p>
                         <p class="font-semibold">{{ (invoiceOrder?.consumer?.name) || `Consumer ${invoiceOrder?.id}` }}</p>
                         <p class="text-gray-600 mt-2">Delivery Address</p>
-                        <p class="font-semibold">{{ invoiceOrder?.delivery_address || '-' }}</p>
+                        <!-- ADD: fallback to consumer_address returned from API -->
+                        <p class="font-semibold">{{ invoiceOrder?.delivery_address || invoiceOrder?.consumer_address || '-' }}</p>
                     </div>
                     <div>
                         <p class="text-gray-600">Status</p>

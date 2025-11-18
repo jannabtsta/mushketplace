@@ -2,24 +2,9 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
+import { useToast } from 'primevue/usetoast';
 
 import AppMenuItem from './AppMenuItem.vue';
-
-//SIDE BAR
-
-/*const model = ref([
-    {
-        label: 'Home',
-        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/' }]
-    },
-    {
-        label: 'UI Components',
-        items: [
-            { label: 'Form Layout', icon: 'pi pi-fw pi-id-card', to: '/uikit/formlayout' },
-            { label: 'Input', icon: 'pi pi-fw pi-check-square', to: '/uikit/input' }
-        ]
-    }
-]);*/
 
 // Admin-specific menu (only shown for admin users)
 const adminMenu = ref([
@@ -31,7 +16,9 @@ const adminMenu = ref([
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' }
+            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
+            // NEW: Order Status tab (renamed)
+            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/refunds' } // CHANGED ICON
         ]
     }
 ]);
@@ -48,10 +35,10 @@ const superAdminMenu = ref([
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
-            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' }
+            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
+            // NEW: Order Status tab
+            { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/refunds' } // CHANGED ICON
         ]
-        
-    
     }
 ]);
 
@@ -68,6 +55,7 @@ const consumerMenu = ref([
 
 const currentUser = ref(null);
 const router = useRouter();
+const toast = useToast();
 
 function openProfile() {
     const token = localStorage.getItem('token');
@@ -109,6 +97,14 @@ function readUser() {
 onMounted(() => {
     readUser();
     window.addEventListener('storage', readUser);
+    window.addEventListener('user-changed', () => {
+        readUser();
+        // start polling if user switched to admin/superadmin and not started yet
+        if (!refundsTimer && currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
+            fetchRefundCount();
+            refundsTimer = setInterval(fetchRefundCount, 5000);
+        }
+    });
     window.addEventListener('user-changed', readUser);
 });
 
@@ -126,6 +122,63 @@ const userManagementMenu = ref([
         ]
     }
 ]);
+
+// NEW: Live pending refunds count (badge-like label) and notifications
+const pendingRefundsCount = ref(0);
+let refundsTimer = null;
+let lastPending = 0;
+
+const setAuthHeader = () => {
+    const t = localStorage.getItem('token');
+    if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
+    else delete axios.defaults.headers.common['Authorization'];
+};
+
+// updateRefundsLabel keeps dynamic count if desired
+const updateRefundsLabel = (count) => {
+    const label = count > 0 ? `Order Status (${count})` : 'Order Status'; // RENAMED
+    const a = adminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
+    if (a) a.label = label;
+    const s = superAdminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
+    if (s) s.label = label;
+};
+
+const fetchRefundCount = async () => {
+    try {
+        setAuthHeader();
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/refunds/count');
+        const pending = Number(res.data?.pending || 0);
+        pendingRefundsCount.value = pending;
+        updateRefundsLabel(pending);
+        // Notify only if pending increased
+        if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
+            if (pending > lastPending) {
+                const diff = pending - lastPending;
+                toast.add({
+                    severity: 'info',
+                    summary: 'New orders update', // CHANGED
+                    detail: diff === 1 ? '1 new order requires attention' : `${diff} new orders require attention`, // CHANGED
+                    life: 3000
+                });
+            }
+            lastPending = pending;
+        }
+    } catch (e) {
+        // silent
+    }
+};
+
+onMounted(() => {
+    // Start polling only for admin/superadmin
+    if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) { // FIXED
+        fetchRefundCount();
+        refundsTimer = setInterval(fetchRefundCount, 5000);
+    }
+});
+
+onUnmounted(() => {
+    if (refundsTimer) clearInterval(refundsTimer);
+});
 </script>
 
 <template>

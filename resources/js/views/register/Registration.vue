@@ -120,6 +120,14 @@ const roles = ref([
 onMounted(() => {
   initialEmail.value = route.query.email || '';
   form.value.email = initialEmail.value;
+  // NEW: prefill role if chosen earlier
+  if (route.query?.role && ['consumer','rider'].includes(String(route.query.role))) {
+    form.value.role = String(route.query.role);
+  }
+  // NEW: stash referral (if any) for rider final step prefill
+  if (route.query?.ref) {
+    localStorage.setItem('pendingReferralCode', String(route.query.ref));
+  }
 });
 
 // Prevent any programmatic changes to email
@@ -374,13 +382,13 @@ const goBack = () => {
               </label>
               <InputText type="date" v-model="form.birth_day" :max="maxBirth" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.birth_day}" />
 
-              <!-- Role -->
+              <!-- CHANGED: Account Type (read-only, chosen in /register) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
                 Account Type
                 <span v-if="fieldErrors.role" class="text-red-500 text-sm ml-2">- {{ fieldErrors.role }}</span>
               </label>
-              <div class="card flex justify-center mb-8">
-                <Select v-model="form.role" :options="roles" optionLabel="label" optionValue="value" placeholder="Select Account Type" class="w-full md:w-56" :class="{'p-invalid': fieldErrors.role}" />
+              <div class="mb-8">
+                <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
               </div>
 
               <div class="flex items-center justify-between mt-2 mb-8 gap-8">

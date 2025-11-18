@@ -5,23 +5,42 @@ import { useRouter } from 'vue-router'
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue'
 import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
+import Select from 'primevue/select';
 
-const email = ref('')
-const otp = ref('')
-const otpSent = ref(false)
-const verified = ref(false)
-const message = ref('')
+const email = ref('');
+const otp = ref('');
+const otpSent = ref(false);
+const verified = ref(false);
+const message = ref('');
+
+// NEW: role + referral (required for rider)
+const role = ref(null); // 'consumer' | 'rider'
+const referral = ref('');
+
+// Role options
+const roleOptions = [
+  { label: 'Consumer', value: 'consumer' },
+  { label: 'Rider', value: 'rider' }
+];
 
 const router = useRouter()
 
 const sendOTP = async () => {
-  message.value = ''
-  const e = (email.value || '').trim().toLowerCase()
-  if (!e) {
-    message.value = 'Please enter your email.'
-    return
+  message.value = '';
+  // NEW: gate by role and referral (for rider)
+  if (!role.value) {
+    message.value = 'Please choose Consumer or Rider first.';
+    return;
   }
-
+  if (role.value === 'rider' && !referral.value.trim()) {
+    message.value = 'Please enter your referral code to proceed.';
+    return;
+  }
+  const e = (email.value || '').trim().toLowerCase();
+  if (!e) {
+    message.value = 'Please enter your email.';
+    return;
+  }
   try {
     // 1) Pre-check email: availability + deliverability
     const check = await axios.post('http://127.0.0.1:8000/api/check-email', { email: e })
@@ -52,7 +71,8 @@ const verifyOTP = async () => {
 }
 
 const goToFinalRegistration = () => {
-  router.push({ name: 'final-register', query: { email: email.value } })
+  // NEW: pass role and referral forward
+  router.push({ name: 'final-register', query: { email: email.value, role: role.value, ref: referral.value || '' } })
 }
 
 const goBack = () => {
@@ -81,7 +101,6 @@ const goBack = () => {
           <Button label="Back" icon="pi pi-arrow-left" text @click="goBack" />
         </div>
 
-        <!-- New: gradient wrapper + inner card to match other register pages -->
         <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33,150,243,0) 30%)">
           <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
             <div class="text-center mb-8">
@@ -91,6 +110,18 @@ const goBack = () => {
             </div>
 
             <div>
+              <!-- NEW: Role selection before OTP -->
+              <div class="mb-6">
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Account Type</label>
+                <Select v-model="role" :options="roleOptions" optionLabel="label" optionValue="value" placeholder="Select account type" class="w-full md:w-[30rem]" />
+              </div>
+
+              <!-- NEW: Referral required for rider -->
+              <div v-if="role==='rider'" class="mb-6">
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Referral Code</label>
+                <InputText v-model="referral" placeholder="Enter referral code provided by admin" class="w-full md:w-[30rem]" />
+              </div>
+
               <!-- Email Step -->
               <div v-if="!otpSent">
                 <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email Address</label>

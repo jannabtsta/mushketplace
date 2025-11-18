@@ -4,12 +4,13 @@ import { ref, computed, watch } from 'vue';
 import axios from 'axios';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import Select from 'primevue/select';
 
 const router = useRouter();
+const route = useRoute();
 
 const form = ref({ vehicle_type: '', vehicle_model: '', vehicle_color: '', vehicle_capacity_kilo: '', license_no: '', ref_code: '' });
 const errors = ref([]);
@@ -82,6 +83,12 @@ watch(() => form.value.license_no, () => { plateTouched.value = true; });
 // Update submit-time validator to use the same computed flag
 const plateValid = () => plateValidFlag.value;
 
+// Prefill referral from query or localStorage
+const prefRef = String(route.query?.ref || localStorage.getItem('pendingReferralCode') || '');
+if (prefRef) {
+  form.value.ref_code = prefRef;
+}
+
 const submitRider = async () => {
   errors.value = [];
   successMessage.value = '';
@@ -133,7 +140,9 @@ const submitRider = async () => {
 
     // Clear staged data
     localStorage.removeItem('pendingRegistration');
-    setTimeout(() => router.push({ name: 'rider-dashboard' }), 900);
+    // NEW: clear staged referral code
+    localStorage.removeItem('pendingReferralCode');
+    setTimeout(() => router.push({ name: 'riderActiveOrders' }), 900);
   } catch (err) {
     if (err.response?.status === 422) {
       errors.value = Object.values(err.response.data.errors || {}).flat();
@@ -278,7 +287,7 @@ const goBack = () => {
 
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Referral Code</label>
-            <InputText v-model="form.ref_code" class="w-full" />
+            <InputText v-model="form.ref_code" class="w-full" :readonly="true" />
           </div>
 
           <Button

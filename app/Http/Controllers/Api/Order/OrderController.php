@@ -48,6 +48,11 @@ class OrderController extends Controller
                     'delivery_fee' => $o->user_delivery_fee ?? null,
                     'delivery_distance_km' => $o->delivery_distance_km ?? null,
                 ];
+                // Attach refund fields (ensure proper types)
+                if (isset($o->refund_evidence) && is_string($o->refund_evidence)) {
+                    $decoded = json_decode($o->refund_evidence, true);
+                    $o->refund_evidence = is_array($decoded) ? $decoded : [];
+                }
                 return $o;
             });
 
@@ -235,6 +240,10 @@ class OrderController extends Controller
         }
         if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
             $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
+        }
+        if (isset($order->refund_evidence) && is_string($order->refund_evidence)) {
+            $decoded = json_decode($order->refund_evidence, true);
+            $order->refund_evidence = is_array($decoded) ? $decoded : [];
         }
         $order->consumer = [
             'name' => $order->consumer_name ?? null,
@@ -494,5 +503,130 @@ class OrderController extends Controller
         ]);
 
         return response()->json(['message' => 'Order declined and returned to admin pool'], 200);
+    }
+
+    /**
+     * Rider marks order as delivered
+     */
+    public function riderDelivered(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        if (($order->status ?? '') !== 'accepted') {
+            return response()->json(['message' => 'Order cannot be marked delivered in current status'], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => 'delivered',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order marked as delivered'], 200);
+    }
+
+    /**
+     * Rider marks order as not delivered
+     */
+    public function riderNotDelivered(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        if (($order->status ?? '') !== 'accepted') {
+            return response()->json(['message' => 'Order cannot be marked not delivered in current status'], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => 'not_delivered',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order marked as not delivered'], 200);
+    }
+
+    /**
+     * Consumer: submit a refund request (only once, only if delivered).
+     * POST /consumer/orders/{id}/refund
+     * Fields: reason (string, required), evidence[] (optional files)
+     */
+    public function consumerRefundRequest(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if ((int)$order->consumer_id !== (int)$user->id) return response()->json(['message' => 'Forbidden'], 403);
+        if (($order->status ?? '') !== 'delivered') return response()->json(['message' => 'Refund allowed only after delivery'], 422);
+        if (!empty($order->refund_status)) return response()->json(['message' => 'Refund already requested'], 409);
+
+        $validator = Validator::make($request->all(), [
+            'reason' => 'required|string|min:5|max:2000',
+            'evidence.*' => 'file|mimes:jpg,jpeg,png,pdf|max:4096'
+        ]);
+        if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
+
+        $paths = [];
+        if ($request->hasFile('evidence')) {
+            foreach ($request->file('evidence') as $f) {
+                $p = $f->store('public/refund_evidence');
+                $paths[] = str_replace('public/', 'storage/', $p);
+            }
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'refund_status' => 'pending',
+            'refund_reason' => $request->input('reason'),
+            'refund_evidence' => json_encode($paths),
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Refund request submitted', 'refund_status' => 'pending'], 201);
+    }
+
+    /**
+     * Admin: approve or deny refund.
+     * POST /admin/orders/{id}/refund-decision { decision: approve|deny }
+     */
+    public function adminRefundDecision(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !in_array($user->role, ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+        if (($order->refund_status ?? '') !== 'pending') return response()->json(['message' => 'No pending refund to decide'], 422);
+
+        $validator = Validator::make($request->all(), [
+            'decision' => 'required|in:approve,deny'
+        ]);
+        if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
+
+        $newStatus = $request->decision === 'approve' ? 'approved' : 'denied';
+        DB::table('orders')->where('id', $order->id)->update([
+            'refund_status' => $newStatus,
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Refund '.$newStatus, 'refund_status' => $newStatus], 200);
     }
 }

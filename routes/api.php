@@ -93,4 +93,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/rider/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderOrders']);
     Route::post('/rider/orders/{id}/accept', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderAccept']);
     Route::post('/rider/orders/{id}/decline', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDecline']);
+    // NEW: rider finalize delivery
+    Route::post('/rider/orders/{id}/delivered', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDelivered']);
+    Route::post('/rider/orders/{id}/not-delivered', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderNotDelivered']);
+    // Consumer refund request
+    Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
+    // Admin refund decision
+    Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
 });

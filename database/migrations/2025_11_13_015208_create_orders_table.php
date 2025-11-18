@@ -41,6 +41,12 @@ class CreateOrdersTable extends Migration
             $table->timestamp('payment_expiry')->nullable();
             $table->string('proof_of_payment_path')->nullable();
 
+            // REFUND FIELDS
+            $table->string('refund_status', 50)->nullable(); // pending, approved, denied
+            $table->text('refund_reason')->nullable();
+            // evidence list (filenames); use text for broad compatibility
+            $table->text('refund_evidence')->nullable(); // JSON array of stored paths
+
             $table->timestamps();
         });
 

@@ -60,7 +60,7 @@ const consumerMenu = ref([
     {
         label: 'Orders',
         items: [
-            { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/myorders' },
+            { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/consumer/myorders' }, // CHANGED
             { label: 'Place Order', icon: 'pi pi-fw pi-shopping-cart', to: '/consumer/preorder' }
         ]
     }

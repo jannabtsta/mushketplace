@@ -20,7 +20,7 @@ const router = createRouter({
                     component: () => import('@/views/consumer/PreOrder.vue')
                 },
                 {
-                    path: '/myorders',
+                    path: '/consumer/myorders', // CHANGED from /myorders
                     name: 'myorders',
                     component: () => import('@/views/consumer/MyOrders.vue')
                 },

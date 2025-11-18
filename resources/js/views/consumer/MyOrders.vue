@@ -12,6 +12,11 @@ const proofFile = ref(null);
 const uploading = ref(false);
 const showInvoiceDialog = ref(false);
 const invoiceOrder = ref(null);
+const showRefundDialog = ref(false);
+const refundOrder = ref(null);
+const refundReason = ref('');
+const refundFiles = ref([]);
+const requestingRefund = ref(false);
 let timerInterval = null;
 
 const activeTab = ref('active');
@@ -71,6 +76,9 @@ const getStatusColor = (status) => {
     assigned: 'bg-blue-500',
     delivered: 'bg-gray-500',
     cancelled: 'bg-red-500',
+    refund_pending: 'bg-purple-500',
+    refund_approved: 'bg-emerald-600',
+    refund_denied: 'bg-red-700'
   };
   return colors[status] || 'bg-gray-400';
 };
@@ -176,6 +184,43 @@ const printInvoice = () => {
   window.print();
 };
 
+const canRefund = (o) => o.status === 'delivered' && !o.refund_status; // adjust as needed
+
+const openRefund = (o) => {
+  refundOrder.value = o;
+  refundReason.value = '';
+  refundFiles.value = [];
+  showRefundDialog.value = true;
+};
+
+const handleRefundFiles = (e) => {
+  refundFiles.value = Array.from(e.target.files || []);
+};
+
+const submitRefund = async () => {
+  if (!refundOrder.value) return;
+  if (!refundReason.value.trim()) {
+    toast.add({ severity: 'warn', summary: 'Reason required', detail: 'Enter a refund reason', life: 2500 });
+    return;
+  }
+  requestingRefund.value = true;
+  try {
+    const fd = new FormData();
+    fd.append('reason', refundReason.value.trim());
+    refundFiles.value.forEach(f => fd.append('evidence[]', f));
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${refundOrder.value.id}/refund`, fd);
+    toast.add({ severity: 'success', summary: 'Refund Requested', detail: `Order #${refundOrder.value.id} submitted`, life: 3000 });
+    showRefundDialog.value = false;
+    await loadOrders();
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to submit refund', life: 3000 });
+  } finally {
+    requestingRefund.value = false;
+  }
+};
+
 onMounted(() => {
   loadOrders();
   loadItemMasters();
@@ -224,6 +269,11 @@ onUnmounted(() => {
           </div>
           <div class="flex items-center gap-2">
             <button class="px-3 py-1 rounded border text-sm" @click="openInvoice(order)">View Invoice</button>
+            <button
+              v-if="canRefund(order)"
+              class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700"
+              @click="openRefund(order)"
+            >Request Refund</button>
             <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
               {{ order.status.replace('_', ' ').toUpperCase() }}
             </span>
@@ -274,6 +324,27 @@ onUnmounted(() => {
         <div v-if="order.payment_method === 'cod' && order.status === 'pending'" class="bg-blue-50 p-3 rounded mb-3">
           <p class="text-sm font-semibold text-blue-800 mb-1">💵 Cash on Delivery</p>
           <p class="text-xs text-blue-700">Your order is being processed. Payment will be collected upon delivery.</p>
+        </div>
+        
+        <div class="mt-2" v-if="order.refund_status">
+          <div class="text-sm font-semibold">
+            Refund Status:
+            <span :class="['px-2 py-1 rounded text-white', getStatusColor(`refund_${order.refund_status}`)]">
+              {{ order.refund_status.replace('_',' ') }}
+            </span>
+          </div>
+          <div class="text-xs text-gray-600 mt-1" v-if="order.refund_reason">
+            Reason: {{ order.refund_reason }}
+          </div>
+          <div class="flex flex-wrap gap-2 mt-2" v-if="order.refund_evidence && order.refund_evidence.length">
+            <img
+              v-for="(img,i) in order.refund_evidence"
+              :key="i"
+              :src="img"
+              alt="evidence"
+              class="w-20 h-20 object-cover border rounded"
+            />
+          </div>
         </div>
         
         <details class="mt-3">
@@ -366,6 +437,30 @@ onUnmounted(() => {
         <div class="mt-6 flex justify-end gap-2">
           <button class="bg-gray-200 px-4 py-2 rounded" @click="closeInvoice">Close</button>
           <button class="bg-blue-600 text-white px-4 py-2 rounded" @click="printInvoice">Print</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Refund Dialog -->
+    <div v-if="showRefundDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 max-w-md w-full">
+        <h3 class="text-xl font-bold mb-2">Request Refund</h3>
+        <p class="text-sm text-gray-600 mb-4">Order #{{ refundOrder?.id }}</p>
+        <label class="block text-sm font-medium mb-1">Reason</label>
+        <textarea v-model="refundReason" rows="4" class="w-full border rounded p-2 mb-4" placeholder="Describe the issue"></textarea>
+        <label class="block text-sm font-medium mb-1">Evidence (images)</label>
+        <input type="file" multiple accept="image/*" @change="handleRefundFiles" class="mb-4 w-full" />
+        <div class="text-xs text-gray-500 mb-4">{{ refundFiles.length }} file(s) selected</div>
+        <div class="flex gap-2">
+          <button
+            @click="submitRefund"
+            :disabled="requestingRefund"
+            class="flex-1 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:bg-gray-400"
+          >{{ requestingRefund ? 'Submitting...' : 'Submit Refund' }}</button>
+          <button
+            @click="showRefundDialog = false"
+            class="flex-1 bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700"
+          >Cancel</button>
         </div>
       </div>
     </div>

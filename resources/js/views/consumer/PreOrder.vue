@@ -202,7 +202,7 @@ const confirmCodOrder = async () => {
     showPreOrder.value = false;
 
     // navigate to My Orders page so the consumer sees the new order
-    window.location.href = '/myorders';
+    window.location.href = '/consumer/myorders'; // CHANGED
   } catch (err) {
     console.error(err);
     const msg = err.response?.data?.message || 'Failed to place order';
@@ -222,7 +222,7 @@ const loadTotals = async () => {
     const res = await axios.get('http://127.0.0.1:8000/api/stocks');
     totals.value = res.data.totals || [];
 
-    // map totals to items used by the product cards using SELLING PRICE
+    // map totals to items using SELLING PRICE
     items.value = totals.value.map(t => {
       const total_qty = parseFloat(t.total_qty) || 0;
       const total_sales = parseFloat(t.total_sales) || 0;
@@ -314,7 +314,7 @@ onUnmounted(() => {
           <button class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded" @click="proceedToPayment">
             Proceed to Payment
           </button>
-          <a href="/myorders" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-center py-2 px-4 rounded">
+          <a href="/consumer/myorders" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-center py-2 px-4 rounded">
             Check My Orders
           </a>
         </div>

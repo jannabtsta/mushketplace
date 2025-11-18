@@ -5,7 +5,6 @@ import axios from 'axios';
 const orders = ref([]);
 const loading = ref(false);
 const initialLoaded = ref(false);
-const refreshing = ref(false);
 const saving = ref({});
 let poller = null;
 
@@ -18,7 +17,6 @@ const auth = () => {
 const loadOrders = async () => {
   try {
     if (!initialLoaded.value) loading.value = true;
-    else refreshing.value = true;
     auth();
     const res = await axios.get('http://127.0.0.1:8000/api/rider/orders');
     const newData = Array.isArray(res.data) ? res.data : [];
@@ -30,7 +28,6 @@ const loadOrders = async () => {
       initialLoaded.value = true;
       loading.value = false;
     }
-    refreshing.value = false;
   }
 };
 
@@ -63,6 +60,35 @@ const declineOrder = async (o) => {
   }
 };
 
+const markDelivered = async (o) => {
+  if (saving.value[o.id]) return;
+  saving.value[o.id] = true;
+  try {
+    auth();
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/delivered`);
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Failed to mark delivered');
+  } finally {
+    saving.value[o.id] = false;
+  }
+};
+
+const markNotDelivered = async (o) => {
+  if (!confirm(`Mark Order #${o.id} as NOT delivered?`)) return;
+  if (saving.value[o.id]) return;
+  saving.value[o.id] = true;
+  try {
+    auth();
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/not-delivered`);
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Failed to mark not delivered');
+  } finally {
+    saving.value[o.id] = false;
+  }
+};
+
 onMounted(async () => {
   await loadOrders();
   poller = setInterval(loadOrders, 5000);
@@ -76,11 +102,6 @@ const fmtTotal = (items) =>
 
 <template>
   <div class="p-6 max-w-5xl mx-auto relative">
-    <!-- Refresh badge -->
-    <div v-if="refreshing" class="absolute top-2 right-2 text-xs px-2 py-1 rounded bg-gray-800 text-white opacity-80">
-      Refreshing…
-    </div>
-
     <h1 class="text-3xl font-bold mb-2">Rider Dashboard</h1>
     <p class="text-gray-600 mb-6">Assigned orders (auto-refresh every 5s).</p>
 
@@ -126,17 +147,32 @@ const fmtTotal = (items) =>
           </div>
         </details>
 
-        <div class="flex gap-2">
+        <!-- Existing Accept / Decline for assigned -->
+        <div class="flex gap-2" v-if="o.status === 'assigned'">
           <button
             class="flex-1 bg-green-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id] || o.status !== 'assigned'"
+            :disabled="saving[o.id]"
             @click="acceptOrder(o)"
           >{{ saving[o.id] ? 'Processing…' : 'Accept' }}</button>
           <button
             class="flex-1 bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id] || o.status !== 'assigned'"
+            :disabled="saving[o.id]"
             @click="declineOrder(o)"
           >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
+        </div>
+
+        <!-- NEW: Delivered / Not Delivered for accepted -->
+        <div class="flex gap-2" v-else-if="o.status === 'accepted'">
+          <button
+            class="flex-1 bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+            :disabled="saving[o.id]"
+            @click="markDelivered(o)"
+          >{{ saving[o.id] ? 'Processing…' : 'Delivered' }}</button>
+          <button
+            class="flex-1 bg-gray-700 text-white px-3 py-2 rounded disabled:bg-gray-400"
+            :disabled="saving[o.id]"
+            @click="markNotDelivered(o)"
+          >{{ saving[o.id] ? 'Processing…' : 'Not Delivered' }}</button>
         </div>
       </div>
     </div>

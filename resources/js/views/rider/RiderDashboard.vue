@@ -1,6 +1,9 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import axios from 'axios';
+import { useRoute } from 'vue-router';
+
+const route = useRoute();
 
 const orders = ref([]);
 const loading = ref(false);
@@ -98,21 +101,38 @@ onUnmounted(() => poller && clearInterval(poller));
 const fmtWeight = (n) => Number(n || 0).toFixed(3);
 const fmtTotal = (items) =>
   (items || []).reduce((s, it) => s + (Number(it.price || 0) * Number(it.quantity || 0)), 0).toFixed(2);
+
+// Determine view mode from route meta
+const viewMode = computed(() => (route.meta?.riderView === 'history' ? 'history' : 'active'));
+
+// Filtered list: history = delivered only; active = everything except delivered
+const displayed = computed(() => {
+  const list = orders.value || [];
+  return viewMode.value === 'history'
+    ? list.filter(o => String(o.status || '').toLowerCase() === 'delivered')
+    : list.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
+});
 </script>
 
 <template>
   <div class="p-6 max-w-5xl mx-auto relative">
-    <h1 class="text-3xl font-bold mb-2">Rider Dashboard</h1>
-    <p class="text-gray-600 mb-6">Assigned orders (auto-refresh every 5s).</p>
+    <h1 class="text-3xl font-bold mb-2">
+      {{ viewMode === 'history' ? 'Rider Order History' : 'Rider Active Orders' }}
+    </h1>
+    <p class="text-gray-600 mb-6">
+      {{ viewMode === 'history' ? 'Delivered orders' : 'Assigned orders (auto-refresh every 5s).' }}
+    </p>
 
     <!-- Only show loader before first data -->
     <div v-if="loading && !initialLoaded" class="py-8 text-center">Loading…</div>
 
-    <!-- Keep previous data visible during refresh -->
-    <div v-else-if="orders.length === 0" class="py-8 text-center text-gray-500">No assigned orders.</div>
+    <!-- Empty states based on filtered list -->
+    <div v-else-if="displayed.length === 0" class="py-8 text-center text-gray-500">
+      {{ viewMode === 'history' ? 'No delivered orders.' : 'No assigned orders.' }}
+    </div>
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div v-for="o in orders" :key="o.id" class="border rounded-lg p-4 shadow-sm">
+      <div v-for="o in displayed" :key="o.id" class="border rounded-lg p-4 shadow-sm">
         <div class="flex justify-between mb-1">
           <h3 class="font-semibold text-lg">Order #{{ o.id }}</h3>
           <span
@@ -147,32 +167,35 @@ const fmtTotal = (items) =>
           </div>
         </details>
 
-        <!-- Existing Accept / Decline for assigned -->
-        <div class="flex gap-2" v-if="o.status === 'assigned'">
-          <button
-            class="flex-1 bg-green-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id]"
-            @click="acceptOrder(o)"
-          >{{ saving[o.id] ? 'Processing…' : 'Accept' }}</button>
-          <button
-            class="flex-1 bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id]"
-            @click="declineOrder(o)"
-          >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
-        </div>
+        <!-- Actions: only in active view -->
+        <div v-if="viewMode === 'active'">
+          <!-- Existing Accept / Decline for assigned -->
+          <div class="flex gap-2" v-if="o.status === 'assigned'">
+            <button
+              class="flex-1 bg-green-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="acceptOrder(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Accept' }}</button>
+            <button
+              class="flex-1 bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="declineOrder(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
+          </div>
 
-        <!-- NEW: Delivered / Not Delivered for accepted -->
-        <div class="flex gap-2" v-else-if="o.status === 'accepted'">
-          <button
-            class="flex-1 bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id]"
-            @click="markDelivered(o)"
-          >{{ saving[o.id] ? 'Processing…' : 'Delivered' }}</button>
-          <button
-            class="flex-1 bg-gray-700 text-white px-3 py-2 rounded disabled:bg-gray-400"
-            :disabled="saving[o.id]"
-            @click="markNotDelivered(o)"
-          >{{ saving[o.id] ? 'Processing…' : 'Not Delivered' }}</button>
+          <!-- Delivered / Not Delivered for accepted -->
+          <div class="flex gap-2" v-else-if="o.status === 'accepted'">
+            <button
+              class="flex-1 bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="markDelivered(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Delivered' }}</button>
+            <button
+              class="flex-1 bg-gray-700 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="markNotDelivered(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Not Delivered' }}</button>
+          </div>
         </div>
       </div>
     </div>

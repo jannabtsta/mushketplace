@@ -118,10 +118,19 @@ const router = createRouter({
                     meta: { requiresAdmin: true }
                 },
                 {
-                    path: '/rider-dashboard',
-                    name: 'rider-dashboard',
-                    component: () => import('@/views/rider/RiderDashboard.vue')
+                    path: '/rider/active-orders',
+                    name: 'riderActiveOrders',
+                    component: () => import('@/views/rider/RiderDashboard.vue'),
+                    meta: { riderView: 'active' }
                 },
+                {
+                    path: '/rider/order-history',
+                    name: 'riderOrderHistory',
+                    component: () => import('@/views/rider/RiderDashboard.vue'),
+                    meta: { riderView: 'history' }
+                },
+                { path: '/rider-dashboard', redirect: { name: 'riderActiveOrders' } },
+
                 {
                     path: '/admin/manage-people',
                     name: 'managePeople',

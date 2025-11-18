@@ -55,6 +55,17 @@ const consumerMenu = ref([
     }
 ]);
 
+// NEW: Rider menu
+const riderMenu = ref([
+    {
+        label: 'Rider',
+        items: [
+            { label: 'Active Orders', icon: 'pi pi-fw pi-flag', to: '/rider/active-orders' },
+            { label: 'Order History', icon: 'pi pi-fw pi-history', to: '/rider/order-history' }
+        ]
+    }
+]);
+
 const currentUser = ref(null);
 const router = useRouter();
 const toast = useToast();
@@ -208,8 +219,15 @@ onUnmounted(() => {
             </template>
         </template>
 
-        <!-- consumer menu rendered only when logged in user is NOT admin/superadmin -->
-        <template v-if="currentUser && currentUser.role !== 'admin' && currentUser.role !== 'superadmin'">
+        <!-- NEW: rider menu rendered only when logged in user is rider -->
+        <template v-if="currentUser && currentUser.role === 'rider'">
+            <template v-for="(item, i) in riderMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
+        <!-- CHANGED: consumer menu rendered only when user is consumer -->
+        <template v-if="currentUser && currentUser.role === 'consumer'">
             <template v-for="(item, i) in consumerMenu" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>

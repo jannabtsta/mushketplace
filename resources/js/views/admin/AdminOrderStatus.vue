@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { ProductService } from '@/service/ProductService';
 import { useToast } from 'primevue/usetoast';
 import axios from 'axios';
@@ -113,14 +113,40 @@ const grandTotal = (order) => {
     return orderSubtotal(order) + getDeliveryCharge(order);
 };
 const printInvoice = () => window.print();
+
+
+// NEW: tab + filtered dataset
+const activeTab = ref('active');
+const displayedOrders = computed(() => {
+    const rows = products.value || [];
+    return activeTab.value === 'history'
+        ? rows.filter(o => String(o.status || '').toLowerCase() === 'delivered')
+        : rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
+});
 </script>
 
 <template>
     <div class="p-6 bg-surface-50 dark:bg-surface-950 min-h-screen">
         <div class="card p-6 bg-white dark:bg-surface-900 rounded shadow-md">
-            <div class="font-semibold text-4xl mb-4 text-surface-900 dark:text-surface-0">Order Status</div>
+            <div class="font-semibold text-4xl mb-2 text-surface-900 dark:text-surface-0">Order Status</div>
 
-            <DataTable :value="products" stripedRows tableStyle="min-width: 50rem" responsiveLayout="scroll">
+            <!-- NEW: Tabs -->
+            <div class="flex gap-2 mb-4">
+                <button
+                    @click="activeTab = 'active'"
+                    :class="['px-3 py-2 rounded', activeTab === 'active' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700']"
+                >
+                    Active Orders
+                </button>
+                <button
+                    @click="activeTab = 'history'"
+                    :class="['px-3 py-2 rounded', activeTab === 'history' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700']"
+                >
+                    Order History
+                </button>
+            </div>
+
+            <DataTable :value="displayedOrders" stripedRows tableStyle="min-width: 50rem" responsiveLayout="scroll">
                 <Column field="id" header="Order ID" />
                 <Column field="consumer" header="Consumer" />
                 <Column field="farmer" header="Farmer" />
@@ -131,7 +157,9 @@ const printInvoice = () => window.print();
                 <Column header="Action" :style="{ minWidth: '220px' }">
                     <template #body="slotProps">
                         <div class="flex gap-2">
+                            <!-- Hide status-advance button for delivered rows -->
                             <Button
+                                v-if="(slotProps.data.status || '').toLowerCase() !== 'delivered'"
                                 :label="(slotProps.data.status || '').toLowerCase()==='packed' ? 'Mark Out for Delivery' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'Mark Delivered' : 'Mark Packed'"
                                 :severity="(slotProps.data.status || '').toLowerCase()==='packed' ? 'warning' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'info' : 'success'"
                                 size="small"

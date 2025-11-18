@@ -858,9 +858,11 @@ class OrderController extends Controller
             'refund_status' => null,
             'refund_reason' => null,
             'refund_evidence' => null,
+            // CHANGED: also revert order status to pending
+            'status' => 'pending',
             'updated_at' => Carbon::now(),
         ]);
 
-        return response()->json(['message' => 'Refund reverted; order returned to queue'], 200);
+        return response()->json(['message' => 'Refund reverted; order set to pending and returned to queue'], 200);
     }
 }

@@ -50,7 +50,8 @@ const revertRefund = async (r) => {
   try {
     setAuth();
     await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-revert`);
-    toast.add({ severity: 'success', summary: 'Reverted', detail: `Order #${r.id} returned to queue`, life: 2000 });
+    // CHANGED: reflect status set to pending
+    toast.add({ severity: 'success', summary: 'Reverted', detail: `Order #${r.id} set to Pending and returned to Order Status`, life: 2000 });
     loadRefunds();
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to revert', life: 3000 });

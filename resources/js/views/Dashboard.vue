@@ -49,54 +49,116 @@ const cancelDisclaimer = () => {
   </Dialog>
 
   <!-- Existing content -->
-  <div class="p-6">
-    <!-- Header -->
-    <div class="text-center mb-10">
-      <h1 class="text-4xl font-bold text-brown-700">Welcome to Mushketplace</h1>
-      <p class="text-lg text-gray-600">
+  <div class="dashboard-wrapper">
+    <!-- Hero Header -->
+    <div class="hero-header text-center mb-16">
+      <div class="hero-badge">🍄 Premium Marketplace</div>
+      <h1 class="hero-title">Welcome to Mushketplace</h1>
+      <p class="hero-subtitle">
         Your premier destination for fresh, locally-sourced oyster mushrooms
       </p>
+      <div class="hero-decoration"></div>
+    </div>
+
+    <!-- System Description Section -->
+    <div class="system-description max-w-[1400px] mx-auto mb-20">
+      <div class="description-grid">
+        <div class="description-card">
+          <div class="card-icon">🚀</div>
+          <h3 class="card-title">Smart Ordering System</h3>
+          <p class="card-text">
+            Browse our fresh mushroom inventory, place orders with real-time availability, 
+            and track your delivery from farm to doorstep.
+          </p>
+        </div>
+        <div class="description-card">
+          <div class="card-icon">📦</div>
+          <h3 class="card-title">Efficient Logistics</h3>
+          <p class="card-text">
+            Our integrated delivery system connects consumers, administrators, and riders 
+            for seamless order fulfillment and tracking.
+          </p>
+        </div>
+        <div class="description-card">
+          <div class="card-icon">🌱</div>
+          <h3 class="card-title">Quality Assurance</h3>
+          <p class="card-text">
+            Every mushroom is carefully monitored through our admin dashboard, ensuring 
+            only the freshest products reach your table.
+          </p>
+        </div>
+      </div>
     </div>
 
     <!-- Role Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-      <!-- Consumers -->
-      <div class="p-6 bg-white shadow rounded-xl text-center">
-        <h2 class="text-xl font-semibold mb-2">For Consumers</h2>
-        <p class="mb-4 text-gray-600">
-          Browse and order fresh oyster mushrooms delivered to your door
-        </p>
-        <Button 
-          label="Start Shopping" 
-          class="w-full bg-orange-600 border-none"
-          @click="redirectToLogin('Consumer')" 
-        />
-      </div>
+    <div class="roles-section max-w-[1400px] mx-auto mb-20">
+      <h2 class="section-title">Choose Your Portal</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <!-- Consumers -->
+        <div class="role-card consumer-card">
+          <div class="card-header">
+            <div class="role-icon">🛒</div>
+            <h2 class="role-title">For Consumers</h2>
+          </div>
+          <p class="role-description">
+            Browse and order fresh oyster mushrooms delivered to your door
+          </p>
+          <ul class="role-features">
+            <li>✓ Real-time inventory</li>
+            <li>✓ Easy ordering</li>
+            <li>✓ Order tracking</li>
+          </ul>
+          <Button 
+            label="Start Shopping" 
+            class="role-button consumer-button"
+            @click="redirectToLogin('Consumer')" 
+          />
+          <div class="card-glow consumer-glow"></div>
+        </div>
 
-      <!-- Admin -->
-      <div class="p-6 bg-white shadow rounded-xl text-center">
-        <h2 class="text-xl font-semibold mb-2">For Administrators</h2>
-        <p class="mb-4 text-gray-600">
-          Manage inventory, orders, and delivery assignments
-        </p>
-        <Button 
-          label="Admin Access" 
-          class="w-full bg-orange-600 border-none"
-          @click="redirectToLogin('Administrator')" 
-        />
-      </div>
+        <!-- Admin -->
+        <div class="role-card admin-card">
+          <div class="card-header">
+            <div class="role-icon">⚙️</div>
+            <h2 class="role-title">For Administrators</h2>
+          </div>
+          <p class="role-description">
+            Manage inventory, orders, and delivery assignments
+          </p>
+          <ul class="role-features">
+            <li>✓ Inventory management</li>
+            <li>✓ Order oversight</li>
+            <li>✓ Analytics dashboard</li>
+          </ul>
+          <Button 
+            label="Admin Access" 
+            class="role-button admin-button"
+            @click="redirectToLogin('Administrator')" 
+          />
+          <div class="card-glow admin-glow"></div>
+        </div>
 
-      <!-- Riders -->
-      <div class="p-6 bg-white shadow rounded-xl text-center">
-        <h2 class="text-xl font-semibold mb-2">For Riders</h2>
-        <p class="mb-4 text-gray-600">
-          Manage deliveries and update order status
-        </p>
-        <Button 
-          label="Rider Login" 
-          class="w-full bg-orange-600 border-none"
-          @click="redirectToLogin('Rider')" 
-        />
+        <!-- Riders -->
+        <div class="role-card rider-card">
+          <div class="card-header">
+            <div class="role-icon">🏍️</div>
+            <h2 class="role-title">For Riders</h2>
+          </div>
+          <p class="role-description">
+            Manage deliveries and update order status
+          </p>
+          <ul class="role-features">
+            <li>✓ Delivery assignments</li>
+            <li>✓ Route optimization</li>
+            <li>✓ Status updates</li>
+          </ul>
+          <Button 
+            label="Rider Login" 
+            class="role-button rider-button"
+            @click="redirectToLogin('Rider')" 
+          />
+          <div class="card-glow rider-glow"></div>
+        </div>
       </div>
     </div>
 
@@ -142,12 +204,251 @@ const cancelDisclaimer = () => {
 </template>
 
 <style scoped>
-.text-brown-700 {
-  color: #7b3f00; /* Mushroom-brown color */
+.dashboard-wrapper {
+  padding: 2rem 1.5rem;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #faf8f5 0%, #fff 100%);
 }
-.bg-orange-600 {
-  background-color: #d2691e !important; /* Dark orange */
+
+/* Hero Section */
+.hero-header {
+  position: relative;
+  padding: 3rem 1rem 2rem;
 }
+.hero-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #d2691e, #b85815);
+  color: #fff;
+  padding: .5rem 1.2rem;
+  border-radius: 999px;
+  font-size: .85rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 12px rgba(210,105,30,.3);
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.hero-title {
+  font-family: 'Calistoga', serif;
+  font-size: 3.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #7b3f00, #d2691e, #b85815);
+  -webkit-background-clip: text;
+  color: transparent;
+  margin-bottom: .75rem;
+  line-height: 1.1;
+}
+.hero-subtitle {
+  font-size: 1.25rem;
+  color: #6b5a4a;
+  font-weight: 500;
+  max-width: 700px;
+  margin: 0 auto 2rem;
+}
+.hero-decoration {
+  width: 80px;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, #d2691e, transparent);
+  margin: 0 auto;
+  border-radius: 2px;
+}
+
+/* System Description */
+.system-description {
+  padding: 0 1rem;
+}
+.description-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 2rem;
+}
+.description-card {
+  background: linear-gradient(135deg, #fff 0%, #faf8f5 100%);
+  padding: 2.5rem 2rem;
+  border-radius: 1.5rem;
+  border: 2px solid rgba(210,105,30,.15);
+  transition: all .4s cubic-bezier(.25,.8,.25,1);
+  position: relative;
+  overflow: hidden;
+}
+.description-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(90deg, #d2691e, #b85815);
+  transform: scaleX(0);
+  transition: transform .4s;
+}
+.description-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px -10px rgba(210,105,30,.25);
+  border-color: rgba(210,105,30,.35);
+}
+.description-card:hover::before {
+  transform: scaleX(1);
+}
+.card-icon {
+  font-size: 3rem;
+  margin-bottom: 1.2rem;
+  display: inline-block;
+  animation: bounce 2s infinite;
+}
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.card-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #7b3f00;
+  margin-bottom: 1rem;
+}
+.card-text {
+  color: #6b5a4a;
+  line-height: 1.7;
+  font-size: .95rem;
+}
+
+/* Roles Section */
+.roles-section {
+  padding: 0 1rem;
+}
+.section-title {
+  font-family: 'Calistoga', serif;
+  font-size: 2.5rem;
+  text-align: center;
+  color: #7b3f00;
+  margin-bottom: 3rem;
+  position: relative;
+}
+.section-title::after {
+  content: "";
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 4px;
+  background: linear-gradient(90deg, #d2691e, #b85815);
+  border-radius: 2px;
+}
+.role-card {
+  background: #fff;
+  border-radius: 2rem;
+  padding: 2.5rem 2rem 2rem;
+  position: relative;
+  overflow: hidden;
+  transition: all .4s cubic-bezier(.25,.8,.25,1);
+  border: 2px solid transparent;
+  box-shadow: 0 10px 30px -5px rgba(0,0,0,.08);
+}
+.role-card:hover {
+  transform: translateY(-12px);
+  box-shadow: 0 25px 50px -10px rgba(0,0,0,.15);
+}
+.consumer-card:hover { border-color: #22c55e; }
+.admin-card:hover { border-color: #3b82f6; }
+.rider-card:hover { border-color: #f59e0b; }
+.card-header {
+  margin-bottom: 1.5rem;
+}
+.role-icon {
+  font-size: 3.5rem;
+  margin-bottom: 1rem;
+  display: inline-block;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.1));
+}
+.role-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #2d2d2d;
+  margin-bottom: .5rem;
+}
+.role-description {
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+  font-size: .95rem;
+}
+.role-features {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.role-features li {
+  color: #555;
+  font-size: .9rem;
+  padding-left: 0;
+}
+.role-button {
+  width: 100%;
+  padding: .9rem;
+  font-weight: 600;
+  border-radius: .75rem;
+  transition: all .3s;
+  border: none;
+  font-size: 1rem;
+}
+.consumer-button {
+  background: linear-gradient(135deg, #22c55e, #16a34a) !important;
+}
+.consumer-button:hover {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  transform: scale(1.02);
+}
+.admin-button {
+  background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
+}
+.admin-button:hover {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+  transform: scale(1.02);
+}
+.rider-button {
+  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+}
+.rider-button:hover {
+  background: linear-gradient(135deg, #d97706, #b45309) !important;
+  transform: scale(1.02);
+}
+.card-glow {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0;
+  transition: opacity .4s;
+  pointer-events: none;
+}
+.role-card:hover .card-glow {
+  opacity: .15;
+}
+.consumer-glow {
+  background: #22c55e;
+  bottom: -150px;
+  right: -150px;
+}
+.admin-glow {
+  background: #3b82f6;
+  bottom: -150px;
+  right: -150px;
+}
+.rider-glow {
+  background: #f59e0b;
+  bottom: -150px;
+  right: -150px;
+}
+
+/* About Us Section */
 .about-section {
   margin-top: 3.5rem;
   padding: 0 2rem 4rem;
@@ -287,6 +588,10 @@ const cancelDisclaimer = () => {
   max-width: clamp(14rem, 28vw, 32rem);
 }
 @media (max-width: 768px) {
+  .hero-title { font-size: 2.5rem; }
+  .hero-subtitle { font-size: 1rem; }
+  .section-title { font-size: 2rem; }
+  .description-grid { gap: 1.5rem; }
   .about-glass { padding: 2.4rem 1.75rem 2.8rem; }
   .about-title { font-size: 2.15rem; }
   .lead { font-size: 1rem; }

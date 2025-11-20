@@ -121,7 +121,8 @@ class GcashController extends Controller
         $user = $request->user();
         if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
 
-        $rows = DB::table('gcash_requests as gr')
+        // Existing: load gcash_requests (pending)
+        $rowsReq = DB::table('gcash_requests as gr')
             ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
             ->leftJoin('users as u', 'u.id', '=', 'gr.user_id')
             ->leftJoin('consumers as c', 'c.user_id', '=', 'u.id')
@@ -140,25 +141,84 @@ class GcashController extends Controller
             )
             ->get()
             ->map(function ($r) {
-                // decode items if JSON string
                 if (isset($r->items) && is_string($r->items)) {
                     $decoded = json_decode($r->items, true);
                     $r->items = $decoded ?: [];
                 }
-
-                // effective delivery charge: order.delivery_charge fallback to user's delivery_fee
                 $charge = (isset($r->delivery_charge) && (float)$r->delivery_charge > 0)
                     ? (float)$r->delivery_charge
                     : (float)($r->user_delivery_fee ?? 0);
                 $r->delivery_charge = $charge;
-
-                // delivery address: prefer consumer.delivery_address, fallback to user.address
                 $r->delivery_address = $r->consumer_delivery_address ?? $r->consumer_address;
-
+                $r->type = 'request'; // mark type for frontend
                 return $r;
             });
 
-        return response()->json($rows, 200);
+        // NEW: load orders that have consumer uploaded proof and awaiting admin verification
+        $rowsOrders = DB::table('orders as o')
+            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->where('o.status', 'awaiting_verification')
+            ->where('o.payment_method', 'gcash')
+            ->orderBy('o.created_at', 'asc')
+            ->select(
+                'o.id as order_id',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.items',
+                'o.created_at',
+                'o.proof_of_payment_path',
+                'u.email',
+                'u.name as consumer_name',
+                'u.address as consumer_address',
+                'u.delivery_fee as user_delivery_fee'
+            )
+            ->get()
+            ->map(function ($o) {
+                // normalize to same shape as gcash_requests rows for frontend
+                if (isset($o->items) && is_string($o->items)) {
+                    $decoded = json_decode($o->items, true);
+                    $o->items = $decoded ?: [];
+                }
+                $o->delivery_address = $o->consumer_address ?? null;
+                $o->delivery_charge = (isset($o->delivery_charge) && (float)$o->delivery_charge > 0)
+                    ? (float)$o->delivery_charge
+                    : (float)($o->user_delivery_fee ?? 0);
+                // surface the proof path as an attachment/url for admin preview
+                $o->attachment = $o->proof_of_payment_path ? (str_starts_with($o->proof_of_payment_path, 'http') ? $o->proof_of_payment_path : asset($o->proof_of_payment_path)) : null;
+                $o->type = 'order'; // mark type
+                // keep id unique for frontend binding (prefix with "order-")
+                $o->id = 'order-' . $o->order_id;
+                return $o;
+            });
+
+        // Merge requests and orders into a single array
+        $combined = $rowsReq->concat($rowsOrders)->values();
+
+        return response()->json($combined, 200);
+    }
+
+    /**
+     * Superadmin: verify an order's uploaded proof (mark order as paid so it can be assigned).
+     * POST /api/gcash/orders/{id}/verify
+     */
+    public function verifyOrderProof(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
+
+        $order = \App\Models\Order::find($id);
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+
+        if ($order->status !== 'awaiting_verification' || $order->payment_method !== 'gcash') {
+            return response()->json(['message' => 'Order is not awaiting verification or not GCash'], 422);
+        }
+
+        // mark paid so admin assignment flow can continue
+        $order->status = 'paid';
+        $order->updated_at = now();
+        $order->save();
+
+        return response()->json(['success' => true, 'message' => 'Proof verified; order marked as paid', 'order_id' => $order->id], 200);
     }
 
     /**

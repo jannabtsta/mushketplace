@@ -85,6 +85,13 @@ class OrderController extends Controller
                         $o->refund_evidence = [];
                     }
                 }
+                // NEW: normalize proof_of_payment_path to an absolute URL for client use
+                if (isset($o->proof_of_payment_path) && $o->proof_of_payment_path) {
+                    $o->proof_of_payment_path = str_starts_with($o->proof_of_payment_path, 'http')
+                        ? $o->proof_of_payment_path
+                        : asset($o->proof_of_payment_path);
+                }
+
                 return $o;
             });
 
@@ -272,6 +279,12 @@ class OrderController extends Controller
         }
         if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
             $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
+        }
+        // NEW: make proof_of_payment_path absolute for single-order response as well
+        if (isset($order->proof_of_payment_path) && $order->proof_of_payment_path) {
+            $order->proof_of_payment_path = str_starts_with($order->proof_of_payment_path, 'http')
+                ? $order->proof_of_payment_path
+                : asset($order->proof_of_payment_path);
         }
         if (isset($order->refund_evidence) && is_string($order->refund_evidence)) {
             $decoded = json_decode($order->refund_evidence, true);

@@ -35,15 +35,10 @@ const loadItemMasters = async () => {
 const load = async () => {
   loading.value = true;
   try {
+    // NOTE: backend now returns both gcash_requests (type='request') and
+    // orders awaiting verification (type='order')
     const res = await axios.get('/api/gcash/requests');
-    // ensure items array is parsed in case backend returns string
-    const rows = (res.data || []).map(r => {
-      if (typeof r.items === 'string') {
-        try { r.items = JSON.parse(r.items) || []; } catch { r.items = []; }
-      }
-      return r;
-    });
-    requests.value = rows;
+    requests.value = res.data || [];
   } catch (e) {
     console.error(e);
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load requests' });
@@ -75,6 +70,19 @@ const upload = async (id) => {
   } catch (e) {
     console.error(e);
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Upload failed' });
+  }
+};
+
+// NEW: verify an order's uploaded proof (admin confirms proof)
+const verifyOrder = async (orderId) => {
+  if (!confirm('Verify this proof and mark order as paid?')) return;
+  try {
+    const res = await axios.post(`/api/gcash/orders/${orderId}/verify`);
+    toast.add({ severity: 'success', summary: 'Verified', detail: res.data.message || 'Order marked as paid' });
+    await load();
+  } catch (e) {
+    console.error(e);
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Verification failed' });
   }
 };
 
@@ -111,13 +119,12 @@ const printInvoice = () => window.print();
     <h2 class="text-2xl font-bold mb-4">Pending GCash Requests</h2>
     <div v-if="loading">Loading…</div>
 
-    <!-- NEW: horizontal scroll container to keep table inside card -->
     <div class="overflow-x-auto">
       <table class="min-w-[60rem] w-full table-fixed text-sm">
         <thead>
           <tr>
             <th class="p-2 text-left w-16">ID</th>
-            <th class="p-2 text-left w-56">Email</th>
+            <th class="p-2 text-left w-56">Email / Customer</th>
             <th class="p-2 text-left w-24">Order</th>
             <th class="p-2 text-left w-32">Total</th>
             <th class="p-2 text-left w-96">Delivery Address</th>
@@ -127,18 +134,38 @@ const printInvoice = () => window.print();
         </thead>
         <tbody>
           <tr v-for="r in requests" :key="r.id" class="border-t align-top">
-            <td class="p-2">{{ r.id }}</td>
-            <td class="p-2 break-words">{{ r.email }}</td>
+            <td class="p-2">{{ r.type === 'order' ? ('O#' + r.order_id) : r.id }}</td>
+            <td class="p-2 break-words">
+              <div v-if="r.type === 'order'">
+                <div class="font-semibold">{{ r.consumer_name || r.email }}</div>
+                <div class="text-xs text-gray-500">{{ r.email }}</div>
+              </div>
+              <div v-else>
+                {{ r.email }}
+              </div>
+            </td>
             <td class="p-2">{{ r.order_id || '-' }}</td>
-            <td class="p-2">₱{{ (parseFloat(r.total_amount || 0) + getDeliveryCharge(r)).toFixed(2) }}</td>
+            <td class="p-2">₱{{ (parseFloat(r.total_amount || 0) + (parseFloat(r.delivery_charge || 0))).toFixed(2) }}</td>
             <td class="p-2 break-words">{{ r.delivery_address || '-' }}</td>
-            <td class="p-2">{{ new Date(r.created_at).toLocaleString() }}</td>
+            <td class="p-2">{{ new Date(r.created_at || r.order_created_at || r.created_at).toLocaleString() }}</td>
             <td class="p-2">
-              <!-- NEW: flex-wrap so controls don’t push table width -->
               <div class="flex flex-wrap items-center gap-2">
                 <button class="bg-slate-200 px-3 py-1 rounded whitespace-nowrap" :disabled="!r.order_id" @click="openInvoice(r)">View Invoice</button>
-                <input type="file" accept="image/*" class="w-48 shrink-0" @change="onFileChange(r.id, $event)" />
-                <button class="bg-green-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="upload(r.id)">Upload & Send</button>
+
+                <!-- For gcash request rows: allow attaching QR and sending (existing flow) -->
+                <template v-if="r.type === 'request'">
+                  <input type="file" accept="image/*" class="w-48 shrink-0" @change="onFileChange(r.id, $event)" />
+                  <button class="bg-green-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="upload(r.id)">Upload & Send</button>
+                </template>
+
+                <!-- For orders awaiting verification: show uploaded proof preview and Verify button -->
+                <template v-else-if="r.type === 'order'">
+                  <div v-if="r.attachment" class="flex items-center gap-2">
+                    <a :href="r.attachment" target="_blank" class="text-sm text-blue-600 underline">View Proof</a>
+                    <img v-if="r.attachment" :src="r.attachment" alt="proof" class="w-16 h-16 object-cover border rounded" />
+                  </div>
+                  <button class="bg-amber-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="verifyOrder(r.order_id)">Verify Proof</button>
+                </template>
               </div>
             </td>
           </tr>

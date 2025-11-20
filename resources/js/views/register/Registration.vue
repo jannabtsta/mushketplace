@@ -64,7 +64,7 @@ const BARANGAYS_BY_CITY = {
     'Bagong Silang','Calendola','Chrysanthemum','Cuyab','Estrella','Fatima','G.S.I.S.','Landayan','Langgam','Laram','Magsaysay','Maharlika','Narra','Nueva','Pacita I','Pacita II','Población','Riverside','Rosario','San Antonio','San Lorenzo','San Roque','San Vicente','Sampaguita Village','Santo Niño','United Bayanihan','United Better Living'
   ].map(b => ({ label: b, value: b })),
   'Binan': [
-    'Biñan','Bungahan','Canlalay','Casile','De La Paz','Ganado','Langkiwa','Loma','Malaban','Malamig','Mampalasan','Platero','Poblacion','San Antonio','San Francisco (Halang)','San Jose','San Vicente','Santo Domingo','Santo Niño','Soro-soro','Santo Tomas','Tumbao','Tubigan','Zapote'
+    'Biñan','Bungahan','Canlalay','Casile','De La Paz','Ganado','Langkiwa','Loma','Malaban','Malamig','Mampalasan','Platero','Poblacion','San Antonio','San Francisco Halang','San Jose','San Vicente','Santo Domingo','Santo Niño','Soro-soro','Santo Tomas','Tumbao','Tubigan','Zapote'
   ].map(b => ({ label: b, value: b })),
   'Sta Rosa': [
     'Aplaya','Balibago','Caingin','Dila','Dita','Don Jose','Ibaba','Kanluran (Poblacion Uno)','Labas','Macabling','Malitlit','Malusak (Poblacion Dos)','Market Area (Poblacion Tres)','Pooc','Pulong Santa Cruz','Santo Domingo','Sinalhan','Tagapo'
@@ -310,7 +310,7 @@ const goBack = () => {
               <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.first_name}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Middle Name
+                Middle Name<span class="text-sm text-muted-color"> (leave as blank if not available)</span>
                 <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
               </label>
               <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.middle_name}" />

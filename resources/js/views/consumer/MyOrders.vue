@@ -140,7 +140,8 @@ const uploadProof = async () => {
 const filteredOrders = () => {
   switch (activeTab.value) {
     case 'active':
-      return orders.value.filter(o => ['pending', 'awaiting_payment', 'paid', 'assigned'].includes(o.status));
+      // include awaiting_verification so uploaded proof remains in active orders
+      return orders.value.filter(o => ['pending', 'awaiting_payment', 'awaiting_verification', 'paid', 'assigned'].includes(o.status));
     case 'completed':
       return orders.value.filter(o => o.status === 'delivered');
     case 'cancelled':
@@ -323,6 +324,16 @@ onUnmounted(() => {
           <button @click="openProofDialog(order)" class="mt-3 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
             Upload Proof of Payment
           </button>
+        </div>
+        
+        <!-- NEW: show that proof was uploaded and waiting for admin verification -->
+        <div v-if="order.status === 'awaiting_verification' && order.payment_method === 'gcash'" class="bg-blue-50 p-3 rounded mb-3">
+          <p class="text-sm font-semibold text-blue-800 mb-2">⏳ Proof uploaded — awaiting admin verification</p>
+          <p class="text-xs text-blue-700 mb-2">Your proof of payment was uploaded and is pending verification by an admin. This order remains active and will proceed once verified.</p>
+          <div v-if="order.proof_of_payment_path" class="mt-2">
+            <a :href="order.proof_of_payment_path" target="_blank" class="text-sm text-blue-600 underline">View uploaded proof</a>
+            <img v-if="order.proof_of_payment_path" :src="order.proof_of_payment_path" alt="proof" class="w-40 h-40 object-cover border rounded mt-2" />
+          </div>
         </div>
         
         <div v-if="order.status === 'assigned' && order.rider" class="bg-blue-50 p-3 rounded mb-3">

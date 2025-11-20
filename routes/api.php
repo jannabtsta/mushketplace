@@ -110,5 +110,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/admin/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminAllOrders']);
     // NEW: admin update order status (packed -> out_for_delivery -> delivered)
     Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
+    // Superadmin: verify uploaded proof for an order (mark as paid)
+    Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
 });
 // (No changes required for refund path rename; front-end only)

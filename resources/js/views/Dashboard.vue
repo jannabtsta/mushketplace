@@ -237,6 +237,7 @@ const cancelDisclaimer = () => {
   font-weight: 800;
   background: linear-gradient(135deg, #7b3f00, #d2691e, #b85815);
   -webkit-background-clip: text;
+  background-clip: text;
   color: transparent;
   margin-bottom: .75rem;
   line-height: 1.1;

@@ -4,8 +4,8 @@ import { useRouter } from "vue-router";
 import { ref, onMounted, onUnmounted } from 'vue';
 import Dialog from 'primevue/dialog';
 
-// NEW: import new combined logo+text asset
-import mushketText from '@/assets/images/mushketText (1).png';
+// NEW: use public image instead (served from /public/images)
+const mushketLogo = '/images/mushketplace-logo.png';
 
 const router = useRouter();
 const disclaimerVisible = ref(false);
@@ -179,9 +179,9 @@ onUnmounted(() => {
         <div class="about-glass">
           <div class="flex flex-col md:flex-row items-start gap-14">
             <div class="logo-frame modern-logo-frame">
-              <!-- UPDATED: use asset import -->
+              <!-- CHANGED: swapped to new logo -->
               <img
-                :src="mushketText"
+                :src="mushketLogo"
                 alt="Mushketplace Logo"
                 class="about-logo ultra-wide h-auto object-contain"
               />

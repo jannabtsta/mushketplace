@@ -364,156 +364,393 @@ onUnmounted(() => {
 
 <template>
   <div class="p-6">
-    <h1 class="text-2xl font-bold mb-4">Consumer Dashboard</h1>
+
+
+  <!-- UPDATED: presentational wrapper and hero to match Dashboard visual style -->
+  <div class="dashboard-wrapper p-6">
+    <div class="hero-header text-center mb-8">
+      <div class="hero-badge">🍄 Premium Marketplace</div>
+      <h1 class="hero-title">Shop Mushketplace</h1>
+      <p class="hero-subtitle">Order fresh oyster mushrooms — add to cart and checkout securely</p>
+      <div class="hero-decoration"></div></div></div>
 
     <!-- NEW: Cart trigger -->
-    <div class="flex justify-end mb-4">
-      <button class="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300"
-              @click="showCart = true">
-        Cart ({{ cart.reduce((s,i)=>s + Number(i.qty||0), 0) }})
-      </button>
+    <!-- CART BUTTON -->
+<div class="flex justify-end mb-6">
+  <button
+    @click="showCart = true"
+    class="relative px-5 py-2 rounded-xl bg-white border border-gray-200 shadow hover:shadow-md transition-all font-medium flex items-center gap-2"
+  >
+    🛒 Cart
+    <span
+      class="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full shadow"
+    >
+      {{ cart.reduce((s,i)=>s + Number(i.qty||0), 0) }}
+    </span>
+  </button>
+</div>
+
+<!-- PRODUCT GRID -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+  <div
+    v-for="item in items"
+    :key="item.id"
+    class="p-5 rounded-2xl border border-gray-100 shadow-sm bg-white hover:shadow-lg transition-all"
+  >
+    <h2 class="text-xl font-semibold text-gray-800 mb-1">{{ item.name }}</h2>
+    <p class="text-sm text-gray-500">{{ item.desc }}</p>
+
+    <p class="mt-3 text-lg font-bold text-orange-600">
+      ₱{{ item.price }}
+      <span class="text-sm text-gray-500">/ kg</span>
+    </p>
+    <p class="text-xs text-gray-500 mt-1">{{ item.stock }}kg available</p>
+
+    <button
+      @click="addToCart(item)"
+      :disabled="Number(item.stock||0) <= 0"
+      class="w-full mt-4 py-2.5 rounded-xl text-white font-medium shadow transition-all"
+      :class="Number(item.stock||0) > 0
+              ? 'bg-orange-500 hover:bg-orange-600'
+              : 'bg-gray-300 cursor-not-allowed'"
+    >
+      {{ Number(item.stock||0) > 0 ? 'Add to Cart' : 'Out of Stock' }}
+    </button>
+  </div>
+</div>
+
+
+<!-- CART MODAL -->
+<div
+  v-if="showCart"
+  class="fixed inset-0 bg-black bg-opacity-40 backdrop-blur-sm flex items-center justify-center z-50"
+>
+  <div
+    class="bg-white rounded-2xl p-6 w-full max-w-xl shadow-xl relative animate-fadeIn"
+  >
+    <button
+      @click="showCart = false"
+      class="absolute top-4 right-4 text-gray-500 hover:text-black text-xl"
+    >
+      ✖
+    </button>
+
+    <h3 class="text-2xl font-bold text-gray-800 mb-5">My Cart</h3>
+
+    <!-- Empty State -->
+    <div v-if="cart.length === 0" class="text-gray-500 text-center py-10">
+      Your cart is empty.
     </div>
 
-    <!-- PRODUCT CARDS (now sourced from items derived from totals) -->
-    <div class="grid grid-cols-3 gap-6">
-      <div v-for="item in items" :key="item.id" class="p-4 rounded-lg shadow-md bg-white">
-        <h2 class="text-lg font-semibold">{{ item.name }}</h2>
-        <p class="text-sm text-gray-600">{{ item.desc }}</p>
-        <p class="mt-2 font-bold">₱{{ item.price }} <span class="text-sm text-gray-500">per kilogram</span></p>
-        <p class="text-xs text-gray-500 mt-1">{{ item.stock }}kg available</p>
+    <!-- Cart Items -->
+    <div v-else class="space-y-4 max-h-[50vh] overflow-auto pr-1">
+      <div
+        v-for="it in cart"
+        :key="it.id"
+        class="border border-gray-200 rounded-xl p-4 shadow-sm bg-gray-50"
+      >
+        <div class="flex justify-between">
+          <div>
+            <h4 class="font-semibold text-gray-800">{{ it.name }}</h4>
+            <p class="text-xs text-gray-500">
+              ₱{{ it.price }} / kg • {{ it.stock }}kg available
+            </p>
+          </div>
 
-        <!-- CHANGED: Add to Cart instead of Place Order -->
-        <!-- CHANGED: disable add to cart for 0kg -->
+          <button
+            @click="removeFromCart(it)"
+            class="text-red-500 hover:text-red-700 text-sm"
+          >
+            Remove
+          </button>
+        </div>
+
+        <!-- Qty Controls -->
+        <div class="mt-3 flex items-center gap-3">
+          <label class="text-sm text-gray-600">Qty (kg):</label>
+          <input
+            type="number"
+            min="1"
+            :max="it.stock"
+            v-model.number="it.qty"
+            @change="setCartQty(it, it.qty)"
+            class="w-24 border border-gray-300 rounded-lg p-1 text-center"
+          />
+
+          <div class="ml-auto font-semibold text-gray-700">
+            ₱{{ (Number(it.qty||0) * Number(it.price||0)).toFixed(2) }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cart Footer -->
+    <div
+      v-if="cart.length"
+      class="mt-5 flex justify-between items-center pt-3 border-t"
+    >
+      <div class="text-lg font-bold text-gray-800">
+        Total:
+        <span class="text-orange-600">
+          ₱{{ cart.reduce((s,i)=> s + (Number(i.qty||0)*Number(i.price||0)), 0).toFixed(2) }}
+        </span>
+      </div>
+
+      <div class="flex gap-2">
         <button
-          class="w-full mt-3 text-white py-2 px-4 rounded-lg"
-          :class="Number(item.stock||0) > 0 ? 'bg-orange-500 hover:bg-orange-600' : 'bg-gray-400 cursor-not-allowed'"
-          :disabled="Number(item.stock||0) <= 0"
-          @click="addToCart(item)"
+          class="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300"
+          @click="showCart = false"
         >
-          {{ Number(item.stock||0) > 0 ? 'Add to Cart' : 'Out of Stock' }}
+          Close
+        </button>
+
+        <button
+          class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow"
+          @click="openCartCheckout"
+        >
+          Place Order
         </button>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- NEW: Cart Modal -->
-    <div v-if="showCart" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div class="bg-white p-6 rounded-lg shadow-lg w-full max-w-xl relative">
-        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="showCart = false">✖</button>
-        <h3 class="text-xl font-bold mb-4">My Cart</h3>
 
-        <div v-if="cart.length === 0" class="text-gray-500 py-6 text-center">
-          Your cart is empty.
+<!-- PRE-ORDER MODAL -->
+<div
+  v-if="showPreOrder"
+  class="fixed inset-0 bg-black bg-opacity-40 backdrop-blur-sm flex items-center justify-center z-50"
+>
+  <div
+    class="bg-white p-6 rounded-2xl shadow-xl w-[420px] relative animate-fadeIn"
+  >
+    <button
+      @click="closePreOrder"
+      class="absolute top-3 right-3 text-gray-500 hover:text-black"
+    >
+      ✖
+    </button>
+
+    <!-- CART SUMMARY PREORDER -->
+    <template v-if="selectedCartItems.length">
+      <h2 class="text-xl font-bold mb-3 text-gray-800">Order Summary</h2>
+
+      <div class="border rounded-xl mb-4 max-h-64 overflow-auto bg-gray-50">
+        <div class="grid grid-cols-12 px-3 py-2 text-xs font-semibold bg-gray-200">
+          <div class="col-span-6">Item</div>
+          <div class="col-span-2 text-right">Qty</div>
+          <div class="col-span-2 text-right">Price</div>
+          <div class="col-span-2 text-right">Total</div>
         </div>
 
-        <div v-else class="space-y-3 max-h-[50vh] overflow-auto">
-          <div v-for="it in cart" :key="it.id" class="border rounded p-3">
-            <div class="flex justify-between items-center">
-              <div>
-                <div class="font-semibold">{{ it.name }}</div>
-                <div class="text-xs text-gray-500">₱{{ it.price }} per kg • {{ it.stock }}kg available</div>
-              </div>
-              <button class="text-red-600 text-sm" @click="removeFromCart(it)">Remove</button>
-            </div>
-            <div class="mt-2 flex items-center gap-2">
-              <label class="text-sm text-gray-600">Qty (kg):</label>
-              <input type="number" min="1" :max="it.stock" v-model.number="it.qty" @change="setCartQty(it, it.qty)" class="w-24 border rounded p-1" />
-              <div class="ml-auto font-semibold">Line Total: ₱{{ (Number(it.qty||0) * Number(it.price||0)).toFixed(2) }}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 flex justify-between items-center" v-if="cart.length">
-          <div class="font-bold">Cart Total: ₱{{ cart.reduce((s,i)=> s + (Number(i.qty||0)*Number(i.price||0)), 0).toFixed(2) }}</div>
-          <div class="flex gap-2">
-            <button class="bg-gray-200 px-4 py-2 rounded" @click="showCart = false">Close</button>
-            <!-- NEW: cart-level Place Order -->
-            <button class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded"
-                    @click="openCartCheckout">
-              Place Order
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- PRE-ORDER OVERLAY (unchanged, but opened from cart) -->
-    <div v-if="showPreOrder" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40">
-      <div class="bg-white p-6 rounded-xl shadow-lg w-[420px] relative">
-        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closePreOrder">✖</button>
-
-        <!-- NEW: show cart summary when checking out entire cart -->
-        <template v-if="selectedCartItems.length">
-          <h2 class="text-xl font-bold mb-2">Pre-Order: Cart</h2>
-          <div class="border rounded mb-4 max-h-64 overflow-auto">
-            <div class="grid grid-cols-12 bg-gray-50 px-3 py-2 text-xs font-semibold">
-              <div class="col-span-6">Item</div>
-              <div class="col-span-2 text-right">Qty</div>
-              <div class="col-span-2 text-right">Price</div>
-              <div class="col-span-2 text-right">Total</div>
-            </div>
-            <div v-for="it in selectedCartItems" :key="it.id" class="grid grid-cols-12 px-3 py-2 text-sm border-t">
-              <div class="col-span-6">{{ it.name }}</div>
-              <div class="col-span-2 text-right">{{ it.qty }}</div>
-              <div class="col-span-2 text-right">₱{{ Number(it.price).toFixed(2) }}</div>
-              <div class="col-span-2 text-right">₱{{ (Number(it.price)*Number(it.qty)).toFixed(2) }}</div>
-            </div>
-          </div>
-          <div class="flex justify-between font-semibold mb-4">
-            <span>Grand Total</span>
-            <span>₱{{ selectedCartItems.reduce((s,it)=> s + (Number(it.price)*Number(it.qty)), 0).toFixed(2) }}</span>
-          </div>
-        </template>
-
-        <!-- Single-item pre-order (fallback) -->
-        <template v-else>
-          <h2 class="text-xl font-bold mb-2">Pre-Order: {{ selectedItem?.name }}</h2>
-          <p class="text-sm text-gray-600 mb-4">{{ selectedItem?.desc }}</p>
-          <label class="block text-sm font-medium">Quantity (kg)</label>
-          <input type="number" min="1" v-model="orderQty" class="w-full border rounded p-2 mb-4" />
-          <p class="mb-4 text-lg font-semibold">Total: ₱{{ orderQty * selectedItem.price }}</p>
-        </template>
-
-        <!-- Actions -->
-        <div class="flex justify-end gap-3">
-          <button class="bg-gray-200 px-4 py-2 rounded" @click="closePreOrder">Close</button>
-          <button class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded" @click="proceedToPayment">
-            Place Order
-          </button>
+        <div
+          v-for="it in selectedCartItems"
+          :key="it.id"
+          class="grid grid-cols-12 px-3 py-2 border-t text-sm"
+        >
+          <div class="col-span-6">{{ it.name }}</div>
+          <div class="col-span-2 text-right">{{ it.qty }}</div>
+          <div class="col-span-2 text-right">₱{{ Number(it.price).toFixed(2) }}</div>
+          <div class="col-span-2 text-right">₱{{ (it.price * it.qty).toFixed(2) }}</div>
         </div>
       </div>
-    </div>
 
-  <!-- PAYMENT MODAL -->
-  <div v-if="showPaymentModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div class="bg-white p-6 rounded-xl shadow-lg w-[420px] relative">
-        <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="showPaymentModal = false">✖</button>
-        <h3 class="text-lg font-semibold mb-3">Choose Payment Method</h3>
-
-        <div class="flex gap-2 mb-4">
-          <button :class="selectedPayment === 'cash' ? 'bg-gray-800 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'cash'">Cash on Delivery</button>
-          <button :class="selectedPayment === 'gcash' ? 'bg-green-600 text-white px-3 py-2 rounded' : 'bg-gray-100 px-3 py-2 rounded'" @click="selectedPayment = 'gcash'">GCash</button>
-        </div>
-
-        <div v-if="selectedPayment === 'cash'">
-          <p class="mb-4">You chose Cash on Delivery. Please be ready to pay the rider when your order arrives.</p>
-          <div class="flex gap-3">
-            <!-- wire Confirm to backend -->
-            <button class="bg-orange-500 text-white px-4 py-2 rounded" :disabled="placingOrder" @click="confirmCodOrder">{{ placingOrder ? 'Placing...' : 'Confirm Order' }}</button>
-            <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
-          </div>
-        </div>
-
-            <div v-else>
-              <p class="mb-4">You chose GCash. Click below to request the QR — the admin will send it to your email. Please wait up to 10 minutes.</p>
-              <div class="flex gap-3">
-                <button :disabled="sending" class="bg-green-600 text-white px-4 py-2 rounded" @click="(e) => { payWithGcashRequest(); }">{{ sending ? 'Requesting...' : 'Send QR to my Email' }}</button>
-                <button class="bg-gray-200 px-4 py-2 rounded" @click="showPaymentModal = false">Cancel</button>
-              </div>
-            </div>
+      <div class="flex justify-between font-semibold text-gray-700 mb-4">
+        <span>Total</span>
+        <span class="text-orange-600">
+          ₱{{ selectedCartItems.reduce((s,it)=> s + (it.price*it.qty), 0).toFixed(2) }}
+        </span>
       </div>
+    </template>
+
+    <!-- SINGLE ITEM PREORDER -->
+    <template v-else>
+      <h2 class="text-xl font-bold mb-3 text-gray-800">
+        Pre-Order: {{ selectedItem?.name }}
+      </h2>
+
+      <p class="text-sm text-gray-600 mb-4">{{ selectedItem?.desc }}</p>
+
+      <label class="text-sm font-medium text-gray-700">Quantity (kg)</label>
+      <input
+        type="number"
+        min="1"
+        v-model="orderQty"
+        class="w-full border rounded-xl p-2 mb-4"
+      />
+
+      <p class="text-lg font-semibold text-gray-800">
+        Total:
+        <span class="text-orange-600">
+          ₱{{ orderQty * selectedItem.price }}
+        </span>
+      </p>
+    </template>
+
+    <!-- ACTIONS -->
+    <div class="flex justify-end mt-4 gap-2">
+      <button class="px-4 py-2 rounded-xl bg-gray-200" @click="closePreOrder">
+        Cancel
+      </button>
+
+      <button
+        class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow"
+        @click="proceedToPayment"
+      >
+        Continue
+      </button>
     </div>
   </div>
+</div></div>
+
+
+<!-- PAYMENT MODAL -->
+<div
+  v-if="showPaymentModal"
+  class="fixed inset-0 bg-black bg-opacity-40 backdrop-blur-sm flex items-center justify-center z-50"
+>
+  <div class="bg-white p-6 rounded-2xl shadow-xl w-[420px] relative animate-fadeIn">
+    <button
+      class="absolute top-3 right-3 text-gray-500 hover:text-black"
+      @click="showPaymentModal = false"
+    >
+      ✖
+    </button>
+
+    <h3 class="text-xl font-bold mb-4 text-gray-800">Payment Method</h3>
+
+    <div class="flex gap-3 mb-4">
+      <button
+        @click="selectedPayment='cash'"
+        :class="selectedPayment === 'cash'
+                ? 'bg-gray-800 text-white'
+                : 'bg-gray-100 text-gray-700'"
+        class="px-4 py-2 rounded-xl w-full"
+      >
+        Cash on Delivery
+      </button>
+
+      <button
+        @click="selectedPayment='gcash'"
+        :class="selectedPayment === 'gcash'
+                ? 'bg-green-600 text-white'
+                : 'bg-gray-100 text-gray-700'"
+        class="px-4 py-2 rounded-xl w-full"
+      >
+        GCash
+      </button>
+    </div>
+
+    <!-- COD -->
+    <div v-if="selectedPayment === 'cash'">
+      <p class="text-gray-600 mb-4">
+        Please prepare the payment upon delivery.
+      </p>
+
+      <button
+        class="bg-orange-500 text-white px-4 py-2 rounded-xl shadow w-full"
+        :disabled="placingOrder"
+        @click="confirmCodOrder"
+      >
+        {{ placingOrder ? 'Placing...' : 'Confirm Order' }}
+      </button>
+    </div>
+
+    <!-- GCASH -->
+    <div v-else>
+      <p class="text-gray-600 mb-4">
+        The admin will send your GCash QR to your email within 10 minutes.
+      </p>
+
+      <button
+        class="bg-green-600 text-white px-4 py-2 rounded-xl shadow w-full"
+        :disabled="sending"
+        @click="payWithGcashRequest"
+      >
+        {{ sending ? 'Requesting…' : 'Send QR to My Email' }}
+      </button>
+    </div>
+  </div>
+</div>
+
 </template>
 
 <style scoped>
+/* Hero Section Wrapper */
+.hero-header {
+  position: relative;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Badge */
+.hero-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #d2691e, #b85815);
+  color: #fff;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 12px rgba(210, 105, 30, 0.2);
+  animation: fadeIn 0.8s ease-out;
+}
+
+/* Title */
+.hero-title {
+  font-family: 'Calistoga', serif;
+  font-size: 2.6rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #7b3f00, #d2691e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 0.5rem;
+  line-height: 1.1;
+  animation: slideDown 0.7s ease-out;
+}
+
+/* Subtitle */
+.hero-subtitle {
+  font-size: 1rem;
+  color: #6b5a4a;
+  font-weight: 500;
+  max-width: 760px;
+  margin: 0.3rem auto 1.2rem;
+  line-height: 1.5;
+  opacity: 0.9;
+  animation: fadeIn 1.1s ease;
+}
+
+/* Decorative Line */
+.hero-decoration {
+  width: 70px;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, #d2691e, transparent);
+  margin: 0.6rem auto 0;
+  border-radius: 3px;
+  animation: glow 1.8s infinite ease-in-out;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes glow {
+  0% { opacity: 0.4; }
+  50% { opacity: 1; }
+  100% { opacity: 0.4; }
+}
+
+
 </style>

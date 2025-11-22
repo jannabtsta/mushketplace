@@ -1,5 +1,3 @@
-
-
 <script>
 import axios from "axios";
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
@@ -34,6 +32,13 @@ export default {
           window.dispatchEvent(new Event('user-changed'));
 
           alert("Login successful!");
+
+          // If backend requires password change for this account, force redirect
+          if (response.data.force_password_change) {
+            alert('You must change the temporary password sent by email. You will be redirected to your profile to update your password.');
+            this.$router.push('/userprofile');
+            return;
+          }
 
           // if superadmin, send them to Manage Admins page; else use redirect from API or dashboard
           const user = response.data.user || {};

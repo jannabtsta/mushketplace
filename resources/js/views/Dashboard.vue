@@ -1,8 +1,11 @@
 <script setup>
 import Button from "primevue/button";
 import { useRouter } from "vue-router";
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import Dialog from 'primevue/dialog';
+
+// NEW: import new combined logo+text asset
+import mushketText from '@/assets/images/mushketText (1).png';
 
 const router = useRouter();
 const disclaimerVisible = ref(false);
@@ -24,6 +27,14 @@ const cancelDisclaimer = () => {
   disclaimerVisible.value = false;
   pendingRole.value = null;
 };
+
+// NEW: hide the app sidebar only while this view is mounted
+onMounted(() => {
+  document.body.classList.add('hide-sidebar-on-dashboard');
+});
+onUnmounted(() => {
+  document.body.classList.remove('hide-sidebar-on-dashboard');
+});
 </script>
 
 <template>
@@ -168,8 +179,9 @@ const cancelDisclaimer = () => {
         <div class="about-glass">
           <div class="flex flex-col md:flex-row items-start gap-14">
             <div class="logo-frame modern-logo-frame">
+              <!-- UPDATED: use asset import -->
               <img
-                src="/images/mushketplace-logo.png"
+                :src="mushketText"
                 alt="Mushketplace Logo"
                 class="about-logo ultra-wide h-auto object-contain"
               />
@@ -611,4 +623,28 @@ const cancelDisclaimer = () => {
 <style>
 /* Global font import (not scoped) */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Calistoga&display=swap');
+
+/* NEW: hide common sidebar selectors when on Dashboard and allow main content to use full width */
+.hide-sidebar-on-dashboard .layout-sidebar,
+.hide-sidebar-on-dashboard .app-sidebar,
+.hide-sidebar-on-dashboard #sidebar,
+.hide-sidebar-on-dashboard .sidebar,
+.hide-sidebar-on-dashboard .menu-sidebar {
+  display: none !important;
+}
+
+/* allow main area to expand — common main selectors */
+.hide-sidebar-on-dashboard .layout-main,
+.hide-sidebar-on-dashboard .app-main,
+.hide-sidebar-on-dashboard .main,
+.hide-sidebar-on-dashboard .content {
+  margin-left: 0 !important;
+  width: 100% !important;
+}
+
+/* small safety: prevent overflow when sidebar removed */
+.hide-sidebar-on-dashboard body,
+.hide-sidebar-on-dashboard .layout {
+  overflow-x: hidden;
+}
 </style>

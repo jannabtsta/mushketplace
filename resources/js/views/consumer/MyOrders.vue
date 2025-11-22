@@ -9,6 +9,7 @@ const loading = ref(false);
 const showProofDialog = ref(false);
 const selectedOrder = ref(null);
 const proofFile = ref(null);
+const proofReference = ref(''); // NEW: store user-entered reference
 const uploading = ref(false);
 const showInvoiceDialog = ref(false);
 const invoiceOrder = ref(null);
@@ -17,7 +18,9 @@ const refundOrder = ref(null);
 const refundReason = ref('');
 const refundFiles = ref([]);
 const requestingRefund = ref(false);
-let timerInterval = null;
+let pollInterval = null;
+let nowTimer = null;
+const now = ref(Date.now());
 
 const activeTab = ref('active');
 
@@ -84,14 +87,14 @@ const getStatusColor = (status) => {
 };
 
 const getRemainingTime = (order) => {
-  if (order.payment_method !== 'gcash' || order.status !== 'awaiting_payment') return null;
-  
-  const expiryTime = new Date(order.payment_expiry);
-  const now = new Date();
-  const diff = expiryTime - now;
-  
+  if (order.payment_method !== 'gcash') return null;
+  const relevantStatuses = ['awaiting_payment', 'awaiting_verification'];
+  if (!relevantStatuses.includes(order.status)) return null;
+  if (!order.payment_expiry) return null;
+  const expiryTs = Date.parse(order.payment_expiry);
+  if (isNaN(expiryTs)) return null;
+  const diff = expiryTs - now.value;
   if (diff <= 0) return 'Expired';
-  
   const minutes = Math.floor(diff / 60000);
   const seconds = Math.floor((diff % 60000) / 1000);
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
@@ -111,23 +114,29 @@ const uploadProof = async () => {
     toast.add({ severity: 'warn', summary: 'Warning', detail: 'Please select a proof of payment', life: 3000 });
     return;
   }
-  
+  if (!proofReference.value || !proofReference.value.trim()) {
+    toast.add({ severity: 'warn', summary: 'Reference required', detail: 'Please enter the payment reference number', life: 3000 });
+    return;
+  }
+
   try {
     uploading.value = true;
     const formData = new FormData();
     formData.append('proof_of_payment', proofFile.value);
     formData.append('order_id', selectedOrder.value.id);
-    
+    formData.append('reference', proofReference.value.trim()); // NEW: include reference
+
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    
+
     await axios.post('http://127.0.0.1:8000/api/consumer/upload-proof', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
-    
+
     toast.add({ severity: 'success', summary: 'Success', detail: 'Proof of payment uploaded', life: 3000 });
     showProofDialog.value = false;
     proofFile.value = null;
+    proofReference.value = ''; // clear after upload
     await loadOrders();
   } catch (err) {
     console.error(err);
@@ -235,16 +244,19 @@ const evidenceUrl = (p) => {
 onMounted(() => {
   loadOrders();
   loadItemMasters();
-  // Update timer every second
-  timerInterval = setInterval(() => {
-    orders.value = [...orders.value]; // Trigger reactivity
-  }, 1000);
+
+  // Poll backend for fresh orders (includes payment_expiry) every 5s
+  pollInterval = setInterval(() => {
+    loadOrders().catch(()=>{/* silent */});
+  }, 5000);
+
+  // Maintain a single reactive clock — avoids cloning orders and visual blinking
+  nowTimer = setInterval(() => { now.value = Date.now(); }, 1000);
 });
 
 onUnmounted(() => {
-  if (timerInterval) {
-    clearInterval(timerInterval);
-  }
+  if (nowTimer) clearInterval(nowTimer);
+  if (pollInterval) clearInterval(pollInterval);
 });
 </script>
 
@@ -329,10 +341,13 @@ onUnmounted(() => {
         <!-- NEW: show that proof was uploaded and waiting for admin verification -->
         <div v-if="order.status === 'awaiting_verification' && order.payment_method === 'gcash'" class="bg-blue-50 p-3 rounded mb-3">
           <p class="text-sm font-semibold text-blue-800 mb-2">⏳ Proof uploaded — awaiting admin verification</p>
-          <p class="text-xs text-blue-700 mb-2">Your proof of payment was uploaded and is pending verification by an admin. This order remains active and will proceed once verified.</p>
+          <p class="text-xs text-blue-700 mb-2">Your proof of payment was uploaded and is pending verification by an admin.</p>
           <div v-if="order.proof_of_payment_path" class="mt-2">
             <a :href="order.proof_of_payment_path" target="_blank" class="text-sm text-blue-600 underline">View uploaded proof</a>
             <img v-if="order.proof_of_payment_path" :src="order.proof_of_payment_path" alt="proof" class="w-40 h-40 object-cover border rounded mt-2" />
+          </div>
+          <div v-if="order.proof_reference" class="mt-2 text-sm">
+            <span class="font-semibold">Reference:</span> {{ order.proof_reference }}
           </div>
         </div>
         
@@ -385,9 +400,12 @@ onUnmounted(() => {
       <div class="bg-white rounded-lg p-6 max-w-md w-full">
         <h3 class="text-xl font-bold mb-4">Upload Proof of Payment</h3>
         <p class="text-sm text-gray-600 mb-4">Order #{{ selectedOrder?.id }}</p>
-        
+
+        <label class="block text-sm font-medium mb-2">Reference / Transaction No.</label>
+        <input type="text" v-model="proofReference" placeholder="Enter payment reference number" class="mb-4 w-full border rounded p-2" />
+
         <input type="file" @change="handleFileUpload" accept="image/*" class="mb-4 w-full" />
-        
+
         <div class="flex gap-2">
           <button @click="uploadProof" :disabled="uploading" class="flex-1 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:bg-gray-400">
             {{ uploading ? 'Uploading...' : 'Upload & Proceed' }}

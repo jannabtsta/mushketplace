@@ -33,11 +33,70 @@ class OrderController extends Controller
         }, $raw);
     }
 
+    // NEW: expire due GCASH orders and return quantities to stock
+    public function processExpiredPayments(): void
+    {
+        $now = Carbon::now();
+        $expiredOrders = DB::table('orders')
+            ->whereNotNull('payment_expiry')
+            ->where('payment_expiry', '<=', $now)
+            ->whereIn('status', ['awaiting_payment'])
+            ->get();
+
+        foreach ($expiredOrders as $ord) {
+            DB::beginTransaction();
+            try {
+                // decode items
+                $items = [];
+                if (isset($ord->items) && is_string($ord->items)) {
+                    $items = json_decode($ord->items, true) ?: [];
+                } elseif (is_array($ord->items)) {
+                    $items = $ord->items;
+                }
+
+                // For each line, insert returned qty as new stock record (simple restock)
+                foreach ($items as $it) {
+                    $itemId = $it['item_id'] ?? ($it['id'] ?? null);
+                    $qty = (float) ($it['quantity'] ?? 0);
+                    if (!$itemId || $qty <= 0) continue;
+
+                    // Attempt to insert as a new available stock row to make quantity available again
+                    try {
+                        DB::table('stocks')->insert([
+                            'item_id' => $itemId,
+                            'qty' => $qty,
+                            'total_sales' => 0,
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                        ]);
+                    } catch (\Throwable $e) {
+                        // If insert fails (schema mismatch), log and continue
+                        logger()->error("Failed to restock item {$itemId} for expired order {$ord->id}: " . $e->getMessage());
+                    }
+                }
+
+                // mark order cancelled and clear expiry to avoid reprocessing
+                DB::table('orders')->where('id', $ord->id)->update([
+                    'status' => 'cancelled',
+                    'payment_expiry' => null,
+                    'updated_at' => Carbon::now(),
+                ]);
+
+                DB::commit();
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                logger()->error("Failed to expire order {$ord->id}: " . $e->getMessage());
+            }
+        }
+    }
+
     /**
      * Return orders for the authenticated consumer.
      */
     public function index(Request $request)
     {
+        // Ensure expired GCash requests are handled before returning orders
+        $this->processExpiredPayments();
         $user = $request->user();
         if (! $user) {
             return response()->json(['message' => 'Unauthorized'], 401);
@@ -48,7 +107,8 @@ class OrderController extends Controller
             ->where('orders.consumer_id', $user->id)
             ->orderBy('orders.created_at', 'desc')
             ->select(
-                'orders.*',
+                // ENSURE delivery_charge is never NULL by coalescing with user's delivery_fee
+                DB::raw('orders.*, COALESCE(orders.delivery_charge, users.delivery_fee, 0) as delivery_charge'),
                 'users.delivery_fee as user_delivery_fee',
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
@@ -60,7 +120,8 @@ class OrderController extends Controller
                     $decoded = json_decode($o->items, true);
                     $o->items = $decoded ?? [];
                 }
-                // Fallback: if delivery_charge not set on order, use user's delivery_fee
+
+                // delivery_charge is already coalesced by SQL above, but keep defensive fallback
                 if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
                     $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
                 }
@@ -92,6 +153,22 @@ class OrderController extends Controller
                         : asset($o->proof_of_payment_path);
                 }
 
+                // NORMALIZE: ensure payment_expiry is ISO-8601 (browser-friendly) in PH time
+                if (isset($o->payment_expiry) && $o->payment_expiry) {
+                    try {
+                        $o->payment_expiry = Carbon::parse($o->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String();
+                    } catch (\Throwable $e) {
+                        // leave original value if parsing fails
+                    }
+                }
+
+                // NORMALIZE: created_at / updated_at to ISO-8601 Asia/Manila
+                if (isset($o->created_at) && $o->created_at) {
+                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                if (isset($o->updated_at) && $o->updated_at) {
+                    try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
                 return $o;
             });
 
@@ -132,7 +209,7 @@ class OrderController extends Controller
             // force numeric to match DB
             $itemId = is_numeric($itemId) ? (int) $itemId : $itemId;
 
-            $totalAvailable = \DB::table('stocks')
+            $totalAvailable = DB::table('stocks')
                 ->where('item_id', $itemId)
                 ->where('qty', '>', 0)
                 ->sum('qty');
@@ -143,7 +220,7 @@ class OrderController extends Controller
         }
 
         // Wrap order creation and stock mutation in a transaction
-        \DB::beginTransaction();
+        DB::beginTransaction();
         try {
             // Prefer provided delivery_charge; fallback to authenticated user's delivery_fee
             $deliveryCharge = array_key_exists('delivery_charge', $data)
@@ -155,20 +232,21 @@ class OrderController extends Controller
                 'payment_method' => $data['payment_method'],
                 'total_amount' => $data['total_amount'],
                 'delivery_charge' => $deliveryCharge,
+                // Do not set payment_expiry here. Expiry will start when admin uploads/sends the QR.
                 'status' => ($data['payment_method'] === 'gcash') ? 'awaiting_payment' : 'pending',
                 'items' => json_encode($data['items']),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
 
-            $id = \DB::table('orders')->insertGetId($orderData);
+            $id = DB::table('orders')->insertGetId($orderData);
 
             // Deduct stocks (FIFO: oldest stock entries first) for both COD and GCash
             foreach ($data['items'] as $it) {
                 $itemId = is_numeric($it['item_id']) ? (int) $it['item_id'] : $it['item_id'];
                 $needed = (float) $it['quantity'];
 
-                $stocks = \DB::table('stocks')
+                $stocks = DB::table('stocks')
                     ->where('item_id', $itemId)
                     ->where('qty', '>', 0)
                     ->orderBy('created_at', 'asc')
@@ -199,20 +277,20 @@ class OrderController extends Controller
                         $updateData['total_sales'] = $newTotalSales;
                     }
 
-                    \DB::table('stocks')->where('id', $s->id)->update($updateData);
+                    DB::table('stocks')->where('id', $s->id)->update($updateData);
 
                     $needed -= $take;
                 }
 
                 if ($needed > 0) {
-                    \DB::rollBack();
+                    DB::rollBack();
                     return response()->json(['message' => "Failed to deduct full quantity for item_id {$itemId} due to concurrent updates"], 409);
                 }
             }
 
-            \DB::commit();
+            DB::commit();
 
-            $order = \DB::table('orders')
+            $order = DB::table('orders')
                 ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
                 ->where('orders.id', $id)
                 ->select(
@@ -241,7 +319,7 @@ class OrderController extends Controller
 
             return response()->json($order, 201);
         } catch (\Exception $e) {
-            \DB::rollBack();
+            DB::rollBack();
             return response()->json(['message' => 'Failed to place order', 'error' => $e->getMessage()], 500);
         }
     }
@@ -251,11 +329,13 @@ class OrderController extends Controller
      */
     public function show(Request $request, $id)
     {
+        // ensure expirations applied before showing an order
+        $this->processExpiredPayments();
         $order = DB::table('orders')
             ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
             ->where('orders.id', $id)
             ->select(
-                'orders.*',
+                DB::raw('orders.*, COALESCE(orders.delivery_charge, users.delivery_fee, 0) as delivery_charge'),
                 'users.delivery_fee as user_delivery_fee',
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
@@ -292,6 +372,19 @@ class OrderController extends Controller
                 ? array_map(fn($p) => str_starts_with($p,'http') ? $p : asset($p), $decoded)
                 : [];
         }
+        // NORMALIZE: payment_expiry to ISO-8601 (browser-friendly)
+        if (isset($order->payment_expiry) && $order->payment_expiry) {
+            try {
+                $order->payment_expiry = Carbon::parse($order->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String();
+            } catch (\Throwable $e) { }
+        }
+        // NORMALIZE: created_at / updated_at to ISO-8601 Asia/Manila
+        if (isset($order->created_at) && $order->created_at) {
+            try { $order->created_at = Carbon::parse($order->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+        }
+        if (isset($order->updated_at) && $order->updated_at) {
+            try { $order->updated_at = Carbon::parse($order->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+        }
         $order->consumer = [
             'name' => $order->consumer_name ?? null,
             'address' => $order->consumer_address ?? null,
@@ -310,6 +403,8 @@ class OrderController extends Controller
         $validator = Validator::make($request->all(), [
             'proof_of_payment' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'order_id' => 'required|integer|exists:orders,id',
+            // NEW: require a reference number/string from consumer
+            'reference' => 'required|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -335,11 +430,16 @@ class OrderController extends Controller
 
         DB::table('orders')->where('id', $order->id)->update([
             'proof_of_payment_path' => $publicPath,
+            'proof_reference' => $request->input('reference'), // NEW: persist reference
             'status' => 'awaiting_verification',
             'updated_at' => Carbon::now(),
         ]);
 
-        return response()->json(['message' => 'Proof uploaded successfully', 'path' => $publicPath], 200);
+        return response()->json([
+            'message' => 'Proof uploaded successfully',
+            'path' => $publicPath,
+            'reference' => $request->input('reference') // return reference for immediate UI update
+        ], 200);
     }
 
     /**
@@ -348,13 +448,16 @@ class OrderController extends Controller
      */
     public function adminOrdersToAssign(Request $request)
     {
+        // expire due payments so admin sees correct pool
+        $this->processExpiredPayments();
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
             ->whereNull('o.rider_id')
             ->whereIn('o.status', ['pending', 'awaiting_verification', 'paid'])
             ->orderBy('o.created_at', 'desc')
             ->select(
-                'o.*',
+                // coalesce here as well
+                DB::raw('o.*, COALESCE(o.delivery_charge, u.delivery_fee, 0) as delivery_charge'),
                 'u.name as consumer_name',
                 'u.address as consumer_address'
             )
@@ -374,6 +477,21 @@ class OrderController extends Controller
                     }
                 }
                 $o->total_kg = round($totalKg, 3);
+                if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
+                    $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
+                }
+                // NORMALIZE: ensure payment_expiry returned as ISO-8601
+                if (isset($o->payment_expiry) && $o->payment_expiry) {
+                    try {
+                        $o->payment_expiry = Carbon::parse($o->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String();
+                    } catch (\Throwable $e) { }
+                }
+                if (isset($o->created_at) && $o->created_at) {
+                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                if (isset($o->updated_at) && $o->updated_at) {
+                    try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
                 return $o;
             });
 
@@ -385,6 +503,8 @@ class OrderController extends Controller
      */
     public function adminAllOrders(Request $request)
     {
+        // expire due payments so admin listing is consistent
+        $this->processExpiredPayments();
         $user = $request->user();
         if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
             return response()->json(['message' => 'Forbidden'], 403);
@@ -427,6 +547,13 @@ class OrderController extends Controller
                     $totalKg += (float)($it['quantity'] ?? 0);
                 }
                 $o->total_kg = round($totalKg, 3);
+                // NORMALIZE created_at/updated_at for admin listing
+                if (isset($o->created_at) && $o->created_at) {
+                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                if (isset($o->updated_at) && $o->updated_at) {
+                    try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
                 return $o;
             });
 
@@ -569,6 +696,8 @@ class OrderController extends Controller
      */
     public function riderOrders(Request $request)
     {
+        // expire due payments before rider views assigned orders
+        $this->processExpiredPayments();
         $user = $request->user();
         if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
 
@@ -580,7 +709,7 @@ class OrderController extends Controller
             ->where('o.rider_id', $rider->rider_id)
             ->orderBy('o.created_at', 'desc')
             ->select(
-                'o.*',
+                DB::raw('o.*, COALESCE(o.delivery_charge, u.delivery_fee, 0) as delivery_charge'),
                 'u.name as consumer_name',
                 'u.contact_no as consumer_contact',
                 'u.address as consumer_address'
@@ -604,6 +733,21 @@ class OrderController extends Controller
                     'contact' => $o->consumer_contact ?? null,
                     'address' => $o->consumer_address ?? null,
                 ];
+                if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
+                    $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
+                }
+                // NORMALIZE: ensure payment_expiry returned as ISO-8601
+                if (isset($o->payment_expiry) && $o->payment_expiry) {
+                    try {
+                        $o->payment_expiry = Carbon::parse($o->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String();
+                    } catch (\Throwable $e) { }
+                }
+                if (isset($o->created_at) && $o->created_at) {
+                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                if (isset($o->updated_at) && $o->updated_at) {
+                    try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
                 return $o;
             });
 
@@ -851,6 +995,13 @@ class OrderController extends Controller
             if (isset($o->refund_evidence)) {
                 $o->refund_evidence = $this->normalizeEvidencePaths($o->refund_evidence);
             }
+            // NORMALIZE timestamps to Asia/Manila ISO-8601
+            if (isset($o->created_at) && $o->created_at) {
+                try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+            }
+            if (isset($o->updated_at) && $o->updated_at) {
+                try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+            }
             return $o;
         });
 
@@ -929,5 +1080,41 @@ class OrderController extends Controller
         ]);
 
         return response()->json(['message' => 'Refund reverted; order set to pending and returned to queue'], 200);
+    }
+
+    /**
+     * Start the payment expiry countdown for a GCash order.
+     * Call this when the QR is generated/sent (e.g. admin uploads the QR and emails it).
+     * Protected: only admin/superadmin (adjust as needed).
+     */
+    public function startPaymentExpiry(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (! $order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
+
+        if (($order->payment_method ?? '') !== 'gcash') {
+            return response()->json(['message' => 'Payment expiry only applies to gcash orders'], 422);
+        }
+
+        $expiry = Carbon::now()->addMinutes(15);
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'payment_expiry' => $expiry,
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Payment expiry started',
+            'order_id' => $order->id,
+            // return Manila ISO-8601 with offset
+            'payment_expiry' => $expiry->setTimezone('Asia/Manila')->toIso8601String()
+        ], 200);
     }
 }

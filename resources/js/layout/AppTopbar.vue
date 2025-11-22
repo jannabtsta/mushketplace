@@ -3,6 +3,7 @@ import { useLayout } from '@/layout/composables/layout';
 import AppConfigurator from './AppConfigurator.vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
+import mushketText from '@/assets/images/mushketText (1).png';
 
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 const router = useRouter();
@@ -45,9 +46,13 @@ function openProfile() {
                 <i class="pi pi-bars"></i>
             </button>
             <router-link to="/" class="layout-topbar-logo">
-                <img src="@/assets/images/mushketLogo.png" alt="Logo" class="h-16 w-auto" />
-
-                <span>MUSHKETPLACE</span>
+                <!-- ENLARGED: much bigger on all breakpoints -->
+                <img
+                  :src="mushketText"
+                  alt="Mushketplace"
+                  class="h-65 md:h-45 lg:h-48 w-auto"
+                  style="object-fit: contain;"
+                />
             </router-link>
         </div>
 

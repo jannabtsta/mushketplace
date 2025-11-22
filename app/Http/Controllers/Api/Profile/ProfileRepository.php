@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Profile;
 
 use App\Models\User;
+use App\Models\Admin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
@@ -66,6 +67,19 @@ class ProfileRepository extends Controller
                 }
                 $user->password = \Illuminate\Support\Facades\Hash::make($newPassword);
                 $user->save();
+
+                // If this user was a newly-invited admin (admin_temp), mark them as normal admin now
+                try {
+                    $adminRow = Admin::where('username', $user->email)->first();
+                    if ($adminRow && $adminRow->role_level === 'admin_temp') {
+                        $adminRow->role_level = 'admin';
+                        $adminRow->save();
+                    }
+                } catch (\Throwable $e) {
+                    // Non-fatal - we already changed the password; just log if needed
+                    // Log::error('Failed to update admin role_level after password change: '.$e->getMessage());
+                }
+
                 return true;
             });
         } catch (\Throwable $th) {

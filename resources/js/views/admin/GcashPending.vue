@@ -160,9 +160,15 @@ const printInvoice = () => window.print();
 
                 <!-- For orders awaiting verification: show uploaded proof preview and Verify button -->
                 <template v-else-if="r.type === 'order'">
-                  <div v-if="r.attachment" class="flex items-center gap-2">
-                    <a :href="r.attachment" target="_blank" class="text-sm text-blue-600 underline">View Proof</a>
-                    <img v-if="r.attachment" :src="r.attachment" alt="proof" class="w-16 h-16 object-cover border rounded" />
+                  <div v-if="r.attachment" class="flex flex-col gap-2">
+                    <div class="flex items-center gap-2">
+                      <a :href="r.attachment" target="_blank" class="text-sm text-blue-600 underline">View Proof</a>
+                      <img v-if="r.attachment" :src="r.attachment" alt="proof" class="w-16 h-16 object-cover border rounded" />
+                    </div>
+                    <!-- NEW: display proof reference -->
+                    <div v-if="r.proof_reference" class="text-sm text-gray-700">
+                      <span class="font-semibold">Reference:</span> {{ r.proof_reference }}
+                    </div>
                   </div>
                   <button class="bg-amber-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="verifyOrder(r.order_id)">Verify Proof</button>
                 </template>
@@ -188,6 +194,11 @@ const printInvoice = () => window.print();
             <p class="font-semibold">{{ invoiceRequest?.consumer_name || invoiceRequest?.email }}</p>
             <p class="text-gray-600 mt-2">Delivery Address</p>
             <p class="font-semibold">{{ invoiceRequest?.delivery_address || '-' }}</p>
+
+            <!-- NEW: show proof reference if present -->
+            <div v-if="invoiceRequest?.proof_reference" class="mt-3 text-sm">
+              <span class="font-semibold">Payment Reference:</span> {{ invoiceRequest.proof_reference }}
+            </div>
           </div>
           <div>
             <p class="text-gray-600">Payment Method</p>

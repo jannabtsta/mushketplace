@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class GcashController extends Controller
 {
@@ -118,6 +119,15 @@ class GcashController extends Controller
      */
     public function listRequests(Request $request)
     {
+        // Ensure any expired payment windows are processed so admin list is current
+        try {
+            $orderCtrl = app(\App\Http\Controllers\Api\Order\OrderController::class);
+            if (method_exists($orderCtrl, 'processExpiredPayments')) {
+                $orderCtrl->processExpiredPayments();
+            }
+        } catch (\Throwable $e) {
+            logger()->error('Failed to run processExpiredPayments from GcashController: ' . $e->getMessage());
+        }
         $user = $request->user();
         if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
 
@@ -151,6 +161,15 @@ class GcashController extends Controller
                 $r->delivery_charge = $charge;
                 $r->delivery_address = $r->consumer_delivery_address ?? $r->consumer_address;
                 $r->type = 'request'; // mark type for frontend
+
+                // normalize created_at/order_created_at to Asia/Manila ISO
+                if (isset($r->order_created_at) && $r->order_created_at) {
+                    try { $r->order_created_at = Carbon::parse($r->order_created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                if (isset($r->created_at) && $r->created_at) {
+                    try { $r->created_at = Carbon::parse($r->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+
                 return $r;
             });
 
@@ -167,6 +186,7 @@ class GcashController extends Controller
                 'o.items',
                 'o.created_at',
                 'o.proof_of_payment_path',
+                'o.proof_reference', // NEW: include stored reference
                 'u.email',
                 'u.name as consumer_name',
                 'u.address as consumer_address',
@@ -185,9 +205,20 @@ class GcashController extends Controller
                     : (float)($o->user_delivery_fee ?? 0);
                 // surface the proof path as an attachment/url for admin preview
                 $o->attachment = $o->proof_of_payment_path ? (str_starts_with($o->proof_of_payment_path, 'http') ? $o->proof_of_payment_path : asset($o->proof_of_payment_path)) : null;
+                $o->proof_reference = $o->proof_reference ?? null; // NEW: include reference for frontend
                 $o->type = 'order'; // mark type
                 // keep id unique for frontend binding (prefix with "order-")
                 $o->id = 'order-' . $o->order_id;
+
+                // normalize timestamps and attachment/proof url already handled earlier
+                if (isset($o->created_at) && $o->created_at) {
+                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                // normalize payment_expiry if present (some flows include it)
+                if (isset($o->payment_expiry) && $o->payment_expiry) {
+                    try { $o->payment_expiry = Carbon::parse($o->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+
                 return $o;
             });
 
@@ -255,6 +286,29 @@ class GcashController extends Controller
             return response()->json(['success' => false, 'message' => 'Failed to send email', 'error' => $e->getMessage()], 500);
         }
 
-        return response()->json(['success' => true, 'message' => 'QR uploaded and emailed to user.'], 200);
+        // NEW: if this gcash_request is associated with an order, start the payment expiry countdown
+        $paymentExpiry = null;
+        if (!empty($gr->order_id)) {
+            try {
+                // Resolve OrderController via the container (ensures any DI is honored)
+                $orderController = app(\App\Http\Controllers\Api\Order\OrderController::class);
+                $startResp = $orderController->startPaymentExpiry($request, $gr->order_id);
+
+                // If controller returned a JsonResponse with payment_expiry, extract it
+                if ($startResp instanceof \Illuminate\Http\JsonResponse) {
+                    $startData = $startResp->getData(true);
+                    $paymentExpiry = $startData['payment_expiry'] ?? null;
+                }
+            } catch (\Throwable $e) {
+                // Do not fail the email upload if expiry start fails; log for debugging
+                logger()->error('Failed to start payment expiry for order ' . $gr->order_id . ': ' . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'QR uploaded and emailed to user.',
+            'payment_expiry' => $paymentExpiry
+        ], 200);
     }
 }

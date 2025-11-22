@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Auth\AuthRepository;
 use App\Models\User;
 use App\Models\Consumer;
 use App\Models\Rider;
+use App\Models\Admin;
 use GuzzleHttp\Client;
 
 
@@ -74,11 +75,22 @@ class AuthController extends Controller
                 break;
         }
 
+        // If there's an admin row and its role_level indicates a temporary invite,
+        // force the user to change password on first login.
+        $forceChange = false;
+        $adminRow = Admin::where('username', $user->email)->first();
+        if ($adminRow && $adminRow->role_level === 'admin_temp') {
+            $forceChange = true;
+            // send frontend to profile page so admin can change password
+            $redirect = '/userprofile';
+        }
+
         return response()->json([
             'status' => 'success',
             'user' => $user,
             'token' => $token,
             'redirect' => $redirect,
+            'force_password_change' => $forceChange,
         ]);
     }
 public function register(Request $request)

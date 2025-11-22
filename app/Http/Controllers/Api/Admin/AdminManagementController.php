@@ -59,10 +59,10 @@ class AdminManagementController extends Controller
             ]
         );
 
-        // create admins table entry
+        // mark newly invited admins as "admin_temp" to force password change on first login
         Admin::updateOrCreate(
             ['username' => $email],
-            ['role_level' => 'admin']
+            ['role_level' => 'admin_temp']
         );
 
         // send email with temporary password (reuse simple Mail::raw pattern)

@@ -19,6 +19,21 @@ const items = ref([]);
 // NEW: cache selling prices from item masters
 const itemPriceMap = ref({});
 
+// NEW: helper to get selling price by item id with fallback
+const getSellingForId = (id, fallback = 0) => {
+  const sp = itemPriceMap.value[Number(id)];
+  return (Number.isFinite(sp) && sp > 0) ? Number(sp) : Number(fallback || 0);
+};
+
+// NEW: reprice cart, selection and single selected item when selling prices are ready
+const repriceCartAndSelection = () => {
+  cart.value = (cart.value || []).map(it => ({ ...it, price: getSellingForId(it.id, it.price) }));
+  selectedCartItems.value = (selectedCartItems.value || []).map(it => ({ ...it, price: getSellingForId(it.id, it.price) }));
+  if (selectedItem.value && selectedItem.value.id != null) {
+    selectedItem.value = { ...selectedItem.value, price: getSellingForId(selectedItem.value.id, selectedItem.value.price) };
+  }
+};
+
 const loadItemMasters = async () => {
   try {
     const token = localStorage.getItem('token');
@@ -31,6 +46,8 @@ const loadItemMasters = async () => {
       map[Number(im.id)] = Number(im.selling_price);
     });
     itemPriceMap.value = map;
+    // NEW: reprice any existing cart/selection immediately after prices arrive
+    repriceCartAndSelection();
   } catch (err) {
     console.error('Failed to load item masters', err);
   }
@@ -125,7 +142,8 @@ const payWithGcashRequest = async () => {
       itemsPayload = selectedCartItems.value.map(it => ({
         item_id: Number(it.id) || it.id,
         name: it.name,
-        price: Number(it.price),
+        // CHANGED: use selling price
+        price: getSellingForId(it.id, it.price),
         quantity: Number(it.qty)
       }));
     } else {
@@ -136,11 +154,11 @@ const payWithGcashRequest = async () => {
       itemsPayload = [{
         item_id: Number(selectedItem.value.id),
         name: selectedItem.value.name,
-        price: Number(selectedItem.value.price),
+        // CHANGED: use selling price
+        price: getSellingForId(selectedItem.value.id, selectedItem.value.price),
         quantity: Number(orderQty.value)
       }];
     }
-
     const total_amount = itemsPayload.reduce((s, it) => s + (Number(it.price) * Number(it.quantity)), 0);
     const orderPayload = {
       items: itemsPayload,
@@ -185,7 +203,7 @@ const confirmCodOrder = async () => {
     itemsPayload = selectedCartItems.value.map(it => ({
       item_id: Number(it.id) || it.id,
       name: it.name,
-      price: Number(it.price),
+      price: getSellingForId(it.id, it.price),
       quantity: Number(it.qty)
     }));
   } else {
@@ -196,11 +214,10 @@ const confirmCodOrder = async () => {
     itemsPayload = [{
       item_id: Number(selectedItem.value.id),
       name: selectedItem.value.name,
-      price: Number(selectedItem.value.price),
+      price: getSellingForId(selectedItem.value.id, selectedItem.value.price),
       quantity: Number(orderQty.value)
     }];
   }
-
   try {
     placingOrder.value = true;
 
@@ -259,8 +276,9 @@ const addToCart = (item) => {
   if (existing) {
     const next = Math.min((existing.qty || 0) + 1, item.stock || Infinity);
     existing.qty = next;
+    existing.price = getSellingForId(existing.id, existing.price); // ensure selling price
   } else {
-    cart.value.push({ ...item, qty: 1 });
+    cart.value.push({ ...item, price: getSellingForId(id, item.price), qty: 1 });
   }
   showCart.value = true; // open cart on first add
 };
@@ -297,7 +315,10 @@ const openCartCheckout = () => {
     toast.add({ severity: 'warn', summary: 'Cart is empty', detail: 'Add items before placing an order', life: 2500 });
     return;
   }
-  selectedCartItems.value = lines;
+  selectedCartItems.value = lines.map(it => ({
+    ...it,
+    price: getSellingForId(it.id, it.price)
+  }));
   // clear single-item selection
   selectedItem.value = null;
   orderQty.value = 1;
@@ -345,10 +366,9 @@ const loadTotals = async () => {
   }
 };
 
-onMounted(() => {
-  // ...existing code...
-  loadItemMasters();
-  loadTotals();
+onMounted(async () => {
+  await loadItemMasters();
+  await loadTotals();
 });
 
 // add: polling timer

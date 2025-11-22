@@ -22,6 +22,17 @@ let pollInterval = null;
 let nowTimer = null;
 const now = ref(Date.now());
 
+// NEW: remaining time formatter for GCash expiry countdown
+const getRemainingTime = (order) => {
+  const exp = order?.payment_expiry ? new Date(order.payment_expiry).getTime() : null;
+  if (!exp || !Number.isFinite(exp)) return '—';
+  const diff = exp - now.value;
+  if (diff <= 0) return 'Expired';
+  const mins = Math.floor(diff / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
 const activeTab = ref('active');
 
 // map of item_id -> selling_price
@@ -71,33 +82,50 @@ const getSellingPriceForItem = (it) => {
   return (Number.isFinite(sp) && sp > 0) ? sp : fallback;
 };
 
+const ACTIVE_STATUSES = [
+  'pending',
+  'awaiting_payment',
+  'awaiting_verification',
+  'paid',
+  'assigned',
+  'accepted',
+  'packed',
+  'out_for_delivery',
+  'not_delivered'
+];
+
 const getStatusColor = (status) => {
   const colors = {
     pending: 'bg-yellow-500',
     awaiting_payment: 'bg-orange-500',
-    paid: 'bg-green-500',
+    awaiting_verification: 'bg-indigo-500',
+    paid: 'bg-green-600',
     assigned: 'bg-blue-500',
+    accepted: 'bg-blue-600',
+    packed: 'bg-teal-600',
+    out_for_delivery: 'bg-cyan-600',
+    not_delivered: 'bg-gray-600',
     delivered: 'bg-gray-500',
     cancelled: 'bg-red-500',
-    refund_pending: 'bg-purple-500',
+    refund_pending: 'bg-purple-600',
     refund_approved: 'bg-emerald-600',
     refund_denied: 'bg-red-700'
   };
   return colors[status] || 'bg-gray-400';
 };
 
-const getRemainingTime = (order) => {
-  if (order.payment_method !== 'gcash') return null;
-  const relevantStatuses = ['awaiting_payment', 'awaiting_verification'];
-  if (!relevantStatuses.includes(order.status)) return null;
-  if (!order.payment_expiry) return null;
-  const expiryTs = Date.parse(order.payment_expiry);
-  if (isNaN(expiryTs)) return null;
-  const diff = expiryTs - now.value;
-  if (diff <= 0) return 'Expired';
-  const minutes = Math.floor(diff / 60000);
-  const seconds = Math.floor((diff % 60000) / 1000);
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+// CHANGED: include all active lifecycle statuses
+const filteredOrders = () => {
+  switch (activeTab.value) {
+    case 'active':
+      return orders.value.filter(o => ACTIVE_STATUSES.includes(o.status));
+    case 'completed':
+      return orders.value.filter(o => o.status === 'delivered');
+    case 'cancelled':
+      return orders.value.filter(o => o.status === 'cancelled');
+    default:
+      return orders.value;
+  }
 };
 
 const openProofDialog = (order) => {
@@ -143,20 +171,6 @@ const uploadProof = async () => {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to upload proof', life: 3000 });
   } finally {
     uploading.value = false;
-  }
-};
-
-const filteredOrders = () => {
-  switch (activeTab.value) {
-    case 'active':
-      // include awaiting_verification so uploaded proof remains in active orders
-      return orders.value.filter(o => ['pending', 'awaiting_payment', 'awaiting_verification', 'paid', 'assigned'].includes(o.status));
-    case 'completed':
-      return orders.value.filter(o => o.status === 'delivered');
-    case 'cancelled':
-      return orders.value.filter(o => o.status === 'cancelled');
-    default:
-      return orders.value;
   }
 };
 

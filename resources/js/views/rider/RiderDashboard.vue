@@ -183,8 +183,8 @@ const displayed = computed(() => {
             >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
           </div>
 
-          <!-- Delivered / Not Delivered for accepted -->
-          <div class="flex gap-2" v-else-if="o.status === 'accepted'">
+          <!-- Delivered / Not Delivered now for out_for_delivery -->
+          <div class="flex gap-2" v-else-if="o.status === 'out_for_delivery'">
             <button
               class="flex-1 bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
               :disabled="saving[o.id]"

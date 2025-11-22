@@ -453,7 +453,8 @@ class OrderController extends Controller
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
             ->whereNull('o.rider_id')
-            ->whereIn('o.status', ['pending', 'awaiting_verification', 'paid'])
+            // CHANGED: include 'packed' so packed COD orders become assignable
+            ->whereIn('o.status', ['pending', 'awaiting_verification', 'paid', 'packed'])
             ->orderBy('o.created_at', 'desc')
             ->select(
                 // coalesce here as well
@@ -814,19 +815,9 @@ class OrderController extends Controller
 
         $order = DB::table('orders')->where('id', (int)$id)->first();
         if (!$order) return response()->json(['message' => 'Order not found'], 404);
-        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-        if (($order->status ?? '') !== 'accepted') {
-            return response()->json(['message' => 'Order cannot be marked delivered in current status'], 422);
-        }
-
-        DB::table('orders')->where('id', $order->id)->update([
-            'status' => 'delivered',
-            'updated_at' => Carbon::now(),
-        ]);
-
-        return response()->json(['message' => 'Order marked as delivered'], 200);
+        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) return response()->json(['message' => 'Forbidden'], 403);
+        // CHANGED: rider can no longer mark delivered; admin finalizes
+        return response()->json(['message' => 'Only admin can mark delivered'], 422);
     }
 
     /**
@@ -845,7 +836,7 @@ class OrderController extends Controller
         if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
-        if (($order->status ?? '') !== 'accepted') {
+        if (($order->status ?? '') !== 'out_for_delivery') { // CHANGED
             return response()->json(['message' => 'Order cannot be marked not delivered in current status'], 422);
         }
 
@@ -1029,8 +1020,11 @@ class OrderController extends Controller
 
         $current = strtolower((string)($order->status ?? ''));
         $allowed = [
+            // CHANGED: packed only from initial states
             'packed' => ['pending', 'paid', 'awaiting_verification'],
-            'out_for_delivery' => ['packed'],
+            // CHANGED: out_for_delivery only after rider acceptance
+            'out_for_delivery' => ['accepted'],
+            // CHANGED: delivered only after out_for_delivery
             'delivered' => ['out_for_delivery'],
         ];
         $can = in_array($current, $allowed[$payloadStatus] ?? [], true);
@@ -1074,7 +1068,8 @@ class OrderController extends Controller
             'refund_status' => null,
             'refund_reason' => null,
             'refund_evidence' => null,
-            // CHANGED: also revert order status to pending
+            // CHANGED: also revert order status to pending and clear rider so it re-enters assignment pool
+            'rider_id' => null,
             'status' => 'pending',
             'updated_at' => Carbon::now(),
         ]);

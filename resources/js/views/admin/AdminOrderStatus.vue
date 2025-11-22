@@ -77,11 +77,10 @@ const getSellingPriceForItem = (it) => {
 };
 
 function toggleStatus(order) {
-    // decide next status based on current status
     const cur = String(order?.status || '').toLowerCase();
     let next = null;
-    if (['pending', 'paid', 'awaiting_verification'].includes(cur)) next = 'packed';
-    else if (cur === 'packed') next = 'out_for_delivery';
+    if (['pending','paid','awaiting_verification'].includes(cur)) next = 'packed';
+    else if (cur === 'accepted') next = 'out_for_delivery';
     else if (cur === 'out_for_delivery') next = 'delivered';
 
     if (!next) {
@@ -197,11 +196,18 @@ const displayedOrders = computed(() => {
                 <Column header="Action" :style="{ minWidth: '220px' }">
                     <template #body="slotProps">
                         <div class="flex gap-2">
-                            <!-- Hide status-advance button for delivered rows -->
                             <Button
-                                v-if="(slotProps.data.status || '').toLowerCase() !== 'delivered'"
-                                :label="(slotProps.data.status || '').toLowerCase()==='packed' ? 'Mark Out for Delivery' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'Mark Delivered' : 'Mark Packed'"
-                                :severity="(slotProps.data.status || '').toLowerCase()==='packed' ? 'warning' : (slotProps.data.status || '').toLowerCase()==='out_for_delivery' ? 'info' : 'success'"
+                                v-if="['pending','paid','awaiting_verification','accepted','out_for_delivery'].includes((slotProps.data.status||'').toLowerCase())"
+                                :label="(slotProps.data.status||'').toLowerCase()==='accepted'
+                                    ? 'Mark Out for Delivery'
+                                    : (slotProps.data.status||'').toLowerCase()==='out_for_delivery'
+                                        ? 'Mark Delivered'
+                                        : 'Mark Packed'"
+                                :severity="(slotProps.data.status||'').toLowerCase()==='accepted'
+                                    ? 'warning'
+                                    : (slotProps.data.status||'').toLowerCase()==='out_for_delivery'
+                                        ? 'info'
+                                        : 'success'"
                                 size="small"
                                 @click="toggleStatus(slotProps.data)"
                             />

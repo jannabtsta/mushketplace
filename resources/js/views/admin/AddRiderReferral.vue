@@ -54,12 +54,14 @@ fetchReferrals();
   <div class="p-8 max-w-xl">
     <h2 class="text-2xl font-bold mb-4">Add Rider Referral Code</h2>
     <div class="mb-4 space-y-3">
-      <input v-model="code" placeholder="Referral code" class="p-2 border rounded w-full" />
+      <label class="block font-medium">Rider Code <span class="text-red-500">*</span></label>
+      <input v-model="code" placeholder="Rider code" class="p-2 border rounded w-full" required />
       <div class="flex gap-2">
         <button type="button" @click="generateRandomCode" class="px-3 py-2 bg-gray-200 rounded text-sm">Generate Code</button>
         <button type="button" @click="fetchReferrals" class="px-3 py-2 bg-gray-100 rounded text-sm">Refresh</button>
       </div>
-      <input v-model="name" placeholder="Referral name (for reference)" class="p-2 border rounded w-full" />
+      <label class="block font-medium">Rider Code Name <span class="text-red-500">*</span></label>
+      <input v-model="name" placeholder="Rider code name (for reference)" class="p-2 border rounded w-full" required />
       <button @click="createCode" :disabled="loading" class="bg-purple-600 text-white p-2 rounded w-full">
         {{ loading ? 'Saving...' : 'Create Referral Code' }}
       </button>

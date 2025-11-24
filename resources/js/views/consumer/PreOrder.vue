@@ -72,6 +72,9 @@ const sending = ref(false);
 // new: placing state for order creation
 const placingOrder = ref(false);
 
+// NEW: payment reminder flag
+const showPaymentReminder = ref(false);
+
 const proceedToPayment = () => {
   showPaymentModal.value = true;
 };
@@ -182,7 +185,13 @@ const payWithGcashRequest = async () => {
       removeFromCartById(selectedItem.value.id);
     }
 
-    toast.add({ severity: 'success', summary: 'Request received', detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.' });
+    toast.add({
+      severity: 'success',
+      summary: 'Request received',
+      detail: 'Please wait up to 10 minutes for the QR code to arrive in your email.',
+      life: 6000
+    });
+    showPaymentReminder.value = true; // show persistent reminder
     scheduleWaitTimeout();
     showPaymentModal.value = false;
     showPreOrder.value = false;
@@ -379,6 +388,10 @@ onMounted(() => {
 onUnmounted(() => {
   if (totalsTimer) clearInterval(totalsTimer);
 });
+
+const dismissPaymentReminder = () => {
+  showPaymentReminder.value = false;
+};
 
 </script>
 
@@ -693,6 +706,27 @@ onUnmounted(() => {
   </div>
 </div>
 
+
+<!-- Persistent 15-minute upload reminder -->
+<div
+  v-if="showPaymentReminder"
+  class="fixed bottom-5 right-5 w-[320px] bg-white border border-orange-300 shadow-lg rounded-xl p-4 z-50 animate-fadeIn"
+>
+  <div class="flex justify-between items-start">
+    <h4 class="text-sm font-semibold text-orange-700">Payment Reminder</h4>
+    <button
+      @click="dismissPaymentReminder"
+      class="text-gray-500 hover:text-gray-800 text-lg leading-none"
+      aria-label="Dismiss"
+    >×</button>
+  </div>
+  <p class="text-xs text-gray-700 mt-2 leading-relaxed">
+    After receiving the QR code in your email, you have
+    <span class="font-semibold text-orange-600">15 minutes</span>
+    to upload your proof of payment and its reference code.
+  </p>
+</div>
+
 </template>
 
 <style scoped>
@@ -772,5 +806,10 @@ onUnmounted(() => {
   100% { opacity: 0.4; }
 }
 
-
+@keyframes fadeIn {
+  from { opacity:0; transform:translateY(6px); }
+  to { opacity:1; transform:translateY(0); }
+}
+.animate-fadeIn { animation: fadeIn .25s ease-out; }
+/* ...existing code... */
 </style>

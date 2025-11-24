@@ -239,7 +239,7 @@ const goBack = () => {
             </template>
           </Dialog>
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Type</label>
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Type <span class="text-red-500">*</span></label>
             <Select
               v-model="form.vehicle_type"
               :options="vehicleTypes"
@@ -247,23 +247,24 @@ const goBack = () => {
               optionValue="value"
               placeholder="Select Vehicle Type"
               class="w-full"
+              required
             />
           </div>
 
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Model</label>
-            <InputText v-model="form.vehicle_model" class="w-full" />
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Model <span class="text-red-500">*</span></label>
+            <InputText v-model="form.vehicle_model" class="w-full" required />
           </div>
 
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Color</label>
-            <InputText v-model="form.vehicle_color" class="w-full" />
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Color <span class="text-red-500">*</span></label>
+            <InputText v-model="form.vehicle_color" class="w-full" required />
           </div>
 
           <!-- CHANGED: Vehicle Capacity auto-filled and read-only -->
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">
-              Vehicle Capacity (kg)
+              Vehicle Capacity (kg) <span class="text-red-500">*</span>
               <span class="block text-xs text-gray-500">Auto-set based on Vehicle Type</span>
             </label>
             <InputText
@@ -279,7 +280,7 @@ const goBack = () => {
           </div>
 
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">License Number</label>
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">License Number <span class="text-red-500">*</span></label>
             <InputText
               v-model="form.license_no"
               :placeholder="platePlaceholder"
@@ -294,8 +295,8 @@ const goBack = () => {
           </div>
 
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Referral Code</label>
-            <InputText v-model="form.ref_code" class="w-full" :readonly="true" />
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Rider Code <span class="text-red-500">*</span></label>
+            <InputText v-model="form.ref_code" class="w-full" :readonly="true" required />
           </div>
 
           <Button

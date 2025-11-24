@@ -35,8 +35,8 @@ class ItemMasterController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'name' => 'required|string|max:255',
-            'variant' => 'nullable|string|max:255',
+            'name' => 'nullable|string|max:255',            // CHANGED: now nullable
+            'variant' => 'required|string|max:255',         // CHANGED: now required
             'farmer_price' => 'required|numeric',
             'selling_price' => 'nullable|numeric',
         ]);
@@ -51,6 +51,11 @@ class ItemMasterController extends Controller
 
         try {
             $created = $this->repo->store($input);
+            // NEW: auto-generate name if not supplied
+            if (empty($created->name) && !empty($created->variant)) {
+                $created->name = $created->variant . ' - ' . $created->id;
+                $created->save();
+            }
             \Log::info('Created item:', (array)$created); // DEBUG
             return response()->json($created, 201);
         } catch (\Exception $e) {
@@ -61,12 +66,9 @@ class ItemMasterController extends Controller
 
     public function update(Request $request, $id)
     {
-        //variable to get the data without repeating the code
-        $data = $request->all();
-
-        //validation of the data
-        $validator = Validator::make($data, [
-            'name' => 'required|string|max:255',
+        // OPTIONAL: allow nullable name during update
+        $validator = Validator::make($request->all(), [
+            'name' => 'nullable|string|max:255',            // CHANGED
             'variant' => 'nullable|string|max:255',
             'farmer_price' => 'required|numeric',
             'selling_price' => 'nullable|numeric',

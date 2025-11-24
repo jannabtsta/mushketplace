@@ -5,7 +5,7 @@ import { useToast } from 'primevue/usetoast';
 
 const toast = useToast();
 const items = ref([]);
-const name = ref('');
+const name = ref(''); // retained but unused (could be removed safely)
 const variant = ref('');
 const farmer_price = ref('0');
 const selling_price = ref('0');
@@ -34,7 +34,7 @@ const createItem = async () => {
   try {
     loading.value = true;
     const payload = {
-      name: name.value,
+      // REMOVED name (auto-generated in backend)
       variant: variant.value,
       farmer_price: farmer_price.value,
       selling_price: selling_price.value,
@@ -48,7 +48,6 @@ const createItem = async () => {
     console.log('Response:', res.data); // DEBUG
     
     toast.add({ severity: 'success', summary: 'Created', detail: 'Item master created', life: 3000 });
-    name.value = '';
     variant.value = '';
     farmer_price.value = '0';
     selling_price.value = '0';
@@ -73,11 +72,15 @@ const createItem = async () => {
     <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Item Masters</h2>
 
     <div class="grid grid-cols-1 gap-4 mb-6">
-      <input v-model="name" placeholder="Name" class="p-2 border rounded" />
-      <input v-model="variant" placeholder="Variant" class="p-2 border rounded" />
-      <input v-model="farmer_price" placeholder="Farmer price" type="number" class="p-2 border rounded" />
-      <input v-model="selling_price" placeholder="Selling price" type="number" class="p-2 border rounded" />
-      <button @click="createItem" :disabled="loading" class="bg-blue-600 text-white p-2 rounded">{{ loading ? 'Saving...' : 'Create' }}</button>
+      <label class="font-medium">Variant <span class="text-red-500">*</span></label>
+      <input v-model="variant" placeholder="Variant" class="p-2 border rounded" required />
+      <label class="font-medium">Farmer Price <span class="text-red-500">*</span></label>
+      <input v-model="farmer_price" type="number" class="p-2 border rounded" required />
+      <label class="font-medium">Selling Price <span class="text-red-500">*</span></label>
+      <input v-model="selling_price" type="number" class="p-2 border rounded" required />
+      <button @click="createItem" :disabled="loading" class="bg-blue-600 text-white p-2 rounded">
+        {{ loading ? 'Saving...' : 'Create' }}
+      </button>
     </div>
 
     <table class="w-full table-auto">

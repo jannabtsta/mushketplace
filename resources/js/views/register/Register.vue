@@ -112,26 +112,26 @@ const goBack = () => {
             <div>
               <!-- NEW: Role selection before OTP -->
               <div class="mb-6">
-                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Account Type</label>
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Account Type <span class="text-red-500">*</span></label>
                 <Select v-model="role" :options="roleOptions" optionLabel="label" optionValue="value" placeholder="Select account type" class="w-full md:w-[30rem]" />
               </div>
 
               <!-- NEW: Referral required for rider -->
               <div v-if="role==='rider'" class="mb-6">
-                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Referral Code</label>
-                <InputText v-model="referral" placeholder="Enter referral code provided by admin" class="w-full md:w-[30rem]" />
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Rider Code <span class="text-red-500">*</span></label>
+                <InputText v-model="referral" placeholder="Enter rider code provided by admin" class="w-full md:w-[30rem]" />
               </div>
 
               <!-- Email Step -->
               <div v-if="!otpSent">
-                <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email Address</label>
+                <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email Address <span class="text-red-500">*</span></label>
                 <InputText id="email" type="email" placeholder="Enter your email" class="w-full md:w-[30rem] mb-6" v-model="email" />
                 <Button label="Send OTP" class="w-full" @click="sendOTP" />
               </div>
 
               <!-- OTP Step -->
               <div v-else-if="!verified">
-                <label for="otp" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Enter OTP</label>
+                <label for="otp" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Enter OTP <span class="text-red-500">*</span></label>
                 <InputText id="otp" type="text" placeholder="Enter the 6-digit OTP" class="w-full md:w-[30rem] mb-6" v-model="otp" />
                 <Button label="Verify OTP" class="w-full" @click="verifyOTP" />
               </div>

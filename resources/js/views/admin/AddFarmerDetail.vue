@@ -114,42 +114,22 @@ const createFarmer = async () => {
     <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Add Farmer Detail</h2>
 
     <div class="grid grid-cols-1 gap-4 mb-6">
-      <input v-model="business_name" placeholder="Business name" class="p-2 border rounded" />
-      <input v-model="business_address" placeholder="Business address" class="p-2 border rounded" />
+      <label class="font-medium">Business name <span class="text-red-500">*</span></label>
+      <input v-model="business_name" placeholder="Business name" class="p-2 border rounded" required />
+      <label class="font-medium">Business address <span class="text-red-500">*</span></label>
+      <input v-model="business_address" placeholder="Business address" class="p-2 border rounded" required />
 
-      <!-- Province -->
-      <Select
-        v-model="province"
-        :options="PROVINCES"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Select Province"
-        class="p-2 border rounded"
-      />
+      <label class="font-medium">Province <span class="text-red-500">*</span></label>
+      <Select v-model="province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="p-2 border rounded" required />
 
-      <!-- Municipality (depends on Province) -->
-      <Select
-        v-model="municipality"
-        :options="cityOptions"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Select Municipality/City"
-        :disabled="!province"
-        class="p-2 border rounded"
-      />
+      <label class="font-medium">Municipality/City <span class="text-red-500">*</span></label>
+      <Select v-model="municipality" :options="cityOptions" optionLabel="label" optionValue="value" placeholder="Select Municipality/City" :disabled="!province" class="p-2 border rounded" required />
 
-      <!-- Barangay (depends on Municipality) -->
-      <Select
-        v-model="barangay"
-        :options="barangayOptions"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Select Barangay"
-        :disabled="!municipality"
-        class="p-2 border rounded"
-      />
+      <label class="font-medium">Barangay <span class="text-red-500">*</span></label>
+      <Select v-model="barangay" :options="barangayOptions" optionLabel="label" optionValue="value" placeholder="Select Barangay" :disabled="!municipality" class="p-2 border rounded" required />
 
-      <input v-model="business_contact_no" placeholder="Contact no" class="p-2 border rounded" />
+      <label class="font-medium">Contact no <span class="text-red-500">*</span></label>
+      <input v-model="business_contact_no" placeholder="Contact no" class="p-2 border rounded" required />
 
       <button @click="createFarmer" :disabled="loading" class="bg-green-600 text-white p-2 rounded">
         {{ loading ? 'Saving...' : 'Create Farmer' }}

@@ -155,8 +155,8 @@ if (route.query?.address) {
               </div>
             </template>
           </Dialog>
-          <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Delivery Address</label>
-          <InputText v-model="form.delivery_address" class="w-full mb-6" />
+          <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Delivery Address <span class="text-red-500">*</span></label>
+          <InputText v-model="form.delivery_address" class="w-full mb-6" required />
 
           <Button label="Complete Registration" class="w-full" @click="submitConsumer" />
 

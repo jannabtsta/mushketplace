@@ -304,7 +304,7 @@ const goBack = () => {
             <div>
               <!-- Names -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                First Name
+                First Name <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
               </label>
               <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.first_name}" />
@@ -316,75 +316,75 @@ const goBack = () => {
               <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.middle_name}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Last Name
+                Last Name <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
               </label>
               <InputText v-model="form.last_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.last_name}" />
 
               <!-- Email (locked) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Email <span class="text-sm text-muted-color">(locked after verification)</span>
+                Email <span class="text-red-500">*</span> <span class="text-sm text-muted-color">(locked after verification)</span>
                 <span v-if="fieldErrors.email" class="text-red-500 text-sm ml-2">- {{ fieldErrors.email }}</span>
               </label>
               <InputText v-model="form.email" :readonly="true" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.email}" />
 
               <!-- Passwords -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Password
+                Password <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.password" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password }}</span>
               </label>
               <InputText type="password" v-model="form.password" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.password}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Confirm Password
+                Confirm Password <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.password_confirmation" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password_confirmation }}</span>
               </label>
               <InputText type="password" v-model="form.password_confirmation" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.password_confirmation}" />
 
               <!-- Contact -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Contact Number
+                Contact Number <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.contact_no" class="text-red-500 text-sm ml-2">- {{ fieldErrors.contact_no }}</span>
               </label>
               <InputText v-model="form.contact_no" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.contact_no}" />
 
               <!-- PROVINCE -> CITY -> (Barangay then Street/House No.) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-4">
-                Province
+                Province <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.province" class="text-red-500 text-sm ml-2">- {{ fieldErrors.province }}</span>
               </label>
               <Select v-model="form.province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.province}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                City
+                City <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.municipality" class="text-red-500 text-sm ml-2">- {{ fieldErrors.municipality }}</span>
               </label>
               <Select v-model="form.municipality" :options="cityOptions" optionLabel="label" optionValue="value" placeholder="Select City" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.municipality}" />
 
               <!-- Barangay becomes Select and depends on City -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Barangay
+                Barangay <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.barangay" class="text-red-500 text-sm ml-2">- {{ fieldErrors.barangay }}</span>
               </label>
               <Select v-model="form.barangay" :options="barangayOptions" optionLabel="label" optionValue="value" placeholder="Select Barangay" class="w-full md:w-[30rem] mb-4" :disabled="!form.municipality" :class="{'p-invalid': fieldErrors.barangay}" />
 
               <!-- Street/House No. (was Address) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Street/House No.
+                Street/House No. <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
               </label>
               <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
 
               <!-- Birth Date (18+ only) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Birth Date
+                Birth Date <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.birth_day" class="text-red-500 text-sm ml-2">- {{ fieldErrors.birth_day }}</span>
               </label>
               <InputText type="date" v-model="form.birth_day" :max="maxBirth" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.birth_day}" />
 
               <!-- CHANGED: Account Type (read-only, chosen in /register) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Account Type
+                Account Type <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.role" class="text-red-500 text-sm ml-2">- {{ fieldErrors.role }}</span>
               </label>
               <div class="mb-8">

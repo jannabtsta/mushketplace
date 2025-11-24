@@ -91,19 +91,19 @@ const addStock = async () => {
 
     <div class="space-y-4">
       <div>
-        <label class="block text-gray-700 font-medium mb-2">Item Variant</label>
-        <select v-model="selectedItemId" class="w-full p-2 border rounded-md">
+        <label class="block text-gray-700 font-medium mb-2">Item Variant <span class="text-red-500">*</span></label>
+        <select v-model="selectedItemId" class="w-full p-2 border rounded-md" required>
           <option value="" disabled>Select variant</option>
           <!-- show SELLING price instead of farmer price -->
           <option v-for="item in items" :key="item.id" :value="item.id">
-            {{ item.variant || item.name }} - ₱{{ item.selling_price }}
+            {{ item.name }} --- ₱{{ item.selling_price }}
           </option>
         </select>
       </div>
 
       <div>
-        <label class="block text-gray-700 font-medium mb-2">Farmer</label>
-        <select v-model="selectedFarmerId" class="w-full p-2 border rounded-md">
+        <label class="block text-gray-700 font-medium mb-2">Farmer <span class="text-red-500">*</span></label>
+        <select v-model="selectedFarmerId" class="w-full p-2 border rounded-md" required>
           <option value="" disabled>Select farmer (optional)</option>
           <option v-for="f in farmers" :key="f.id" :value="f.id">{{ f.business_name || f.id }}</option>
         </select>
@@ -113,8 +113,8 @@ const addStock = async () => {
       </div>
 
       <div>
-        <label class="block text-gray-700 font-medium mb-2">Quantity (kg)</label>
-        <input v-model="qty" type="number" class="w-full p-2 border rounded-md" placeholder="Enter quantity" />
+        <label class="block text-gray-700 font-medium mb-2">Quantity (kg) <span class="text-red-500">*</span></label>
+        <input v-model="qty" type="number" class="w-full p-2 border rounded-md" placeholder="Enter quantity" required />
       </div>
 
       <div>

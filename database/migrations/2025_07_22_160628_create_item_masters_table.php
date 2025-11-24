@@ -14,8 +14,9 @@ return new class extends Migration
         Schema::create('item_masters', function (Blueprint $table) {
             $table->id();
             $table->string('name')->nullable();
+            $table->string('variant')->nullable(); // ADDED: variant column
             $table->decimal('farmer_price', 18, 6)->default(0);
-             $table->decimal('selling_price', 18, 6)->default(0);
+            $table->decimal('selling_price', 18, 6)->default(0);
             $table->timestamps();
         });
     }

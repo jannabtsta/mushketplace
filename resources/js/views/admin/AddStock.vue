@@ -19,9 +19,9 @@ const loadOptions = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
+    // Add cache-busting timestamp to prevent stale data
     const [itemsRes, farmersRes] = await Promise.all([
-      axios.get('http://127.0.0.1:8000/api/item-masters'),
-      // load farmer details (admin Add Farmer writes to farmer-details)
+      axios.get(`http://127.0.0.1:8000/api/item-masters?_t=${Date.now()}`),
       axios.get('http://127.0.0.1:8000/api/farmer-details'),
     ]);
     items.value = itemsRes.data;
@@ -121,16 +121,6 @@ const addStock = async () => {
         <label class="block text-gray-700 font-medium mb-2">Total Sales (₱)</label>
         <input :value="total_sales" readonly type="text" class="w-full p-2 border rounded-md bg-gray-100" />
       </div>
-
-    <!--<div>
-        <label class="block text-gray-700 font-medium mb-2">Farmer ID</label>
-        <input v-model="farmer_id" type="number" class="w-full p-2 border rounded-md" placeholder="Enter farmer ID" />
-      </div>
-
-      <div>
-        <label class="block text-gray-700 font-medium mb-2">Item ID</label>
-        <input v-model="item_id" type="number" class="w-full p-2 border rounded-md" placeholder="Enter item ID" />
-      </div> -->
 
       <button
         :disabled="loading"

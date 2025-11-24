@@ -18,17 +18,20 @@ class ItemMasterController extends Controller
 
     public function index()
     {
-        return response()->json(['message' => $this->repo->index()], 200);
+        return response()->json($this->repo->index(), 200);
     }
 
     public function show($id)
     {
-        return response()->json(['message' => $this->repo->show($id)], 200);
+        return response()->json($this->repo->show($id), 200);
     }
+    
     public function store(Request $request)
     {
         //variable to get the data without repeating the code
         $data = $request->all();
+
+        \Log::info('ItemMaster store request:', $data); // DEBUG
 
         //validation of the data
         $validator = Validator::make($data, [
@@ -38,12 +41,22 @@ class ItemMasterController extends Controller
             'selling_price' => 'nullable|numeric',
         ]);
         if ($validator->fails()) {
+            \Log::error('Validation failed:', $validator->errors()->toArray()); // DEBUG
             return response()->json(['errors' => $validator->errors()], 422);
         }
         //to filter what the system will get only
         $input = Arr::only($data, ['name', 'variant', 'farmer_price', 'selling_price']);
+        
+        \Log::info('Filtered input:', $input); // DEBUG
 
-        return response()->json(['message' => $this->repo->store($input)], 200);
+        try {
+            $created = $this->repo->store($input);
+            \Log::info('Created item:', (array)$created); // DEBUG
+            return response()->json($created, 201);
+        } catch (\Exception $e) {
+            \Log::error('Store failed:', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]); // DEBUG
+            return response()->json(['message' => 'Failed to create item', 'error' => $e->getMessage()], 500);
+        }
     }
 
     public function update(Request $request, $id)
@@ -64,11 +77,11 @@ class ItemMasterController extends Controller
         //to filter what the system will get only
         $input = Arr::only($data, ['name', 'variant', 'farmer_price', 'selling_price']);
 
-        return response()->json(['message' => $this->repo->update($input, $id)], 200);
+        return response()->json($this->repo->update($input, $id), 200);
     }
 
     public function destroy($id)
     {
-        return response()->json(['message' => $this->repo->delete($id)], 200);
+        return response()->json($this->repo->delete($id), 200);
     }
 }

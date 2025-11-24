@@ -17,7 +17,8 @@ const loadItems = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+    // Add cache-busting timestamp
+    const res = await axios.get(`http://127.0.0.1:8000/api/item-masters?_t=${Date.now()}`);
     items.value = res.data;
   } catch (e) {
     console.error(e);
@@ -38,11 +39,14 @@ const createItem = async () => {
       farmer_price: farmer_price.value,
       selling_price: selling_price.value,
     };
-  const token = localStorage.getItem('token');
-  if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  else delete axios.defaults.headers.common['Authorization'];
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
 
-  const res = await axios.post('http://127.0.0.1:8000/api/user/itemmaster', payload);
+    console.log('Sending payload:', payload); // DEBUG
+    const res = await axios.post('http://127.0.0.1:8000/api/item-masters', payload);
+    console.log('Response:', res.data); // DEBUG
+    
     toast.add({ severity: 'success', summary: 'Created', detail: 'Item master created', life: 3000 });
     name.value = '';
     variant.value = '';
@@ -50,11 +54,13 @@ const createItem = async () => {
     selling_price.value = '0';
     await loadItems();
   } catch (err) {
-    console.error(err);
+    console.error('Full error:', err); // DEBUG
+    console.error('Error response:', err.response?.data); // DEBUG
     if (err.response?.status === 401) {
       toast.add({ severity: 'warn', summary: 'Unauthorized', detail: 'Please log in as admin', life: 4000 });
     } else {
-      toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to create item', life: 3000 });
+      const errorMsg = err.response?.data?.message || err.response?.data?.errors || 'Failed to create item';
+      toast.add({ severity: 'error', summary: 'Error', detail: JSON.stringify(errorMsg), life: 5000 });
     }
   } finally {
     loading.value = false;

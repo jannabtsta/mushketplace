@@ -35,13 +35,15 @@ Route::middleware(['auth:sanctum'])->group(function () {
   //  Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
     Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update', 'delete']);
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
-    Route::apiResource('user/itemmaster', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
+    
+    // FIXED: Unified item-masters endpoint (removed user/itemmaster)
+    Route::apiResource('item-masters', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
+    
     // Public endpoints for dropdowns
     Route::get('/farmers', [App\Http\Controllers\Api\Farmer\FarmerController::class, 'index']);
   Route::get('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'index']);
   Route::post('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'store']);
-    Route::get('/item-masters', [App\Http\Controllers\Api\ItemMaster\PublicItemMasterController::class, 'index']);
-
+    
     Route::apiResource('request-order', App\Http\Controllers\Api\RequestOrder\RequestOrderController::class);
 
     //FINAL REGISTRATION ROUTES

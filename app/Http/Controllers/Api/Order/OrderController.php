@@ -83,6 +83,11 @@ class OrderController extends Controller
                     'updated_at' => Carbon::now(),
                 ]);
 
+                // NEW: remove any related GCash requests tied to this order
+                DB::table('gcash_requests')
+                    ->where('order_id', $ord->id)
+                    ->delete();
+
                 DB::commit();
             } catch (\Throwable $e) {
                 DB::rollBack();
@@ -470,8 +475,8 @@ class OrderController extends Controller
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
             ->whereNull('o.rider_id')
-            // CHANGED: include 'packed' so packed COD orders become assignable
-            ->whereIn('o.status', ['pending', 'awaiting_verification', 'paid', 'packed'])
+            // CHANGED: only include packed orders now
+            ->where('o.status', 'packed')
             ->orderBy('o.created_at', 'desc')
             ->select(
                 // coalesce here as well
@@ -640,6 +645,9 @@ class OrderController extends Controller
         $order = DB::table('orders')->where('id', $id)->first();
         if (!$order) {
             return response()->json(['message' => 'Order not found'], 404);
+        }
+        if ($order->status !== 'packed') {
+            return response()->json(['message' => 'Order must be packed before assignment'], 422); // NEW GUARD
         }
         if (!is_null($order->rider_id)) {
             return response()->json(['message' => 'Order already assigned'], 409);

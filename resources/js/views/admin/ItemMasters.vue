@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
@@ -15,6 +15,7 @@ const loading = ref(false);
 const otpLoading = ref(false);
 const registerLoading = ref(false);
 const loginLoading = ref(false);
+const searchTerm = ref('');
 
 const loadItems = async () => {
   try {
@@ -70,6 +71,19 @@ const createItem = async () => {
     loading.value = false;
   }
 };
+
+const filteredItems = computed(() => {
+  if (!searchTerm.value.trim()) return items.value;
+  const q = searchTerm.value.trim().toLowerCase();
+  return items.value.filter(it => {
+    const idMatch = String(it.id).includes(q);
+    const nameMatch = (it.name || '').toLowerCase().includes(q);
+    const variantMatch = (it.variant || '').toLowerCase().includes(q);
+    const farmerMatch = String(it.farmer_price ?? '').toLowerCase().includes(q);
+    const sellingMatch = String(it.selling_price ?? '').toLowerCase().includes(q);
+    return idMatch || nameMatch || variantMatch || farmerMatch || sellingMatch;
+  });
+});
 </script>
 
 <template>
@@ -88,6 +102,15 @@ const createItem = async () => {
       </button>
     </div>
 
+    <!-- NEW: Search box -->
+    <div class="mb-4">
+      <input
+        v-model="searchTerm"
+        placeholder="Search Item Masters"
+        class="w-full p-2 border rounded"
+      />
+    </div>
+
     <table class="w-full table-auto">
       <thead>
         <tr>
@@ -99,12 +122,15 @@ const createItem = async () => {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="it in items" :key="it.id">
+        <tr v-for="it in filteredItems" :key="it.id">
           <td>{{ it.id }}</td>
           <td>{{ it.name }}</td>
           <td>{{ it.variant }}</td>
           <td>{{ it.farmer_price }}</td>
           <td>{{ it.selling_price }}</td>
+        </tr>
+        <tr v-if="filteredItems.length === 0">
+          <td colspan="5" class="p-4 text-center text-gray-500">No matches found</td>
         </tr>
       </tbody>
     </table>

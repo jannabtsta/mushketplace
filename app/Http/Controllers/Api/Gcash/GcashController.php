@@ -131,12 +131,31 @@ class GcashController extends Controller
         $user = $request->user();
         if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
 
+        // NEW: cleanup orphaned gcash_requests whose order was removed
+        try {
+            $orphanIds = DB::table('gcash_requests as gr')
+                ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
+                ->whereNotNull('gr.order_id')
+                ->whereNull('o.id')
+                ->pluck('gr.id');
+
+            if ($orphanIds->count() > 0) {
+                DB::table('gcash_requests')->whereIn('id', $orphanIds)->delete();
+            }
+        } catch (\Throwable $e) {
+            logger()->warning('Failed to cleanup orphaned GCash requests: ' . $e->getMessage());
+        }
+
         // Existing: load gcash_requests (pending)
         $rowsReq = DB::table('gcash_requests as gr')
             ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
             ->leftJoin('users as u', 'u.id', '=', 'gr.user_id')
             ->leftJoin('consumers as c', 'c.user_id', '=', 'u.id')
             ->where('gr.status', 'pending')
+            // NEW: exclude any rows whose order_id points to a non-existent order
+            ->where(function ($q) {
+                $q->whereNull('gr.order_id')->orWhereNotNull('o.id');
+            })
             ->orderBy('gr.created_at')
             ->select(
                 'gr.*',

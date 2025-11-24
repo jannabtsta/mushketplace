@@ -94,6 +94,7 @@ const ACTIVE_STATUSES = [
   'accepted',
   'packed',
   'out_for_delivery',
+  'dropped_off',
   'not_delivered'
 ];
 
@@ -107,6 +108,7 @@ const getStatusColor = (status) => {
     accepted: 'bg-blue-600',
     packed: 'bg-teal-600',
     out_for_delivery: 'bg-cyan-600',
+    dropped_off: 'bg-cyan-600', // same color as out_for_delivery
     not_delivered: 'bg-gray-600',
     delivered: 'bg-gray-500',
     cancelled: 'bg-red-500',
@@ -117,7 +119,13 @@ const getStatusColor = (status) => {
   return colors[status] || 'bg-gray-400';
 };
 
-// CHANGED: include all active lifecycle statuses
+// NEW: transform status for consumer display
+const getStatusDisplayText = (status) => {
+  // Map 'dropped_off' to 'out for delivery' for consumer view
+  if (status === 'dropped_off') return 'OUT FOR DELIVERY';
+  return (status || '').replace('_', ' ').toUpperCase();
+};
+
 const filteredOrders = () => {
   switch (activeTab.value) {
     case 'active':
@@ -334,7 +342,7 @@ onUnmounted(() => {
               @click="openRefund(order)"
             >Request Refund</button>
             <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
-              {{ order.status.replace('_', ' ').toUpperCase() }}
+              {{ getStatusDisplayText(order.status) }}
             </span>
           </div>
         </div>
@@ -478,7 +486,7 @@ onUnmounted(() => {
           </div>
           <div>
             <p class="text-gray-600">Status</p>
-            <p class="font-semibold capitalize">{{ (invoiceOrder?.status || '').replace('_',' ') }}</p>
+            <p class="font-semibold capitalize">{{ getStatusDisplayText(invoiceOrder?.status || '') }}</p>
             <p class="text-gray-600 mt-2">Payment Method</p>
             <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method }}</p>
           </div>

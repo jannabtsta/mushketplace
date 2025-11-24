@@ -14,7 +14,7 @@ const adminMenu = ref([
             { label: 'Admin Home', icon: 'pi pi-fw pi-cog', to: '/admin/home' },
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
-            { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
+            { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             // ...removed from here: Assigning Orders, Order Status, Refunds...
         ]
@@ -29,7 +29,7 @@ const superAdminMenu = ref([
             { label: 'Admin Home', icon: 'pi pi-fw pi-cog', to: '/admin/home' },
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
-            { label: 'Add Rider Referral', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
+            { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
             // ...removed from here: Pending GCash Requests, Assigning Orders, Order Status, Refunds...
         ]

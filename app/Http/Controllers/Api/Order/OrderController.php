@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema; // NEW
 
 class OrderController extends Controller
 {
@@ -401,44 +402,60 @@ class OrderController extends Controller
     public function uploadProof(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'proof_of_payment' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            // CHANGED: allow array of files
+            'proof_of_payment' => 'required',
+            'proof_of_payment.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120',
             'order_id' => 'required|integer|exists:orders,id',
-            // NEW: require a reference number/string from consumer
             'reference' => 'required|string|max:255',
         ]);
-
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
         $order = DB::table('orders')->where('id', $request->order_id)->first();
-        if (! $order) {
+        if (!$order) {
             return response()->json(['message' => 'Order not found'], 404);
         }
-
         $user = $request->user();
         if ($user && $order->consumer_id && $order->consumer_id != $user->id) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        $file = $request->file('proof_of_payment');
-        // store under storage/app/public/order_proofs
-        $path = $file->store('public/order_proofs');
+        $files = $request->file('proof_of_payment');
+        if (!is_array($files)) {
+            // Single file fallback
+            $files = [$files];
+        }
 
-        // Convert to public storage path (requires php artisan storage:link)
-        $publicPath = str_replace('public/', 'storage/', $path);
+        $storedPaths = [];
+        foreach ($files as $file) {
+            if (!$file) continue;
+            $path = $file->store('public/order_proofs');
+            $publicPath = str_replace('public/', 'storage/', $path);
+            $storedPaths[] = $publicPath;
+        }
 
-        DB::table('orders')->where('id', $order->id)->update([
-            'proof_of_payment_path' => $publicPath,
-            'proof_reference' => $request->input('reference'), // NEW: persist reference
+        $primary = $storedPaths[0] ?? null;
+
+        $updateData = [
+            'proof_of_payment_path' => $primary,
+            'proof_reference' => $request->input('reference'),
             'status' => 'awaiting_verification',
             'updated_at' => Carbon::now(),
-        ]);
+        ];
+
+        // Optional extra column if exists
+        if (Schema::hasColumn('orders', 'proof_of_payment_paths')) {
+            $updateData['proof_of_payment_paths'] = json_encode($storedPaths);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update($updateData);
 
         return response()->json([
-            'message' => 'Proof uploaded successfully',
-            'path' => $publicPath,
-            'reference' => $request->input('reference') // return reference for immediate UI update
+            'message' => 'Proof(s) uploaded successfully',
+            'path' => $primary,
+            'paths' => $storedPaths,
+            'reference' => $request->input('reference')
         ], 200);
     }
 

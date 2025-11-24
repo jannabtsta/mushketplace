@@ -117,7 +117,7 @@ onUnmounted(() => {
           <ul class="role-features">
             <li>✓ Real-time inventory</li>
             <li>✓ Easy ordering</li>
-            <li>✓ Order tracking</li>
+            <li>✓ Order status tracking</li>
           </ul>
           <Button 
             label="Start Shopping" 
@@ -160,7 +160,6 @@ onUnmounted(() => {
           </p>
           <ul class="role-features">
             <li>✓ Delivery assignments</li>
-            <li>✓ Route optimization</li>
             <li>✓ Status updates</li>
           </ul>
           <Button 

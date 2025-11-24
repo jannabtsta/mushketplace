@@ -8,7 +8,8 @@ const orders = ref([]);
 const loading = ref(false);
 const showProofDialog = ref(false);
 const selectedOrder = ref(null);
-const proofFile = ref(null);
+const proofFile = ref(null); // UNUSED after change
+const proofFiles = ref([]);  // NEW: multiple files
 const proofReference = ref(''); // NEW: store user-entered reference
 const uploading = ref(false);
 const showInvoiceDialog = ref(false);
@@ -134,12 +135,15 @@ const openProofDialog = (order) => {
 };
 
 const handleFileUpload = (event) => {
-  proofFile.value = event.target.files[0];
+  // CHANGED: support multiple
+  const list = Array.from(event.target.files || []);
+  proofFiles.value = list;
+  proofFile.value = list[0] || null;
 };
 
 const uploadProof = async () => {
-  if (!proofFile.value) {
-    toast.add({ severity: 'warn', summary: 'Warning', detail: 'Please select a proof of payment', life: 3000 });
+  if (!proofFiles.value.length) {
+    toast.add({ severity: 'warn', summary: 'Warning', detail: 'Please select at least one proof image', life: 3000 });
     return;
   }
   if (!proofReference.value || !proofReference.value.trim()) {
@@ -150,9 +154,9 @@ const uploadProof = async () => {
   try {
     uploading.value = true;
     const formData = new FormData();
-    formData.append('proof_of_payment', proofFile.value);
+    proofFiles.value.forEach(f => formData.append('proof_of_payment[]', f)); // CHANGED
     formData.append('order_id', selectedOrder.value.id);
-    formData.append('reference', proofReference.value.trim()); // NEW: include reference
+    formData.append('reference', proofReference.value.trim());
 
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -161,10 +165,10 @@ const uploadProof = async () => {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
 
-    toast.add({ severity: 'success', summary: 'Success', detail: 'Proof of payment uploaded', life: 3000 });
+    toast.add({ severity: 'success', summary: 'Success', detail: 'Proof(s) uploaded', life: 3000 });
     showProofDialog.value = false;
-    proofFile.value = null;
-    proofReference.value = ''; // clear after upload
+    proofFiles.value = [];
+    proofReference.value = '';
     await loadOrders();
   } catch (err) {
     console.error(err);
@@ -217,8 +221,22 @@ const openRefund = (o) => {
   showRefundDialog.value = true;
 };
 
-const handleRefundFiles = (e) => {
-  refundFiles.value = Array.from(e.target.files || []);
+// REPLACED: original handleRefundFiles (overwrite) with append logic
+const appendRefundFiles = (e) => {
+  const picked = Array.from(e.target.files || []);
+  picked.forEach(f => {
+    // avoid duplicates by name + size
+    if (!refundFiles.value.some(x => x.name === f.name && x.size === f.size)) {
+      refundFiles.value.push(f);
+    }
+  });
+  // reset input so same file can be picked again if needed
+  e.target.value = '';
+};
+
+// OPTIONAL: allow removing a single file
+const removeRefundFile = (idx) => {
+  refundFiles.value.splice(idx, 1);
 };
 
 const submitRefund = async () => {
@@ -418,7 +436,14 @@ onUnmounted(() => {
         <label class="block text-sm font-medium mb-2">Reference / Transaction No.</label>
         <input type="text" v-model="proofReference" placeholder="Enter payment reference number" class="mb-4 w-full border rounded p-2" />
 
-        <input type="file" @change="handleFileUpload" accept="image/*" class="mb-4 w-full" />
+        <input
+          type="file"
+          multiple
+          @change="handleFileUpload"
+          accept="image/*"
+          class="mb-2 w-full"
+        />
+        <div class="text-xs text-gray-500 mb-4">{{ proofFiles.length }} file(s) selected</div>
 
         <div class="flex gap-2">
           <button @click="uploadProof" :disabled="uploading" class="flex-1 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:bg-gray-400">
@@ -502,8 +527,32 @@ onUnmounted(() => {
         <label class="block text-sm font-medium mb-1">Reason</label>
         <textarea v-model="refundReason" rows="4" class="w-full border rounded p-2 mb-4" placeholder="Describe the issue"></textarea>
         <label class="block text-sm font-medium mb-1">Evidence (images)</label>
-        <input type="file" multiple accept="image/*" @change="handleRefundFiles" class="mb-4 w-full" />
+        <!-- CHANGED: remove multiple, append on each selection -->
+        <input
+          type="file"
+          accept="image/*"
+          @change="appendRefundFiles"
+          class="mb-3 w-full"
+        />
         <div class="text-xs text-gray-500 mb-4">{{ refundFiles.length }} file(s) selected</div>
+
+        <!-- NEW: preview list -->
+        <div v-if="refundFiles.length" class="flex flex-wrap gap-2 mb-4">
+          <div
+            v-for="(f,i) in refundFiles"
+            :key="f.name + '-' + f.lastModified + '-' + i"
+            class="border rounded p-2 text-xs flex flex-col items-center w-24"
+          >
+            <div class="truncate w-full" :title="f.name">{{ f.name }}</div>
+            <div class="text-[10px] text-gray-500">{{ (f.size/1024).toFixed(1) }} KB</div>
+            <button
+              type="button"
+              @click="removeRefundFile(i)"
+              class="mt-1 bg-red-500 text-white rounded px-1 py-0.5 text-[10px]"
+            >x</button>
+          </div>
+        </div>
+
         <div class="flex gap-2">
           <button
             @click="submitRefund"

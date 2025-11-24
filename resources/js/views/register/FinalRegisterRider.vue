@@ -280,7 +280,7 @@ const goBack = () => {
           </div>
 
           <div>
-            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">License Number <span class="text-red-500">*</span></label>
+            <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Plate Number <span class="text-red-500">*</span></label>
             <InputText
               v-model="form.license_no"
               :placeholder="platePlaceholder"

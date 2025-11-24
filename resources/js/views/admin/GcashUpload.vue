@@ -2,6 +2,8 @@
 import { ref } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 const file = ref(null);
@@ -42,8 +44,15 @@ const upload = async () => {
       <input type="file" accept="image/*" @change="onFileChange" />
     </div>
     <div class="flex gap-3">
-      <button class="bg-green-600 text-white px-4 py-2 rounded" @click="upload" :disabled="uploading">{{ uploading ? 'Uploading...' : 'Upload' }}</button>
+      <button class="bg-green-600 text-white px-4 py-2 rounded" @click="upload" :disabled="uploading">
+        {{ uploading ? 'Uploading...' : 'Upload' }}
+      </button>
     </div>
+    <Dialog v-model:visible="uploading" modal :closable="false" header="Uploading">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:46px;height:46px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

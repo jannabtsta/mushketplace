@@ -6,6 +6,7 @@ import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import { useRouter, useRoute } from 'vue-router';
 import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 import { useToast } from 'primevue/usetoast';
 
 const router = useRouter();
@@ -15,6 +16,7 @@ const form = ref({ delivery_address: '' });
 const errors = ref([]);
 const successMessage = ref('');
 const showTerms = ref(true);
+const submitting = ref(false);
 const toast = useToast();
 
 const submitConsumer = async () => {
@@ -35,6 +37,7 @@ const submitConsumer = async () => {
   }
   const registration = JSON.parse(staged);
 
+  submitting.value = true;
   try {
     const payload = {
       accepted_terms: true,
@@ -61,6 +64,8 @@ const submitConsumer = async () => {
     } else {
       errors.value = [err.response?.data?.message || 'An error occurred.'];
     }
+  } finally {
+    submitting.value = false;
   }
 };
 
@@ -170,6 +175,11 @@ if (route.query?.address) {
         </div>
       </div>
     </div>
+    <Dialog v-model:visible="submitting" modal :closable="false" header="Processing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:48px;height:48px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

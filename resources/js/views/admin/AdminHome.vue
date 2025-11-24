@@ -4,6 +4,8 @@ import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { onUnmounted } from 'vue';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const router = useRouter();
 const toast = useToast();
@@ -112,6 +114,11 @@ function go(route) {
         </tbody>
       </table>
     </div>
+    <Dialog v-model:visible="loading" modal :closable="false" header="Refreshing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:42px;height:42px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

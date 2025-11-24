@@ -8,6 +8,7 @@ import { useRouter, useRoute } from 'vue-router';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import Select from 'primevue/select';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const router = useRouter();
 const route = useRoute();
@@ -17,6 +18,7 @@ const errors = ref([]);
 const successMessage = ref('');
 const showTerms = ref(true);
 const toast = useToast();
+const submitting = ref(false);
 
 // NEW: vehicle type options
 const vehicleTypes = [
@@ -122,6 +124,7 @@ const submitRider = async () => {
   const registration = JSON.parse(staged);
 
   try {
+    submitting.value = true;
     const payload = {
       accepted_terms: true,
       registration,
@@ -153,6 +156,8 @@ const submitRider = async () => {
     } else {
       errors.value = [err.response?.data?.message || 'An error occurred.'];
     }
+  } finally {
+    submitting.value = false;
   }
 };
 
@@ -316,6 +321,12 @@ const goBack = () => {
         </div>
       </div>
     </div>
+
+    <Dialog v-model:visible="submitting" modal :closable="false" header="Processing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:50px;height:50px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

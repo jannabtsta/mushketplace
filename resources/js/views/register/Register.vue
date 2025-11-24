@@ -6,6 +6,8 @@ import FloatingConfigurator from '@/components/FloatingConfigurator.vue'
 import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
 import Select from 'primevue/select';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const email = ref('');
 const otp = ref('');
@@ -25,6 +27,8 @@ const roleOptions = [
 
 const router = useRouter()
 
+const otpLoading = ref(false);
+
 const sendOTP = async () => {
   message.value = '';
   // NEW: gate by role and referral (for rider)
@@ -41,6 +45,7 @@ const sendOTP = async () => {
     message.value = 'Please enter your email.';
     return;
   }
+  otpLoading.value = true;
   try {
     // 1) Pre-check email: availability + deliverability
     const check = await axios.post('http://127.0.0.1:8000/api/check-email', { email: e })
@@ -57,16 +62,21 @@ const sendOTP = async () => {
     otpSent.value = true
   } catch (err) {
     message.value = err.response?.data?.message || 'Failed to send OTP'
+  } finally {
+    otpLoading.value = false;
   }
 } 
 
 const verifyOTP = async () => {
+  otpLoading.value = true;
   try {
     const res = await axios.post('http://127.0.0.1:8000/api/verify-otp', { email: email.value, otp: otp.value })
     message.value = res.data.message
     verified.value = true
   } catch (err) {
     message.value = 'Invalid OTP'
+  } finally {
+    otpLoading.value = false;
   }
 }
 
@@ -153,6 +163,13 @@ const goBack = () => {
       </div>
     </div>
   </div>
+
+  <!-- NEW: OTP loading overlay -->
+  <Dialog v-model:visible="otpLoading" modal :closable="false" header="Processing">
+    <div class="flex justify-center p-6">
+      <ProgressSpinner style="width:50px;height:50px" strokeWidth="4" />
+    </div>
+  </Dialog>
 </template>
 
 <style scoped>

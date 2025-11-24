@@ -2,6 +2,8 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 
@@ -9,6 +11,7 @@ const admins = ref([]);
 const email = ref('');
 const name = ref('');
 const loading = ref(false);
+const listLoading = ref(false);
 
 // Ensure axios Authorization header is set from token stored at login
 const token = localStorage.getItem('token');
@@ -16,12 +19,15 @@ if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 else delete axios.defaults.headers.common['Authorization'];
 
 const loadAdmins = async () => {
+  listLoading.value = true;
   try {
     const res = await axios.get('http://127.0.0.1:8000/api/admins');
     admins.value = (res.data || []);
   } catch (err) {
     console.error(err);
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load admins' });
+  } finally {
+    listLoading.value = false;
   }
 };
 
@@ -86,4 +92,10 @@ const invite = async () => {
       </table>
     </div>
   </div>
+
+  <Dialog :visible="loading || listLoading" modal :closable="false" header="Processing">
+    <div class="flex justify-center p-6">
+      <ProgressSpinner strokeWidth="4" style="width:48px;height:48px" />
+    </div>
+  </Dialog>
 </template>

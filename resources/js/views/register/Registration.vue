@@ -6,6 +6,8 @@ import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 import { useRouter, useRoute } from 'vue-router';
 
 const router = useRouter();
@@ -31,6 +33,7 @@ const form = ref({
 
 const message = ref('');
 const checked = ref(false);
+const registerLoading = ref(false);
 
 // Hard-lock the email to the verified value
 const initialEmail = ref('');
@@ -252,11 +255,8 @@ const fullAddress = computed(() => {
 // ✅ Register function
 const registerUser = async () => {
   const errs = validateClient(form.value);
-  if (errs.length) {
-    message.value = errs[0];
-    return;
-  }
-
+  if (errs.length) { message.value = errs[0]; return; }
+  registerLoading.value = true;
   try {
     // Store the initial registration payload locally; account is NOT created yet
     localStorage.setItem('pendingRegistration', JSON.stringify(form.value));
@@ -272,6 +272,8 @@ const registerUser = async () => {
   } catch (err) {
     console.error('❌ Registration staging error:', err);
     message.value = 'Something went wrong.';
+  } finally {
+    registerLoading.value = false;
   }
 };
 
@@ -404,6 +406,13 @@ const goBack = () => {
           </div>
         </div>
       </div>
+
+      <!-- Processing Spinner Dialog -->
+      <Dialog v-model:visible="registerLoading" modal :closable="false" header="Processing">
+        <div class="flex justify-center p-6">
+          <ProgressSpinner strokeWidth="4" style="width:52px;height:52px" />
+        </div>
+      </Dialog>
 
       <!-- ...existing code for layout wrappers if any... -->
 

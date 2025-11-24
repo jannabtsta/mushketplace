@@ -2,6 +2,8 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 const orders = ref([]);
@@ -272,6 +274,8 @@ const evidenceUrl = (p) => {
   if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
   return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
 };
+
+const globalLoading = () => loading.value || uploading.value || requestingRefund.value;
 
 onMounted(() => {
   loadOrders();
@@ -566,6 +570,12 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <Dialog :visible="globalLoading()" modal :closable="false" header="Processing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:54px;height:54px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

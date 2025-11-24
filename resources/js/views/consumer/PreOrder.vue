@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { ProductService } from '@/service/ProductService';
 import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 import InputNumber from 'primevue/inputnumber';
 import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
@@ -393,6 +394,9 @@ const dismissPaymentReminder = () => {
   showPaymentReminder.value = false;
 };
 
+// global loading state for payment actions
+const globalPayLoading = () => sending.value || placingOrder.value;
+
 </script>
 
 <template>
@@ -726,6 +730,13 @@ const dismissPaymentReminder = () => {
     to upload your proof of payment and its reference code.
   </p>
 </div>
+
+<!-- PAYMENT PROCESSING DIALOG -->
+<Dialog :visible="globalPayLoading()" modal :closable="false" header="Processing Payment">
+  <div class="flex justify-center p-6">
+    <ProgressSpinner strokeWidth="4" style="width:54px;height:54px" />
+  </div>
+</Dialog>
 
 </template>
 

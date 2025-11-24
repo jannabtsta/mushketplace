@@ -2,6 +2,8 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 const items = ref([]);
@@ -10,6 +12,9 @@ const variant = ref('');
 const farmer_price = ref('0');
 const selling_price = ref('0');
 const loading = ref(false);
+const otpLoading = ref(false);
+const registerLoading = ref(false);
+const loginLoading = ref(false);
 
 const loadItems = async () => {
   try {
@@ -103,5 +108,11 @@ const createItem = async () => {
         </tr>
       </tbody>
     </table>
+
+    <Dialog v-model:visible="loading" modal :closable="false" header="Processing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:50px;height:50px" />
+      </div>
+    </Dialog>
   </div>
 </template>

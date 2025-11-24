@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast';
 
 import Button from 'primevue/button';
 import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const orders = ref([
     { id: 1, kg: 10, inputValue: '' },
@@ -12,9 +13,12 @@ const orders = ref([
 ]);
 
 const payment = ref(false);
+const confirming = ref(false);
 const toast = useToast();
 
 function submitOrder(order) {
+    confirming.value = true;
+    setTimeout(()=> { confirming.value = false; }, 800);
     toast.add({
         severity: 'success',
         summary: 'Order Confirmed',
@@ -62,6 +66,12 @@ onMounted(() => {
 
         <Dialog v-model:visible="payment" modal header="Payment" :style="{ width: '25rem' }">
             <!-- Payment form or content here -->
+        </Dialog>
+
+        <Dialog v-model:visible="confirming" modal :closable="false" header="Processing">
+          <div class="flex justify-center p-6">
+            <ProgressSpinner strokeWidth="4" style="width:46px;height:46px" />
+          </div>
         </Dialog>
     </div>
 </template>

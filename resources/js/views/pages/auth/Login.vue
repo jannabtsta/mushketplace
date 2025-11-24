@@ -1,10 +1,13 @@
 <script setup>
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
 import { ref } from 'vue';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const email = ref('');
 const password = ref('');
 const checked = ref(false);
+const loginLoading = ref(false);
 </script>
 
 <template>
@@ -55,6 +58,11 @@ const checked = ref(false);
             </div>
         </div>
     </div>
+    <Dialog v-model:visible="loginLoading" modal :closable="false" header="Signing In">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:46px;height:46px" />
+      </div>
+    </Dialog>
 </template>
 
 <style scoped>

@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { ProductService } from '@/service/ProductService';
 import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 import InputNumber from 'primevue/inputnumber';
 import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
@@ -195,6 +196,13 @@ const payWithGcashRequest = async () => {
             </div>
       </div>
     </div>
+
+    <!-- Spinner Dialog -->
+    <Dialog v-model:visible="sending" modal :closable="false" header="Processing Payment">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:52px;height:52px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

@@ -2,10 +2,13 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 const requests = ref([]);
 const loading = ref(false);
+const actionLoading = ref(false);
 const fileMap = ref({});
 
 // NEW: selling price map and invoice dialog state
@@ -63,6 +66,7 @@ const upload = async (id) => {
   }
   const fd = new FormData();
   fd.append('qr', file);
+  actionLoading.value = true;
   try {
     const res = await axios.post(`/api/gcash/requests/${id}/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
     toast.add({ severity: 'success', summary: 'Sent', detail: res.data.message });
@@ -70,12 +74,13 @@ const upload = async (id) => {
   } catch (e) {
     console.error(e);
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Upload failed' });
-  }
+  } finally { actionLoading.value = false; }
 };
 
 // NEW: verify an order's uploaded proof (admin confirms proof)
 const verifyOrder = async (orderId) => {
   if (!confirm('Verify this proof and mark order as paid?')) return;
+  actionLoading.value = true;
   try {
     const res = await axios.post(`/api/gcash/orders/${orderId}/verify`);
     toast.add({ severity: 'success', summary: 'Verified', detail: res.data.message || 'Order marked as paid' });
@@ -83,7 +88,7 @@ const verifyOrder = async (orderId) => {
   } catch (e) {
     console.error(e);
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Verification failed' });
-  }
+  } finally { actionLoading.value = false; }
 };
 
 // helpers for invoice using selling price
@@ -244,6 +249,12 @@ const printInvoice = () => window.print();
         </div>
       </div>
     </div>
+
+    <Dialog :visible="loading || actionLoading" modal :closable="false" header="Processing">
+      <div class="flex justify-center p-6">
+        <ProgressSpinner strokeWidth="4" style="width:50px;height:50px" />
+      </div>
+    </Dialog>
   </div>
 </template>
 

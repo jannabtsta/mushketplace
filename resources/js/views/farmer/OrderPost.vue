@@ -2,10 +2,11 @@
 import { ref, onMounted } from 'vue';
 import { ProductService } from '@/service/ProductService';
 import { useToast } from 'primevue/usetoast';
-
-import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
+const submitting = ref(false);
 
 const products = ref(null);
 const payment = ref(false);
@@ -20,7 +21,8 @@ function submitOrder(order) {
         toast.add({ severity: 'warn', summary: 'Invalid Input', detail: 'Please enter a valid quantity.', life: 3000 });
         return;
     }
-
+    submitting.value = true;
+    setTimeout(() => { submitting.value = false; }, 700); // fake brief processing
     toast.add({
         severity: 'success',
         summary: `Order #${order.id} Submitted`,
@@ -56,5 +58,11 @@ onMounted(() => {
         </div>
     </div>
 </template>
+
+<Dialog v-model:visible="submitting" modal :closable="false" header="Submitting">
+  <div class="flex justify-center p-6">
+    <ProgressSpinner strokeWidth="4" style="width:44px;height:44px" />
+  </div>
+</Dialog>
 
 <style scoped></style>

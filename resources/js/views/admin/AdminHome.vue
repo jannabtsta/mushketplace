@@ -1,9 +1,8 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
-import { onUnmounted } from 'vue';
 import Dialog from 'primevue/dialog';
 import ProgressSpinner from 'primevue/progressspinner';
 
@@ -13,6 +12,14 @@ const toast = useToast();
 const totals = ref([]);
 const history = ref([]);
 const loading = ref(false);
+const items = ref([]);
+const farmers = ref([]);
+const editDialogVisible = ref(false);
+const deleteDialogVisible = ref(false);
+const editSaving = ref(false);
+const deleteSaving = ref(false);
+const targetStock = ref(null);
+const editForm = reactive({ item_id: null, qty: '', farmer_id: null });
 
 const loadDashboard = async () => {
   try {
@@ -36,7 +43,25 @@ const loadDashboard = async () => {
   }
 };
 
+const loadReferenceData = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    const [itemsRes, farmersRes] = await Promise.all([
+      axios.get('http://127.0.0.1:8000/api/item-masters'),
+      axios.get('http://127.0.0.1:8000/api/farmer-details')
+    ]);
+    items.value = itemsRes.data;
+    farmers.value = farmersRes.data;
+  } catch (err) {
+    console.error('Failed to load reference data', err);
+  }
+};
+
 onMounted(loadDashboard);
+onMounted(loadReferenceData);
 
 // add: simple polling
 let dashTimer = null;
@@ -59,6 +84,69 @@ const cards = [
 function go(route) {
   router.push(route);
 }
+
+const selectedEditItem = computed(() => items.value.find(i => i.id === editForm.item_id) || null);
+const editPricePerKg = computed(() => Number(selectedEditItem.value?.farmer_price || 0));
+const editTotalSalesPreview = computed(() => {
+  const qty = Number(editForm.qty) || 0;
+  return (qty * editPricePerKg.value).toFixed(2);
+});
+
+const openEdit = (entry) => {
+  targetStock.value = entry;
+  editForm.item_id = entry.item_id || entry.item_master?.id || entry.itemMaster?.id || null;
+  editForm.qty = entry.qty;
+  editForm.farmer_id = entry.farmer_id || entry.farmer?.id || null;
+  editDialogVisible.value = true;
+};
+
+const submitEdit = async () => {
+  if (!targetStock.value) return;
+  editSaving.value = true;
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    await axios.put(`http://127.0.0.1:8000/api/stocks/${targetStock.value.id}`, {
+      qty: editForm.qty,
+      item_id: editForm.item_id,
+      farmer_id: editForm.farmer_id
+    });
+    toast.add({ severity: 'success', summary: 'Updated', detail: 'Stock updated', life: 3000 });
+    editDialogVisible.value = false;
+    await loadDashboard();
+  } catch (err) {
+    const msg = err.response?.data?.errors || err.message;
+    toast.add({ severity: 'error', summary: 'Update failed', detail: JSON.stringify(msg), life: 4000 });
+  } finally {
+    editSaving.value = false;
+  }
+};
+
+const openDelete = (entry) => {
+  targetStock.value = entry;
+  deleteDialogVisible.value = true;
+};
+
+const confirmDelete = async () => {
+  if (!targetStock.value) return;
+  deleteSaving.value = true;
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+
+    await axios.delete(`http://127.0.0.1:8000/api/stocks/${targetStock.value.id}`);
+    toast.add({ severity: 'success', summary: 'Deleted', detail: 'Stock removed', life: 3000 });
+    deleteDialogVisible.value = false;
+    await loadDashboard();
+  } catch (err) {
+    toast.add({ severity: 'error', summary: 'Delete failed', detail: err.response?.data?.message || err.message, life: 4000 });
+  } finally {
+    deleteSaving.value = false;
+  }
+};
 </script>
 
 <template>
@@ -96,6 +184,7 @@ function go(route) {
             <th class="p-3 text-left">Total Sales (₱)</th>
             <th class="p-3 text-left">Farmer</th>
             <th class="p-3 text-left">Added At</th>
+            <th class="p-3 text-left">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -107,13 +196,63 @@ function go(route) {
             <td class="p-3">₱{{ Number(h.total_sales).toFixed(2) }}</td>
             <td class="p-3">{{ h.farmer?.business_name || h.farmer_id || '—' }}</td>
             <td class="p-3">{{ new Date(h.created_at).toLocaleString() }}</td>
+            <td class="p-3 flex gap-2">
+              <button class="px-3 py-1 rounded bg-blue-500 text-white text-sm" @click="openEdit(h)">Edit</button>
+              <button class="px-3 py-1 rounded bg-red-500 text-white text-sm" @click="openDelete(h)">Delete</button>
+            </td>
           </tr>
           <tr v-if="history.length === 0">
-            <td class="p-3" colspan="7">No history found.</td>
+            <td class="p-3" colspan="8">No history found.</td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <Dialog v-model:visible="editDialogVisible" modal header="Edit Stock Entry" :closable="!editSaving">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Item Variant</label>
+          <select v-model="editForm.item_id" class="w-full border rounded p-2">
+            <option v-for="item in items" :key="item.id" :value="item.id">
+              {{ item.name || item.variant }} — ₱{{ item.farmer_price }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Farmer</label>
+          <select v-model="editForm.farmer_id" class="w-full border rounded p-2">
+            <option :value="null">Unassigned</option>
+            <option v-for="f in farmers" :key="f.id" :value="f.id">{{ f.business_name || f.id }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Quantity (kg)</label>
+          <input v-model="editForm.qty" type="number" min="0.001" step="0.001" class="w-full border rounded p-2" />
+        </div>
+        <div class="text-sm text-gray-600">
+          Total Sales Preview: ₱{{ editTotalSalesPreview }}
+        </div>
+      </div>
+      <template #footer>
+        <button class="px-4 py-2 rounded border mr-2" :disabled="editSaving" @click="editDialogVisible = false">Cancel</button>
+        <button class="px-4 py-2 rounded bg-blue-600 text-white" :disabled="editSaving" @click="submitEdit">
+          {{ editSaving ? 'Saving...' : 'Save Changes' }}
+        </button>
+      </template>
+    </Dialog>
+
+    <Dialog v-model:visible="deleteDialogVisible" modal header="Delete Stock Entry" :closable="!deleteSaving">
+      <p class="mb-4 text-sm">
+        Permanently delete stock #{{ targetStock?.id }}? This action cannot be undone.
+      </p>
+      <template #footer>
+        <button class="px-4 py-2 rounded border mr-2" :disabled="deleteSaving" @click="deleteDialogVisible = false">Cancel</button>
+        <button class="px-4 py-2 rounded bg-red-600 text-white" :disabled="deleteSaving" @click="confirmDelete">
+          {{ deleteSaving ? 'Deleting...' : 'Delete' }}
+        </button>
+      </template>
+    </Dialog>
+
     <Dialog v-model:visible="loading" modal :closable="false" header="Refreshing">
       <div class="flex justify-center p-6">
         <ProgressSpinner strokeWidth="4" style="width:42px;height:42px" />

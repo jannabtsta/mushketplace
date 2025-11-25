@@ -66,6 +66,14 @@ class StockRepository extends Controller
      */
     public function destroy(string $id)
     {
-        //
+        try {
+            return DB::transaction(function () use ($id) {
+                $stock = Stock::findOrFail($id);
+
+                return $stock->delete();
+            });
+        } catch (\Throwable $th) {
+            return 'Error: ' . $th->getMessage();
+        }
     }
 }

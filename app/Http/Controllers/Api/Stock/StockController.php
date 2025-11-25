@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Arr;
 use App\Models\Stock;
+use App\Models\ItemMaster;
 
 class StockController extends Controller
 {
@@ -74,28 +75,34 @@ class StockController extends Controller
 
         $input = Arr::only($data, ['qty', 'farmer_id', 'item_id']);
         $input['total_sales'] = $total_sales;
-        // set variant from item master if available
-        $input['variant'] = $item->name ?? $data['variant'] ?? null;
+        $input['variant'] = $item->variant ?? $item->name ?? ($data['variant'] ?? null);
 
         return response()->json(['message' => $this->repo->store($input)], 200);
     }
     
     public function update(Request $request, $id)
     {
-        //variable to get the data without repeating the code
         $data = $request->all();
 
-        //validation of the data
         $validator = Validator::make($data, [
-             'qty' => 'required|numeric|max:255', 
-            'variant' => 'required|string|max:255',
-            'total_sales' => 'required|numeric|max:1000000',
+            'qty' => 'required|numeric|min:0.001',
+            'item_id' => 'required|integer|exists:item_masters,id',
+            'farmer_id' => 'nullable|integer|exists:farmer_details,id',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
-        //to filter what the system will get only
-        $input = Arr::only($data, ['qty', 'variant', 'total_sales']);
+
+        $item = ItemMaster::findOrFail($data['item_id']);
+        $qty = (float) $data['qty'];
+
+        $input = [
+            'qty' => $qty,
+            'item_id' => $data['item_id'],
+            'farmer_id' => $data['farmer_id'] ?? null,
+            'total_sales' => $qty * (float) $item->farmer_price,
+            'variant' => $item->variant ?? $item->name,
+        ];
 
         return response()->json(['message' => $this->repo->update($input, $id)], 200);
     }
@@ -109,10 +116,8 @@ class StockController extends Controller
     return response()->json($harvest);
     }
 
- 
-
     public function destroy(string $id)
     {
-        //
+        return response()->json(['message' => $this->repo->destroy($id)], 200);
     }
 }

@@ -32,17 +32,19 @@ export default {
           localStorage.setItem("token", response.data.token);
           localStorage.setItem("user", JSON.stringify(response.data.user));
 
+          // Persist force_password_change flag so Profile and other parts can read it
+          if (response.data.force_password_change) {
+            localStorage.setItem('force_password_change', 'true');
+            // Notify the user; do NOT auto-redirect them. They must go to Profile manually and change password.
+            alert('You must change the temporary password sent by email. Please go to Account → Profile to update your password.');
+          } else {
+            localStorage.removeItem('force_password_change');
+          }
+
           // let other parts of the app know the user has changed
           window.dispatchEvent(new Event('user-changed'));
 
           alert("Login successful!");
-
-          // If backend requires password change for this account, force redirect
-          if (response.data.force_password_change) {
-            alert('You must change the temporary password sent by email. You will be redirected to your profile to update your password.');
-            this.$router.push('/userprofile');
-            return;
-          }
 
           // if superadmin, send them to Manage Admins page; else use redirect from API or dashboard
           const user = response.data.user || {};

@@ -102,13 +102,30 @@ const userMenu = ref([
             {
                 label: 'Profile',
                 icon: 'pi pi-fw pi-user',
-                to: { name: 'userprofile' },
-                // ensure Authorization header is present before navigation
-                command: () => {
-                    const t = localStorage.getItem('token');
-                    if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
-                    else delete axios.defaults.headers.common['Authorization'];
-                }
+                items: [
+                    {
+                        label: 'View Profile',
+                        icon: 'pi pi-fw pi-user',
+                        to: { name: 'userprofile' },
+                        // ensure Authorization header is present before navigation
+                        command: () => {
+                            const t = localStorage.getItem('token');
+                            if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
+                            else delete axios.defaults.headers.common['Authorization'];
+                        }
+                    },
+                    {
+                        label: 'Update Password',
+                        icon: 'pi pi-fw pi-key',
+                        to: { name: 'userprofile' },
+                        // ensure Authorization header is present before navigation
+                        command: () => {
+                            const t = localStorage.getItem('token');
+                            if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
+                            else delete axios.defaults.headers.common['Authorization'];
+                        }
+                    }
+                ]
             }
         ]
     }

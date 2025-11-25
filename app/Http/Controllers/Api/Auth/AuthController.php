@@ -81,8 +81,8 @@ class AuthController extends Controller
         $adminRow = Admin::where('username', $user->email)->first();
         if ($adminRow && $adminRow->role_level === 'admin_temp') {
             $forceChange = true;
-            // send frontend to profile page so admin can change password
-            $redirect = '/userprofile';
+            // DO NOT auto-redirect the user — frontend will show the notice and the user must go manually to Profile.
+            // (no $redirect changes here)
         }
 
         return response()->json([

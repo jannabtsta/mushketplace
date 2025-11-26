@@ -98,6 +98,66 @@ const markNotDelivered = async (o) => {
   }
 };
 
+const markDroppedOff = async (o) => {
+  if (saving.value[o.id]) return;
+  saving.value[o.id] = true;
+  try {
+    auth();
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/dropped-off`);
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Failed to mark dropped off');
+  } finally {
+    saving.value[o.id] = false;
+  }
+};
+
+const podOrder = ref(null);
+const podFiles = ref([]);
+const showPodDialog = ref(false);
+const uploadingPod = ref(false);
+const onPodFileChange = (event) => {
+  const picked = Array.from(event?.target?.files || []);
+  picked.forEach(f => {
+    if (!podFiles.value.some(x => x.name === f.name && x.size === f.size)) {
+      podFiles.value.push(f);
+    }
+  });
+  event.target.value = '';
+};
+
+const removePodFile = (idx) => {
+  podFiles.value.splice(idx, 1);
+};
+
+const openPodDialog = (o) => {
+  podOrder.value = o;
+  podFiles.value = [];
+  showPodDialog.value = true;
+};
+
+const uploadPod = async () => {
+  if (!podOrder.value || !podFiles.value.length) {
+    alert('Select at least one proof image.');
+    return;
+  }
+  uploadingPod.value = true;
+  try {
+    auth();
+    const fd = new FormData();
+    podFiles.value.forEach(f => fd.append('proof[]', f));
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${podOrder.value.id}/delivery-proof`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    showPodDialog.value = false;
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Failed to upload proof');
+  } finally {
+    uploadingPod.value = false;
+  }
+};
+
 onMounted(async () => {
   await loadOrders();
   poller = setInterval(loadOrders, 5000);
@@ -230,30 +290,75 @@ const checkAutoDecline = () => {
               @click="declineOrder(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
           </div>
-          <p
-            v-if="o.status === 'assigned'"
-            class="mt-2 text-lg text-red-600 text-center"
-          >
+          <p v-if="o.status === 'assigned'" class="mt-2 text-lg text-red-600 text-center">
             Accept within {{ countdownLabel(o) }} or it auto-declines.
           </p>
-          <!-- Delivered / Not Delivered now for out_for_delivery -->
           <div class="flex gap-2" v-else-if="o.status === 'out_for_delivery'">
             <button
-              class="flex-1 bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              class="flex-1 bg-emerald-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
               :disabled="saving[o.id]"
-              @click="markDelivered(o)"
-            >{{ saving[o.id] ? 'Processing…' : 'Delivered' }}</button>
+              @click="markDroppedOff(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Dropped-off' }}</button>
+          </div>
+          <div class="flex flex-col gap-2" v-else-if="o.status === 'dropped_off'">
             <button
-              class="flex-1 bg-gray-700 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              class="w-full bg-purple-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
               :disabled="saving[o.id]"
-              @click="markNotDelivered(o)"
-            >{{ saving[o.id] ? 'Processing…' : 'Not Delivered' }}</button>
+              @click="openPodDialog(o)"
+            >
+              {{ o.proof_of_delivery_path ? 'Re-upload Proof' : 'Upload Proof of Delivery' }}
+            </button>
+            <button
+              class="w-full bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id] || !o.proof_of_delivery_path"
+              @click="markDelivered(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Mark Delivered' }}</button>
+            <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">Upload proof to enable “Delivered”.</p>
+            <a
+              v-else
+              :href="o.proof_of_delivery_path"
+              target="_blank"
+              class="text-xs text-blue-600 underline text-center"
+            >View current proof</a>
           </div>
         </div>
       </div>
     </div>
   </div>
-    
+
+  <div v-if="showPodDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-5 w-full max-w-md">
+      <h3 class="text-lg font-semibold mb-3">Upload Proof of Delivery</h3>
+      <p class="text-sm text-gray-600 mb-4">Order #{{ podOrder?.id }}</p>
+      <input type="file" accept="image/*,.pdf" @change="onPodFileChange" class="mb-3 w-full" />
+      <div class="text-xs text-gray-500 mb-4">{{ podFiles.length }} file(s) selected</div>
+
+      <div v-if="podFiles.length" class="flex flex-wrap gap-2 mb-4">
+        <div
+          v-for="(f,i) in podFiles"
+          :key="f.name + '-' + f.lastModified + '-' + i"
+          class="border rounded p-2 text-xs flex flex-col items-center w-24"
+        >
+          <div class="truncate w-full" :title="f.name">{{ f.name }}</div>
+          <div class="text-[10px] text-gray-500">{{ (f.size/1024).toFixed(1) }} KB</div>
+          <button
+            type="button"
+            @click="removePodFile(i)"
+            class="mt-1 bg-red-500 text-white rounded px-1 py-0.5 text-[10px]"
+          >x</button>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button
+          class="flex-1 bg-purple-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+          :disabled="uploadingPod"
+          @click="uploadPod"
+        >{{ uploadingPod ? 'Uploading…' : 'Upload' }}</button>
+        <button class="flex-1 bg-gray-400 text-white px-3 py-2 rounded" @click="showPodDialog = false">Cancel</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>

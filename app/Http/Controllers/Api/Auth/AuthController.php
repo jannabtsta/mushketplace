@@ -670,10 +670,16 @@ public function finalRegisterRider(Request $request)
             'per_km_rate' => max($perKm, 0),
         ];
     }
+    private const MAX_DELIVERY_FEE = 280.0;
+    private const MAX_DELIVERY_DISTANCE_KM = 50;
+
     private function computeDeliveryFee(float $km): float
     {
         $rates = $this->getDeliveryRates();
+        if ($km >= self::MAX_DELIVERY_DISTANCE_KM) {
+            return self::MAX_DELIVERY_FEE;
+        }
         $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
-        return round(max($fee, 0), 2);
+        return round(min(max($fee, 0), self::MAX_DELIVERY_FEE), 2);
     }
 }

@@ -63,19 +63,23 @@ class DeliveryRateController extends Controller
     {
         $base = max($baseRate, 0);
         $perKm = max($perKmRate, 0);
+        $thresholdKm = 50;
+        $maxFee = 280;
 
         DB::table('users')
             ->select('id', 'delivery_distance_km')
             ->orderBy('id')
-            ->chunkById(500, function ($users) use ($base, $perKm) {
+            ->chunkById(500, function ($users) use ($base, $perKm, $thresholdKm, $maxFee) {
                 foreach ($users as $user) {
                     $distance = (float) ($user->delivery_distance_km ?? 0);
-                    $fee = round($base + ($perKm * $distance), 2);
+                    $fee = $distance >= $thresholdKm
+                        ? $maxFee
+                        : min($maxFee, $base + ($perKm * $distance));
 
                     DB::table('users')
                         ->where('id', $user->id)
                         ->update([
-                            'delivery_fee' => $fee,
+                            'delivery_fee' => round(max($fee, 0), 2),
                             'updated_at' => now(),
                         ]);
                 }

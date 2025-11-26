@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Schema; // NEW
 
 class OrderController extends Controller
 {
+    private const MAX_DELIVERY_FEE = 280.0;
+    private const MAX_DELIVERY_DISTANCE_KM = 50;
+
     // NEW: central evidence path normalizer
     private function normalizeEvidencePaths($raw)
     {
@@ -110,6 +113,7 @@ class OrderController extends Controller
 
         $orders = DB::table('orders')
             ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+            ->leftJoin('consumers', 'consumers.user_id', '=', 'orders.consumer_id')
             ->where('orders.consumer_id', $user->id)
             ->orderBy('orders.created_at', 'desc')
             ->select(
@@ -118,7 +122,8 @@ class OrderController extends Controller
                 'users.delivery_fee as user_delivery_fee',
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
-                'users.address as consumer_address'
+                'users.address as consumer_address',
+                'consumers.delivery_address as consumer_delivery_address'
             )
             ->get()
             ->map(function ($o) {
@@ -135,9 +140,11 @@ class OrderController extends Controller
                 $o->consumer = [
                     'name' => $o->consumer_name ?? null,
                     'address' => $o->consumer_address ?? null,
+                    'delivery_address' => $o->consumer_delivery_address ?? null,
                     'delivery_fee' => $o->user_delivery_fee ?? null,
                     'delivery_distance_km' => $o->delivery_distance_km ?? null,
                 ];
+                $o->delivery_address = $o->consumer_delivery_address ?? $o->consumer_address ?? null;
                 // Attach refund fields (ensure proper types)
                 if (isset($o->refund_evidence) && is_string($o->refund_evidence)) {
                     $decoded = json_decode($o->refund_evidence, true);
@@ -298,13 +305,15 @@ class OrderController extends Controller
 
             $order = DB::table('orders')
                 ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+                ->leftJoin('consumers', 'consumers.user_id', '=', 'orders.consumer_id')
                 ->where('orders.id', $id)
                 ->select(
                     'orders.*',
                     'users.delivery_fee as user_delivery_fee',
                     'users.delivery_distance_km',
                     'users.name as consumer_name',
-                    'users.address as consumer_address'
+                    'users.address as consumer_address',
+                    'consumers.delivery_address as consumer_delivery_address'
                 )
                 ->first();
 
@@ -318,9 +327,16 @@ class OrderController extends Controller
                 $order->consumer = [
                     'name' => $order->consumer_name ?? null,
                     'address' => $order->consumer_address ?? null,
+                    'delivery_address' => $order->consumer_delivery_address ?? null,
                     'delivery_fee' => $order->user_delivery_fee ?? null,
                     'delivery_distance_km' => $order->delivery_distance_km ?? null,
                 ];
+                $order->delivery_address = $order->consumer_delivery_address ?? $order->consumer_address ?? null;
+                if (isset($order->proof_of_delivery_path) && $order->proof_of_delivery_path) {
+                    $order->proof_of_delivery_path = str_starts_with($order->proof_of_delivery_path, 'http')
+                        ? $order->proof_of_delivery_path
+                        : asset($order->proof_of_delivery_path);
+                }
             }
 
             return response()->json($order, 201);
@@ -339,13 +355,15 @@ class OrderController extends Controller
         $this->processExpiredPayments();
         $order = DB::table('orders')
             ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
+            ->leftJoin('consumers', 'consumers.user_id', '=', 'orders.consumer_id')
             ->where('orders.id', $id)
             ->select(
                 DB::raw('orders.*, COALESCE(orders.delivery_charge, users.delivery_fee, 0) as delivery_charge'),
                 'users.delivery_fee as user_delivery_fee',
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
-                'users.address as consumer_address'
+                'users.address as consumer_address',
+                'consumers.delivery_address as consumer_delivery_address'
             )
             ->first();
 
@@ -394,9 +412,11 @@ class OrderController extends Controller
         $order->consumer = [
             'name' => $order->consumer_name ?? null,
             'address' => $order->consumer_address ?? null,
+            'delivery_address' => $order->consumer_delivery_address ?? null,
             'delivery_fee' => $order->user_delivery_fee ?? null,
             'delivery_distance_km' => $order->delivery_distance_km ?? null,
         ];
+        $order->delivery_address = $order->consumer_delivery_address ?? $order->consumer_address ?? null;
 
         return response()->json($order, 200);
     }
@@ -731,13 +751,15 @@ class OrderController extends Controller
 
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
             ->where('o.rider_id', $rider->rider_id)
             ->orderBy('o.created_at', 'desc')
             ->select(
                 DB::raw('o.*, COALESCE(o.delivery_charge, u.delivery_fee, 0) as delivery_charge'),
                 'u.name as consumer_name',
                 'u.contact_no as consumer_contact',
-                'u.address as consumer_address'
+                'u.address as consumer_address',
+                'c.delivery_address as consumer_delivery_address'
             )
             ->get()
             ->map(function ($o) {
@@ -756,8 +778,13 @@ class OrderController extends Controller
                 $o->consumer = [
                     'name' => $o->consumer_name ?? null,
                     'contact' => $o->consumer_contact ?? null,
-                    'address' => $o->consumer_address ?? null,
+                    'address' => $o->consumer_delivery_address ?? $o->consumer_address ?? null,
                 ];
+                if (isset($o->proof_of_delivery_path) && $o->proof_of_delivery_path) {
+                    $o->proof_of_delivery_path = str_starts_with($o->proof_of_delivery_path, 'http')
+                        ? $o->proof_of_delivery_path
+                        : asset($o->proof_of_delivery_path);
+                }
                 if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
                     $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
                 }
@@ -827,7 +854,81 @@ class OrderController extends Controller
     }
 
     /**
-     * Rider marks order as delivered
+     * Rider marks order as dropped off (before uploading proof)
+     */
+    public function riderDroppedOff(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order || (int)$order->rider_id !== (int)$rider->rider_id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        if (strtolower((string)$order->status) !== 'out_for_delivery') {
+            return response()->json(['message' => 'Order must be out_for_delivery first'], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => 'dropped_off',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order marked as dropped off'], 200);
+    }
+
+    /**
+     * Rider uploads proof of delivery (after dropping off)
+     */
+    public function uploadDeliveryProof(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order || (int)$order->rider_id !== (int)$rider->rider_id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        if (!in_array(strtolower((string)$order->status), ['out_for_delivery', 'dropped_off'])) {
+            return response()->json(['message' => 'Upload allowed only after drop-off'], 422);
+        }
+
+        $request->validate([
+            'proof' => 'required|array',
+            'proof.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+
+        $files = $request->file('proof') ?? [];
+        $storedPaths = [];
+        foreach ($files as $f) {
+            if (!$f) continue;
+            $path = $f->store('public/delivery_proofs');
+            $publicPath = str_replace('public/', 'storage/', $path);
+            $storedPaths[] = $publicPath;
+        }
+
+        $primary = $storedPaths[0] ?? null;
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'proof_of_delivery_path' => $primary,
+            'proof_of_delivery_uploaded_at' => Carbon::now(),
+            'status' => 'dropped_off',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Proof of delivery uploaded',
+            'path' => $primary ? asset($primary) : null,
+            'paths' => array_map(fn($p) => asset($p), $storedPaths),
+        ], 200);
+    }
+
+    /**
+     * Rider: marks order as delivered (after uploading proof)
      */
     public function riderDelivered(Request $request, $id)
     {
@@ -840,8 +941,20 @@ class OrderController extends Controller
         $order = DB::table('orders')->where('id', (int)$id)->first();
         if (!$order) return response()->json(['message' => 'Order not found'], 404);
         if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) return response()->json(['message' => 'Forbidden'], 403);
-        // CHANGED: rider can no longer mark delivered; admin finalizes
-        return response()->json(['message' => 'Only admin can mark delivered'], 422);
+
+        if (strtolower((string)$order->status) !== 'dropped_off') {
+            return response()->json(['message' => 'Mark dropped-off first'], 422);
+        }
+        if (empty($order->proof_of_delivery_path)) {
+            return response()->json(['message' => 'Upload proof before completing delivery'], 422);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update([
+            'status' => 'delivered',
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Order marked as delivered'], 200);
     }
 
     /**
@@ -857,19 +970,19 @@ class OrderController extends Controller
 
         $order = DB::table('orders')->where('id', (int)$id)->first();
         if (!$order) return response()->json(['message' => 'Order not found'], 404);
-        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-        if (($order->status ?? '') !== 'out_for_delivery') { // CHANGED
-            return response()->json(['message' => 'Order cannot be marked not delivered in current status'], 422);
+        if ((int)($order->rider_id ?? 0) !== (int)$rider->rider_id) return response()->json(['message' => 'Forbidden'], 403);
+
+        if (strtolower((string)$order->status) !== 'dropped_off') {
+            return response()->json(['message' => 'Order must be dropped off first'], 422);
         }
 
         DB::table('orders')->where('id', $order->id)->update([
-            'status' => 'not_delivered',
+            'status' => 'pending', // or any appropriate status to re-queue
+            'rider_id' => null, // clear rider assignment
             'updated_at' => Carbon::now(),
         ]);
 
-        return response()->json(['message' => 'Order marked as not delivered'], 200);
+        return response()->json(['message' => 'Order marked as not delivered and re-queued'], 200);
     }
 
     /**
@@ -1163,7 +1276,10 @@ class OrderController extends Controller
     private function computeDeliveryFee(float $km): float
     {
         $rates = $this->getDeliveryRates();
+        if ($km >= self::MAX_DELIVERY_DISTANCE_KM) {
+            return self::MAX_DELIVERY_FEE;
+        }
         $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
-        return round(max($fee, 0), 2);
+        return round(min(max($fee, 0), self::MAX_DELIVERY_FEE), 2);
     }
 }

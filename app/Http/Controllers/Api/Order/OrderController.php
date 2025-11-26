@@ -1136,4 +1136,34 @@ class OrderController extends Controller
             'payment_expiry' => $expiry->setTimezone('Asia/Manila')->toIso8601String()
         ], 200);
     }
+
+    private static ?array $deliveryRatesCache = null;
+
+    public static function clearDeliveryRateCache(): void
+    {
+        self::$deliveryRatesCache = null;
+    }
+
+    private function getDeliveryRates(): array
+    {
+        if (self::$deliveryRatesCache !== null) {
+            return self::$deliveryRatesCache;
+        }
+
+        $row = DB::table('delivery_rates')->orderByDesc('id')->first();
+        $base = isset($row->base_rate) ? (float) $row->base_rate : 49.00;
+        $perKm = isset($row->per_km_rate) ? (float) $row->per_km_rate : 6.00;
+
+        return self::$deliveryRatesCache = [
+            'base_rate' => max($base, 0),
+            'per_km_rate' => max($perKm, 0),
+        ];
+    }
+
+    private function computeDeliveryFee(float $km): float
+    {
+        $rates = $this->getDeliveryRates();
+        $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
+        return round(max($fee, 0), 2);
+    }
 }

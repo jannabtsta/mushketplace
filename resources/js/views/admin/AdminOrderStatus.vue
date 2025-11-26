@@ -37,6 +37,23 @@ const riders = ref([]);
 const riderSelection = ref({});
 const assigning = ref({});
 
+const replaceProducts = (rows) => {
+    products.value.splice(0, products.value.length, ...rows);
+};
+
+const syncSelections = (rows) => {
+    const next = { ...riderSelection.value };
+    const visibleIds = new Set(rows.map(r => r.id));
+    rows.forEach(o => {
+        if (o.rider_id) next[o.id] = o.rider_id;
+        else if (!(o.id in next)) next[o.id] = null;
+    });
+    Object.keys(next).forEach(id => {
+        if (!visibleIds.has(Number(id))) delete next[id];
+    });
+    riderSelection.value = next;
+};
+
 const loadRiders = async () => {
     try {
         const token = localStorage.getItem('token');
@@ -58,7 +75,6 @@ const loadOrders = async () => {
         else delete axios.defaults.headers.common['Authorization'];
 
         const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
-        // CHANGED: normalize items, total_kg and delivery charge fallback
         const rows = (res.data || []).map(o => {
             // decode items if string
             if (typeof o.items === 'string') {
@@ -75,10 +91,8 @@ const loadOrders = async () => {
             o._delivery_charge = (Number.isFinite(dc) && dc > 0) ? dc : (Number.isFinite(uf) ? uf : 0);
             return o;
         });
-        products.value = rows;
-        const nextSelection = {};
-        rows.forEach(o => { nextSelection[o.id] = o.rider_id ?? null; });
-        riderSelection.value = nextSelection;
+        replaceProducts(rows);
+        syncSelections(rows);
     } catch (e) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
     }

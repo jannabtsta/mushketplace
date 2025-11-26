@@ -106,6 +106,12 @@ const router = createRouter({
                     meta: { requiresAdmin: true }
                 },
                 {
+                    path: '/admin/delivery-rates',
+                    name: 'adminDeliveryRates',
+                    component: () => import('@/views/admin/DeliveryRates.vue'),
+                    meta: { requiresAdmin: true }
+                },
+                {
                     path: '/admin/refunds',
                     name: 'adminRefunds',
                     component: () => import('@/views/admin/AdminRefunds.vue'),

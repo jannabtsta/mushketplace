@@ -10,6 +10,9 @@ const loading = ref(false);
 const initialLoaded = ref(false);
 const saving = ref({});
 let poller = null;
+const now = ref(Date.now());
+let clock = null;
+const autoDeclined = new Set();
 
 const auth = () => {
   const t = localStorage.getItem('token');
@@ -24,6 +27,7 @@ const loadOrders = async () => {
     const res = await axios.get('http://127.0.0.1:8000/api/rider/orders');
     const newData = Array.isArray(res.data) ? res.data : [];
     orders.value = newData;
+    checkAutoDecline();
   } catch (e) {
     console.error('Load failed', e);
   } finally {
@@ -48,15 +52,17 @@ const acceptOrder = async (o) => {
   }
 };
 
-const declineOrder = async (o) => {
-  if (!confirm(`Decline Order #${o.id}?`)) return;
+const declineOrder = async (o, force = false) => {
+  if (!force && !confirm(`Decline Order #${o.id}?`)) return;
   if (saving.value[o.id]) return;
   saving.value[o.id] = true;
   try {
     auth();
     await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/decline`);
+    autoDeclined.delete(o.id);
     await loadOrders();
   } catch (e) {
+    if (force) autoDeclined.delete(o.id);
     alert(e.response?.data?.message || 'Decline failed');
   } finally {
     saving.value[o.id] = false;
@@ -95,8 +101,15 @@ const markNotDelivered = async (o) => {
 onMounted(async () => {
   await loadOrders();
   poller = setInterval(loadOrders, 5000);
+  clock = setInterval(() => {
+    now.value = Date.now();
+    checkAutoDecline();
+  }, 1000);
 });
-onUnmounted(() => poller && clearInterval(poller));
+onUnmounted(() => {
+  poller && clearInterval(poller);
+  clock && clearInterval(clock);
+});
 
 const fmtWeight = (n) => Number(n || 0).toFixed(3);
 const fmtTotal = (items) =>
@@ -112,6 +125,42 @@ const displayed = computed(() => {
     ? list.filter(o => String(o.status || '').toLowerCase() === 'delivered')
     : list.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
 });
+
+const assignmentDeadline = (o) => {
+  const base = o.assignment_started_at || o.updated_at || o.created_at;
+  if (!base) return null;
+  return new Date(base).getTime() + 20 * 60 * 1000;
+};
+
+const remainingMs = (o) => {
+  const deadline = assignmentDeadline(o);
+  if (!deadline) return null;
+  return deadline - now.value;
+};
+
+const countdownLabel = (o) => {
+  const ms = remainingMs(o);
+  if (ms == null) return '—';
+  if (ms <= 0) return '00:00';
+  const totalSeconds = Math.floor(ms / 1000);
+  const mm = Math.floor(totalSeconds / 60);
+  const ss = totalSeconds % 60;
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+};
+
+const checkAutoDecline = () => {
+  (orders.value || []).forEach(o => {
+    if (String(o.status || '').toLowerCase() === 'assigned') {
+      const ms = remainingMs(o);
+      if (ms != null && ms <= 0 && !autoDeclined.has(o.id) && !saving.value[o.id]) {
+        autoDeclined.add(o.id);
+        declineOrder(o, true);
+      }
+    } else {
+      autoDeclined.delete(o.id);
+    }
+  });
+};
 </script>
 
 <template>
@@ -169,7 +218,6 @@ const displayed = computed(() => {
 
         <!-- Actions: only in active view -->
         <div v-if="viewMode === 'active'">
-          <!-- Existing Accept / Decline for assigned -->
           <div class="flex gap-2" v-if="o.status === 'assigned'">
             <button
               class="flex-1 bg-green-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
@@ -182,7 +230,12 @@ const displayed = computed(() => {
               @click="declineOrder(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
           </div>
-
+          <p
+            v-if="o.status === 'assigned'"
+            class="mt-2 text-lg text-red-600 text-center"
+          >
+            Accept within {{ countdownLabel(o) }} or it auto-declines.
+          </p>
           <!-- Delivered / Not Delivered now for out_for_delivery -->
           <div class="flex gap-2" v-else-if="o.status === 'out_for_delivery'">
             <button

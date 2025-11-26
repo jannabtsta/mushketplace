@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Admin\DeliveryRateController;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -114,5 +115,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
     // Superadmin: verify uploaded proof for an order (mark as paid)
     Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
+    Route::get('/admin/delivery-rates', [DeliveryRateController::class, 'show']);
+    Route::put('/admin/delivery-rates', [DeliveryRateController::class, 'update']);
 });
 // (No changes required for refund path rename; front-end only)

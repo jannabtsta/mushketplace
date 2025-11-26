@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Api\Auth\AuthRepository;
 use App\Models\User;
 use App\Models\Consumer;
@@ -652,12 +653,27 @@ public function finalRegisterRider(Request $request)
         return $R * $c;
     }
 
+    private static ?array $deliveryRatesCache = null;
+
+    private function getDeliveryRates(): array
+    {
+        if (self::$deliveryRatesCache !== null) {
+            return self::$deliveryRatesCache;
+        }
+
+        $row = DB::table('delivery_rates')->orderByDesc('id')->first();
+        $base = isset($row->base_rate) ? (float) $row->base_rate : 49.0;
+        $perKm = isset($row->per_km_rate) ? (float) $row->per_km_rate : 6.0;
+
+        return self::$deliveryRatesCache = [
+            'base_rate' => max($base, 0),
+            'per_km_rate' => max($perKm, 0),
+        ];
+    }
     private function computeDeliveryFee(float $km): float
     {
-        $km = round($km, 2);
-        $firstSegment = min($km, 5);
-        $remaining = max($km - 5, 0);
-        $fee = 49 + ($firstSegment * 6) + ($remaining * 5);
-        return round($fee, 2);
+        $rates = $this->getDeliveryRates();
+        $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
+        return round(max($fee, 0), 2);
     }
 }

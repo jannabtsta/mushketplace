@@ -466,7 +466,7 @@ class OrderController extends Controller
 
     /**
      * Admin: list orders that need rider assignment.
-     * Criteria: no rider_id and status in pending/awaiting_verification/paid
+     * Criteria: status pending or paid with no rider.
      */
     public function adminOrdersToAssign(Request $request)
     {
@@ -475,8 +475,7 @@ class OrderController extends Controller
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
             ->whereNull('o.rider_id')
-            // CHANGED: only include packed orders now
-            ->where('o.status', 'packed')
+            ->whereIn('o.status', ['pending', 'paid'])
             ->orderBy('o.created_at', 'desc')
             ->select(
                 // coalesce here as well
@@ -646,8 +645,8 @@ class OrderController extends Controller
         if (!$order) {
             return response()->json(['message' => 'Order not found'], 404);
         }
-        if ($order->status !== 'packed') {
-            return response()->json(['message' => 'Order must be packed before assignment'], 422); // NEW GUARD
+        if (!in_array($order->status, ['pending', 'paid'], true)) {
+            return response()->json(['message' => 'Order must be pending or paid before assignment'], 422);
         }
         if (!is_null($order->rider_id)) {
             return response()->json(['message' => 'Order already assigned'], 409);
@@ -1046,9 +1045,9 @@ class OrderController extends Controller
         $current = strtolower((string)($order->status ?? ''));
         $allowed = [
             // CHANGED: packed only from initial states
-            'packed' => ['pending', 'paid', 'awaiting_verification'],
+            'packed' => ['accepted'],
             // CHANGED: out_for_delivery only after rider acceptance
-            'out_for_delivery' => ['accepted'],
+            'out_for_delivery' => ['packed'],
             // CHANGED: delivered only after out_for_delivery
             'delivered' => ['out_for_delivery'],
         ];

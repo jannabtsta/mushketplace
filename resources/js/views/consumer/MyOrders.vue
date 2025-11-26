@@ -283,7 +283,7 @@ const evidenceUrl = (p) => {
   return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
 };
 
-const globalLoading = () => loading.value || uploading.value || requestingRefund.value;
+const globalLoading = () => uploading.value || requestingRefund.value;
 
 onMounted(() => {
   loadOrders();

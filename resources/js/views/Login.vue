@@ -1,8 +1,6 @@
 <script>
 import axios from "axios";
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import Dialog from 'primevue/dialog';
-import ProgressSpinner from 'primevue/progressspinner';
 
 export default {
   name: "Login",
@@ -15,13 +13,11 @@ export default {
       password: "",
       checked: false,
       errorMessage: "",
-      loginLoading: false,
     };
   },
   methods: {
     async loginUser() {
       this.errorMessage = "";
-      this.loginLoading = true;
       try {
         const response = await axios.post("http://127.0.0.1:8000/api/login", {
           email: this.email,
@@ -59,16 +55,11 @@ export default {
         console.error(error);
         this.errorMessage =
           error.response?.data?.message || "Login failed. Please try again.";
-      } finally {
-        this.loginLoading = false;
       }
     },
   },
 };
 </script>
-
-
-
 
 
 <template>

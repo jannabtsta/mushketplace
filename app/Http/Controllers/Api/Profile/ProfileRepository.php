@@ -7,6 +7,9 @@ use App\Models\Admin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log; 
 
 class ProfileRepository extends Controller
 {
@@ -62,11 +65,33 @@ class ProfileRepository extends Controller
         try {
             return DB::transaction(function () use ($id, $currentPassword, $newPassword) {
                 $user = User::findOrFail($id);
+
+                // Verify current password
                 if (!\Illuminate\Support\Facades\Hash::check($currentPassword, $user->password)) {
                     return 'Current password is incorrect';
                 }
+
+                // Prevent reusing the same password
+                if (\Illuminate\Support\Facades\Hash::check($newPassword, $user->password)) {
+                    return 'New password cannot be the same as the current password';
+                }
+
+                // Update password
                 $user->password = \Illuminate\Support\Facades\Hash::make($newPassword);
                 $user->save();
+
+                // Revoke existing tokens so the client must re-authenticate
+                try {
+                    if (method_exists($user, 'tokens')) {
+                        $user->tokens()->delete();
+                    } else {
+                        // If using session-based auth or other guard, optionally log out
+                        // Auth::logout(); // only if appropriate
+                    }
+                } catch (\Throwable $e) {
+                    // Non-fatal, continue
+                    Log::warning('Failed to delete tokens after password change for user ' . $user->id . ': ' . $e->getMessage());
+                }
 
                 // If this user was a newly-invited admin (admin_temp), mark them as normal admin now
                 try {
@@ -76,8 +101,8 @@ class ProfileRepository extends Controller
                         $adminRow->save();
                     }
                 } catch (\Throwable $e) {
-                    // Non-fatal - we already changed the password; just log if needed
-                    // Log::error('Failed to update admin role_level after password change: '.$e->getMessage());
+                    // Non-fatal - we already changed the password
+                    Log::warning('Failed to update admin role_level after password change for user ' . $user->id . ': ' . $e->getMessage());
                 }
 
                 return true;

@@ -33,6 +33,24 @@ const loadItemMasters = async () => {
     }
 };
 
+const riders = ref([]);
+const riderSelection = ref({});
+const assigning = ref({});
+
+const loadRiders = async () => {
+    try {
+        const token = localStorage.getItem('token');
+        if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        else delete axios.defaults.headers.common['Authorization'];
+
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/riders');
+        riders.value = res.data || [];
+    } catch (e) {
+        console.error('Failed to load riders', e);
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Unable to load riders', life: 3000 });
+    }
+};
+
 const loadOrders = async () => {
     try {
         const token = localStorage.getItem('token');
@@ -58,6 +76,9 @@ const loadOrders = async () => {
             return o;
         });
         products.value = rows;
+        const nextSelection = {};
+        rows.forEach(o => { nextSelection[o.id] = o.rider_id ?? null; });
+        riderSelection.value = nextSelection;
     } catch (e) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
     }
@@ -66,6 +87,7 @@ const loadOrders = async () => {
 onMounted(() => {
     loadOrders();
     loadItemMasters();
+    loadRiders();
 });
 
 // prefer selling price over any farmer or stored item price
@@ -79,8 +101,8 @@ const getSellingPriceForItem = (it) => {
 function toggleStatus(order) {
     const cur = String(order?.status || '').toLowerCase();
     let next = null;
-    if (['pending','paid','awaiting_verification'].includes(cur)) next = 'packed';
-    else if (cur === 'accepted') next = 'out_for_delivery';
+    if (cur === 'accepted') next = 'packed';
+    else if (cur === 'packed') next = 'out_for_delivery';
     else if (cur === 'out_for_delivery') next = 'delivered';
 
     if (!next) {
@@ -141,6 +163,40 @@ const displayedOrders = computed(() => {
         ? rows.filter(o => String(o.status || '').toLowerCase() === 'delivered')
         : rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
 });
+
+// CHANGED: rider assignment logic
+const needsAssignment = (order) => {
+    const status = String(order?.status || '').toLowerCase();
+    return ['pending', 'paid'].includes(status) && !order?.rider_id;
+};
+const canCarry = (rider, orderKg) => {
+    const need = parseFloat(orderKg ?? 0);
+    const avail = parseFloat(rider?.available_capacity_kilo ?? rider?.vehicle_capacity_kilo ?? 0);
+    return Number.isFinite(avail) && avail >= need;
+};
+const assignRider = async (order) => {
+    const riderId = riderSelection.value[order.id];
+    const parsed = riderId != null ? Number(riderId) : null;
+    if (!parsed) {
+        toast.add({ severity: 'warn', summary: 'Select rider', detail: 'Pick a rider before assigning', life: 2500 });
+        return;
+    }
+    assigning.value[order.id] = true;
+    try {
+        const token = localStorage.getItem('token');
+        if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        else delete axios.defaults.headers.common['Authorization'];
+
+        await axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/assign`, { rider_id: parsed });
+        toast.add({ severity: 'success', summary: 'Assigned', detail: `Order #${order.id} assigned`, life: 2500 });
+        await Promise.all([loadOrders(), loadRiders()]);
+    } catch (e) {
+        const msg = e.response?.data?.message || 'Failed to assign rider';
+        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 3000 });
+    } finally {
+        assigning.value[order.id] = false;
+    }
+};
 </script>
 
 <template>
@@ -195,23 +251,51 @@ const displayedOrders = computed(() => {
 
                 <Column header="Action" :style="{ minWidth: '220px' }">
                     <template #body="slotProps">
-                        <div class="flex gap-2">
-                            <Button
-                                v-if="['pending','paid','awaiting_verification','accepted','out_for_delivery'].includes((slotProps.data.status||'').toLowerCase())"
-                                :label="(slotProps.data.status||'').toLowerCase()==='accepted'
-                                    ? 'Mark Out for Delivery'
-                                    : (slotProps.data.status||'').toLowerCase()==='out_for_delivery'
-                                        ? 'Mark Delivered'
-                                        : 'Mark Packed'"
-                                :severity="(slotProps.data.status||'').toLowerCase()==='accepted'
-                                    ? 'warning'
-                                    : (slotProps.data.status||'').toLowerCase()==='out_for_delivery'
-                                        ? 'info'
-                                        : 'success'"
-                                size="small"
-                                @click="toggleStatus(slotProps.data)"
-                            />
-                            <Button label="View Invoice" size="small" severity="secondary" @click="openInvoice(slotProps.data)" />
+                        <div class="flex flex-col gap-3">
+                            <div class="flex gap-2">
+                                <Button
+                                    v-if="['accepted','packed','out_for_delivery'].includes((slotProps.data.status||'').toLowerCase())"
+                                    :label="(slotProps.data.status||'').toLowerCase()==='accepted'
+                                        ? 'Mark Packed'
+                                        : (slotProps.data.status||'').toLowerCase()==='packed'
+                                            ? 'Mark Out for Delivery'
+                                            : 'Mark Delivered'"
+                                    :severity="(slotProps.data.status||'').toLowerCase()==='accepted'
+                                        ? 'success'
+                                        : (slotProps.data.status||'').toLowerCase()==='packed'
+                                            ? 'warning'
+                                            : 'info'"
+                                    size="small"
+                                    @click="toggleStatus(slotProps.data)"
+                                />
+                                <Button label="View Invoice" size="small" severity="secondary" @click="openInvoice(slotProps.data)" />
+                            </div>
+                            <div
+                                v-if="needsAssignment(slotProps.data)"
+                                class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2"
+                            >
+                                <select
+                                    v-model="riderSelection[slotProps.data.id]"
+                                    class="p-2 border rounded text-sm"
+                                >
+                                    <option :value="null" disabled>Select rider</option>
+                                    <option
+                                        v-for="r in riders"
+                                        :key="r.rider_id"
+                                        :value="r.rider_id"
+                                        :disabled="!canCarry(r, slotProps.data.total_kg)"
+                                    >
+                                        {{ r.name || ('Rider #' + r.rider_id) }} • avail: {{ (r.available_capacity_kilo ?? r.vehicle_capacity_kilo ?? 0) }}kg
+                                        <span v-if="!canCarry(r, slotProps.data.total_kg)"> (insufficient)</span>
+                                    </option>
+                                </select>
+                                <Button
+                                    size="small"
+                                    :label="assigning[slotProps.data.id] ? 'Assigning…' : 'Assign Rider'"
+                                    :disabled="assigning[slotProps.data.id]"
+                                    @click="assignRider(slotProps.data)"
+                                />
+                            </div>
                         </div>
                     </template>
                 </Column>

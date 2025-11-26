@@ -68,15 +68,12 @@ const sendOTP = async () => {
 } 
 
 const verifyOTP = async () => {
-  otpLoading.value = true;
   try {
     const res = await axios.post('http://127.0.0.1:8000/api/verify-otp', { email: email.value, otp: otp.value })
     message.value = res.data.message
     verified.value = true
   } catch (err) {
     message.value = 'Invalid OTP'
-  } finally {
-    otpLoading.value = false;
   }
 }
 

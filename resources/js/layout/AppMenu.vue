@@ -41,7 +41,6 @@ const orderManagementAdmin = ref([
     {
         label: 'Order Management',
         items: [
-            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
@@ -53,7 +52,6 @@ const orderManagementSuper = ref([
         label: 'Order Management',
         items: [
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
-            { label: 'Assigning Orders', icon: 'pi pi-fw pi-truck', to: '/admin/assign-orders' },
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]

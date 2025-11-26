@@ -12,6 +12,8 @@ import Button from 'primevue/button';
 import request from '@/utils/request';
 import { useAuthStore } from '@/stores/useAuthStore.js';
 import { useRouter } from 'vue-router';
+import ChangePassword from '@/components/ChangePassword.vue';
+
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -135,47 +137,29 @@ async function saveProfile() {
     }
 }
 
-async function changePassword() {
+async function onPasswordChanged() {
+    // Called when child emits 'password-changed'
+    // Clear local flags/credentials and reload or redirect
     try {
-        const current_password = document.getElementById('current_password')?.value || '';
-        const password = document.getElementById('new_password')?.value || '';
-        const password_confirmation = document.getElementById('confirm_password')?.value || '';
+        localStorage.removeItem('force_password_change');
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+    } catch (e) {}
 
-        const payload = {
-            current_password,
-            password,
-            password_confirmation
-        };
-
-        const resp = await request.post('/user/change-password', payload);
-        alert(resp.data.message || 'Password changed');
-
-        // Clear the force-password flag if present and refresh user info (ProfileRepository may have updated admin role)
-        try {
-            localStorage.removeItem('force_password_change');
-            forcePasswordChange.value = false;
-        } catch (e) { /* ignore */ }
-
-        // clear fields
-        try {
-            document.getElementById('current_password').value = '';
-            document.getElementById('new_password').value = '';
-            document.getElementById('confirm_password').value = '';
-        } catch (e) {}
-
-        // reload user to reflect new role or other changes and re-sync
-        await loadUser();
-    } catch (err) {
-        console.error('Error changing password', err);
-        if (err?.response?.data?.errors) {
-            const first = Object.values(err.response.data.errors)[0][0];
-            alert(first || 'Failed to change password');
-        } else if (err?.message) {
-            alert(err.message || 'Failed to change password');
+    try {
+        // If you have an authStore logout method
+        if (authStore && typeof authStore.logout === 'function') {
+            authStore.logout();
         } else {
-            alert('Failed to change password');
+            // Remove default header if using axios
+            if (request && request.defaults && request.defaults.headers) {
+                delete request.defaults.headers.common['Authorization'];
+            }
         }
-    }
+    } catch (e) {}
+
+    // Redirect to login so user signs in with new password
+    router.push({ name: 'login' });
 }
 
 onMounted(() => {

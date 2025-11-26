@@ -135,10 +135,6 @@ const filteredItems = computed(() => {
       </tbody>
     </table>
 
-    <Dialog v-model:visible="loading" modal :closable="false" header="Processing">
-      <div class="flex justify-center p-6">
-        <ProgressSpinner strokeWidth="4" style="width:50px;height:50px" />
-      </div>
-    </Dialog>
+    <!-- Loading dialog removed; button state still reflects processing -->
   </div>
 </template>

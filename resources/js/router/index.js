@@ -112,12 +112,6 @@ const router = createRouter({
                     meta: { requiresAdmin: true }
                 },
                 {
-                    path: '/admin/assign-orders',
-                    name: 'assignOrders',
-                    component: () => import('@/views/admin/AssignOrders.vue'),
-                    meta: { requiresAdmin: true }
-                },
-                {
                     path: '/rider/active-orders',
                     name: 'riderActiveOrders',
                     component: () => import('@/views/rider/RiderDashboard.vue'),

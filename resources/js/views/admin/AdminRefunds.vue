@@ -58,9 +58,9 @@ const revertRefund = async (r) => {
   }
 };
 
-const openChat = (r) => {
+/*const openChat = (r) => {
   toast.add({ severity: 'info', summary: 'Chat', detail: 'Chat feature placeholder', life: 2000 });
-};
+};*/
 
 const evidenceUrl = (p) => {
   if (!p) return '';
@@ -108,7 +108,7 @@ onUnmounted(() => {
               <span class="font-semibold">Amount:</span> ₱{{ (parseFloat(r.total_amount) + parseFloat(r.delivery_charge || 0)).toFixed(2) }}
             </div>
             <div class="mt-1 text-sm">
-              <span class="font-semibold">Consumer:</span> {{ r.consumer_name }} ({{ r.consumer_email }})
+              <span class="font-semibold">Consumer:</span> {{ r.consumer_name }} ({{ r.consumer_email }}) <span v-if="r.consumer_contact_no">({{ r.consumer_contact_no }})</span>
             </div>
             <div class="mt-1 text-sm">
               <span class="font-semibold">Address:</span> {{ r.consumer_address || '—' }}
@@ -145,7 +145,8 @@ onUnmounted(() => {
               severity="warning"
               @click="revertRefund(r)"
             />
-            <Button label="Chat" size="small" severity="info" @click="openChat(r)" />
+
+              <!-- <Button label="Chat" size="small" severity="info" @click="openChat(r)" /> -->
           </div>
         </div>
       </div>

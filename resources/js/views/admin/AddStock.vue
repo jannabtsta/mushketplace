@@ -57,7 +57,7 @@ const addStock = async () => {
 
     const response = await axios.post('http://127.0.0.1:8000/api/stocks', payload);
 
-    toast.add({ severity: 'success', summary: 'Success', detail: response.data.message, life: 3000 });
+    toast.add({ severity: 'success', summary: 'Success', detail: 'Stock added successfully', life: 3000 });
     // Reset inputs
     qty.value = '';
     selectedItemId.value = null;
@@ -117,10 +117,7 @@ const addStock = async () => {
         <input v-model="qty" type="number" class="w-full p-2 border rounded-md" placeholder="Enter quantity" required />
       </div>
 
-      <div>
-        <label class="block text-gray-700 font-medium mb-2">Total Sales (₱)</label>
-        <input :value="total_sales" readonly type="text" class="w-full p-2 border rounded-md bg-gray-100" />
-      </div>
+      
 
       <button
         :disabled="loading"

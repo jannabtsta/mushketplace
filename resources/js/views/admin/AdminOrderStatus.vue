@@ -277,7 +277,10 @@ const assignRider = async (order) => {
                 <!-- Consumer Name -->
                 <Column header="Consumer">
                     <template #body="slotProps">
-                        {{ slotProps.data.consumer_name || '—' }}
+                        <div class="flex flex-col">
+                            <span class="font-semibold">{{ slotProps.data.consumer_name || '—' }}</span>
+                            <span v-if="slotProps.data.consumer_contact_no" class="text-xs text-gray-600">{{ slotProps.data.consumer_contact_no }}</span>
+                        </div>
                     </template>
                 </Column>
                 <!-- Total KG -->
@@ -299,7 +302,15 @@ const assignRider = async (order) => {
                     </template>
                 </Column>
                 <!-- Rider -->
-                <Column field="rider_id" header="Rider's ID" />
+                <Column header="Rider Details">
+                    <template #body="slotProps">
+                        <div v-if="slotProps.data.rider_id">
+                            <div class="font-semibold">{{ slotProps.data.rider_name || ('ID: ' + slotProps.data.rider_id) }}</div>
+                            <div class="text-xs text-gray-600" v-if="slotProps.data.rider_contact">{{ slotProps.data.rider_contact }}</div>
+                        </div>
+                        <span v-else class="text-gray-400">-</span>
+                    </template>
+                </Column>
 
                 <Column header="Action" :style="{ minWidth: '220px' }">
                     <template #body="slotProps">

@@ -167,7 +167,7 @@ const confirmDelete = async () => {
         <div class="text-lg font-medium">{{ t.item_name || t.item_variant || '—' }}</div>
         <div class="text-sm text-gray-600">{{ t.item_variant ? `Variant: ${t.item_variant}` : '' }}</div>
         <div class="mt-3 text-2xl font-bold">{{ Number(t.total_qty).toFixed(3) }} kg</div>
-        <div class="text-sm text-gray-500">Total sales: ₱{{ Number(t.total_sales).toFixed(2) }}</div>
+      <!-- <div class="text-sm text-gray-500">Total sales: ₱{{ Number(t.total_sales).toFixed(2) }}</div> --> 
       </div>
     </div>
 

@@ -96,7 +96,7 @@ const scheduleWaitTimeout = () => {
   // After 10 minutes, notify the user that QR might not have arrived
   waitTimer.value = setTimeout(() => {
     resendAvailable.value = true;
-    toast.add({ severity: 'warn', summary: 'Still no QR?', detail: 'If you have not received the QR within 10 minutes, check your spam folder or try "Resend QR". If problem persists contact support.' });
+    toast.add({ severity: 'warn', summary: 'Still no QR?', detail: 'If you have not received the QR within 10 minutes, check your spam folder.' });
   }, 10 * 60 * 1000); // 10 minutes
 };
 

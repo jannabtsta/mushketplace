@@ -23,7 +23,6 @@ const submitting = ref(false);
 // NEW: vehicle type options
 const vehicleTypes = [
   { label: 'Motorcycle', value: 'motorcycle' },
-  { label: 'Tricycle', value: 'tricycle' },
   { label: 'Sedan', value: 'sedan' },
   { label: 'SUV', value: 'suv' },
   { label: 'Van', value: 'van' },
@@ -40,7 +39,7 @@ const capacityMap = {
 };
 
 // NEW: license plate formatting/validation
-const isMoto = computed(() => ['motorcycle', 'tricycle'].includes(String(form.value.vehicle_type || '').toLowerCase()));
+const isMoto = computed(() => ['motorcycle'].includes(String(form.value.vehicle_type || '').toLowerCase()));
 const plateMaxLen = computed(() => (isMoto.value ? 6 : 8)); // 123ABC (6) vs "ABC 1234" (8 incl. space)
 const platePlaceholder = computed(() => (isMoto.value ? '123ABC' : 'ABC 1234'));
 
@@ -110,7 +109,7 @@ const submitRider = async () => {
   // NEW: license format validation
   if (!plateValid()) {
     errors.value = [isMoto.value
-      ? 'Invalid license plate. For motorcycle/tricycle use 3 numbers then 3 letters (e.g., 123ABC).'
+      ? 'Invalid license plate. For motorcycle use 3 numbers then 3 letters (e.g., 123ABC).'
       : 'Invalid license plate. For other vehicles use 3 letters, space, then 4 numbers (e.g., ABC 1234).'
     ];
     return;

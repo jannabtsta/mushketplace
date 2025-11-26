@@ -578,6 +578,7 @@ class OrderController extends Controller
                 'o.created_at',
                 'o.updated_at',
                 'uc.name as consumer_name',
+                'uc.contact_no as consumer_contact_no', // ADDED: Consumer contact number
                 'uc.address as consumer_address',
                 'c.delivery_address as delivery_address',
                 'uc.delivery_fee as user_delivery_fee',
@@ -1136,7 +1137,7 @@ class OrderController extends Controller
                 'o.updated_at',
                 'u.name as consumer_name',
                 'u.email as consumer_email',
-                'u.contact_no as consumer_contact',
+                'u.contact_no as consumer_contact_no',
                 'u.address as consumer_address'
             )
             ->whereNotNull('o.refund_status');

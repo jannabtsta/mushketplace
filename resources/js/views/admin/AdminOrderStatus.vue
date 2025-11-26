@@ -141,9 +141,35 @@ function toggleStatus(order) {
 const showInvoiceDialog = ref(false);
 const invoiceOrder = ref(null);
 
-const openInvoice = (order) => {
+const openInvoice = async (order) => {
     invoiceOrder.value = order;
     showInvoiceDialog.value = true;
+
+    // Workaround: Fetch consumer contact if missing
+    if (!order.consumer_contact_no && !order.consumer?.contact_no) {
+        const uid = order.user_id || order.consumer_id || order.consumer?.id;
+        if (uid) {
+            try {
+                const token = localStorage.getItem('token');
+                if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+                
+                // Fetch user details using the user ID
+                const res = await axios.get(`http://127.0.0.1:8000/api/users/${uid}`);
+                const user = res.data.message || res.data;
+                
+                if (user?.contact_no) {
+                    // Update the order object with the fetched contact number
+                    if (invoiceOrder.value.consumer) {
+                        invoiceOrder.value.consumer.contact_no = user.contact_no;
+                    } else {
+                        invoiceOrder.value.consumer_contact_no = user.contact_no;
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to fetch consumer contact', e);
+            }
+        }
+    }
 };
 const closeInvoice = () => {
     showInvoiceDialog.value = false;
@@ -346,6 +372,8 @@ const assignRider = async (order) => {
                         <p class="text-gray-600">Consumer</p>
                         <!-- FIX: use consumer_name from API, fallback to nested if present -->
                         <p class="font-semibold">{{ invoiceOrder?.consumer_name || (invoiceOrder?.consumer?.name) || '-' }}</p>
+                        <p class="text-gray-600 mt-2">Contact Number</p>
+                        <p class="font-semibold">{{ invoiceOrder?.consumer_contact_no || invoiceOrder?.consumer?.contact_no || '-' }}</p>
                         <p class="text-gray-600 mt-2">Delivery Address</p>
                         <p class="font-semibold">{{ invoiceOrder?.delivery_address || invoiceOrder?.consumer_address || '-' }}</p>
                     </div>

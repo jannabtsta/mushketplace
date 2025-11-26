@@ -494,14 +494,18 @@ class OrderController extends Controller
         $this->processExpiredPayments();
         $rows = DB::table('orders as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
+            ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
             ->whereNull('o.rider_id')
-            ->whereIn('o.status', ['pending', 'paid'])
+            ->whereIn('o.status', ['pending', 'paid', 'delivery_failed'])
             ->orderBy('o.created_at', 'desc')
             ->select(
                 // coalesce here as well
                 DB::raw('o.*, COALESCE(o.delivery_charge, u.delivery_fee, 0) as delivery_charge'),
                 'u.name as consumer_name',
-                'u.address as consumer_address'
+                'u.address as consumer_address',
+                'c.delivery_address as delivery_address',
+                // NEW: include permanent fee flag
+                'o.quality_fee_applies'
             )
             ->get()
             ->map(function ($o) {
@@ -556,6 +560,7 @@ class OrderController extends Controller
             ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
             ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
             ->leftJoin('users as ur', 'ur.id', '=', 'r.user_id')
+            ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
             ->orderBy('o.created_at', 'desc')
             ->select(
                 'o.id',
@@ -565,6 +570,8 @@ class OrderController extends Controller
                 'o.payment_method',
                 'o.total_amount',
                 'o.delivery_charge',
+                'o.quality_fee', // NEW: include quality fee
+                'o.quality_fee_applies', // NEW: include permanent flag
                 'o.items',
                 'o.refund_status',
                 'o.refund_reason',
@@ -572,7 +579,7 @@ class OrderController extends Controller
                 'o.updated_at',
                 'uc.name as consumer_name',
                 'uc.address as consumer_address',
-                // ADD: expose consumer delivery fee and distance for invoice fallback
+                'c.delivery_address as delivery_address',
                 'uc.delivery_fee as user_delivery_fee',
                 'uc.delivery_distance_km as user_delivery_distance_km',
                 'ur.name as rider_name',
@@ -665,8 +672,8 @@ class OrderController extends Controller
         if (!$order) {
             return response()->json(['message' => 'Order not found'], 404);
         }
-        if (!in_array($order->status, ['pending', 'paid'], true)) {
-            return response()->json(['message' => 'Order must be pending or paid before assignment'], 422);
+        if (!in_array($order->status, ['pending', 'paid', 'delivery_failed'], true)) {
+            return response()->json(['message' => 'Order must be pending, paid, or delivery_failed before assignment'], 422);
         }
         if (!is_null($order->rider_id)) {
             return response()->json(['message' => 'Order already assigned'], 409);
@@ -759,7 +766,9 @@ class OrderController extends Controller
                 'u.name as consumer_name',
                 'u.contact_no as consumer_contact',
                 'u.address as consumer_address',
-                'c.delivery_address as consumer_delivery_address'
+                'c.delivery_address as consumer_delivery_address',
+                // NEW: include permanent fee flag for rider invoice
+                'o.quality_fee_applies'
             )
             ->get()
             ->map(function ($o) {
@@ -976,13 +985,30 @@ class OrderController extends Controller
             return response()->json(['message' => 'Order must be dropped off first'], 422);
         }
 
+        // Compute quality fee: 15% of (subtotal + delivery_charge)
+        $items = json_decode($order->items, true) ?: [];
+        $subtotal = 0;
+        foreach ($items as $it) {
+            $subtotal += (float)($it['price'] ?? 0) * (float)($it['quantity'] ?? 0);
+        }
+        // SAFEGUARD: ensure delivery_charge is set (fallback to user's delivery_fee)
+        $userFee = DB::table('users')->where('id', $order->consumer_id)->value('delivery_fee');
+        $deliveryCharge = (float)($order->delivery_charge ?? 0);
+        if ($deliveryCharge <= 0 && $userFee !== null) {
+            $deliveryCharge = (float)$userFee;
+        }
+        $qualityFee = round(0.15 * ($subtotal + $deliveryCharge), 2);
+
         DB::table('orders')->where('id', $order->id)->update([
-            'status' => 'pending', // or any appropriate status to re-queue
-            'rider_id' => null, // clear rider assignment
+            'status' => 'delivery_failed',
+            'rider_id' => null,
+            'quality_fee' => $qualityFee,
+            'quality_fee_applies' => true, // NEW: permanently mark
+            'delivery_charge' => $deliveryCharge, // NEW: persist non-zero delivery charge
             'updated_at' => Carbon::now(),
         ]);
 
-        return response()->json(['message' => 'Order marked as not delivered and re-queued'], 200);
+        return response()->json(['message' => 'Order marked as delivery failed; quality fee applied and returned to queue'], 200);
     }
 
     /**

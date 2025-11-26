@@ -107,7 +107,21 @@ const getDeliveryCharge = (req) => {
   const v = req?.delivery_charge ?? req?.user_delivery_fee ?? 0;
   return parseFloat(v) || 0;
 };
-const grandTotal = (req) => orderSubtotal(req) + getDeliveryCharge(req);
+const grandTotal = (req) => {
+  const delivery = getDeliveryCharge(req);
+  const qualityFee = parseFloat(req?.quality_fee || 0);
+  const subtotal = orderSubtotal(req);
+  const applies = !!req?.quality_fee_applies || ((req?.status||'').toLowerCase()==='delivery_failed');
+
+  if (applies) {
+    const pm = String(req?.payment_method || '').toLowerCase();
+    return pm === 'cod'
+      ? subtotal + delivery + qualityFee
+      : delivery + qualityFee;
+  }
+
+  return subtotal + delivery;
+};
 
 const openInvoice = (req) => {
   invoiceRequest.value = req;
@@ -236,6 +250,12 @@ const printInvoice = () => window.print();
             <div class="flex justify-between text-sm mt-1">
               <span>Delivery Charge</span>
               <span>₱{{ getDeliveryCharge(invoiceRequest).toFixed(2) }}</span>
+            </div>
+            <!-- CHANGED: show quality fee when permanent flag applies -->
+            <div v-if="(invoiceRequest?.quality_fee_applies || (invoiceRequest?.status === 'delivery_failed')) && invoiceRequest?.quality_fee"
+                 class="flex justify-between text-sm mt-1 text-red-600">
+              <span>Quality Fee (15%)</span>
+              <span>₱{{ parseFloat(invoiceRequest.quality_fee).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
               <span>Grand Total</span>

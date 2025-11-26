@@ -164,7 +164,19 @@ const getDeliveryCharge = (order) => {
     return parseFloat(v) || 0;
 };
 const grandTotal = (order) => {
-    return orderSubtotal(order) + getDeliveryCharge(order);
+    const delivery = getDeliveryCharge(order);
+    const qualityFee = parseFloat(order?.quality_fee || 0);
+    const subtotal = orderSubtotal(order);
+    const applies = !!order?.quality_fee_applies || ((order?.status||'').toLowerCase()==='delivery_failed');
+
+    if (applies) {
+        const pm = String(order?.payment_method || '').toLowerCase();
+        return pm === 'cod'
+            ? subtotal + delivery + qualityFee
+            : delivery + qualityFee;
+    }
+
+    return subtotal + delivery;
 };
 const printInvoice = () => window.print();
 
@@ -181,7 +193,7 @@ const displayedOrders = computed(() => {
 // CHANGED: rider assignment logic
 const needsAssignment = (order) => {
     const status = String(order?.status || '').toLowerCase();
-    return ['pending', 'paid'].includes(status) && !order?.rider_id;
+    return ['pending', 'paid', 'delivery_failed'].includes(status) && !order?.rider_id;
 };
 const canCarry = (rider, orderKg) => {
     const need = parseFloat(orderKg ?? 0);
@@ -369,6 +381,14 @@ const assignRider = async (order) => {
                         <div class="flex justify-between text-sm mt-1">
                             <span>Delivery Charge</span>
                             <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
+                        </div>
+                        <!-- CHANGED: show quality fee permanently when flag applies -->
+                        <div
+                            v-if="(invoiceOrder?.quality_fee_applies || ((invoiceOrder?.status||'').toLowerCase()==='delivery_failed')) && invoiceOrder?.quality_fee"
+                            class="flex justify-between text-sm mt-1 text-red-600"
+                        >
+                            <span>Quality Fee (15%)</span>
+                            <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
                         </div>
                         <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
                             <span>Grand Total</span>

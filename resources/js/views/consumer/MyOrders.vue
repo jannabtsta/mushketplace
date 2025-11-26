@@ -95,7 +95,8 @@ const ACTIVE_STATUSES = [
   'packed',
   'out_for_delivery',
   'dropped_off',
-  'not_delivered'
+  'not_delivered',
+  'delivery_failed' // NEW: keep failed deliveries in Active tab
 ];
 
 const getStatusColor = (status) => {
@@ -214,8 +215,19 @@ const getDeliveryCharge = (order) => {
 };
 
 const grandTotal = (order) => {
+  const delivery = getDeliveryCharge(order);
+  const qualityFee = parseFloat(order?.quality_fee || 0);
   const subtotal = orderSubtotal(order);
-  return subtotal + getDeliveryCharge(order);
+  const applies = !!order?.quality_fee_applies || (String(order?.status||'').toLowerCase()==='delivery_failed');
+
+  if (applies) {
+    const pm = String(order?.payment_method || '').toLowerCase();
+    return pm === 'cod'
+      ? subtotal + delivery + qualityFee
+      : delivery + qualityFee;
+  }
+
+  return subtotal + delivery;
 };
 
 const printInvoice = () => {
@@ -362,7 +374,8 @@ onUnmounted(() => {
           </div>
           <div>
             <p class="text-sm text-gray-600">Grand Total</p>
-            <p class="font-bold text-lg">₱{{ (parseFloat(order.total_amount) + getDeliveryCharge(order)).toFixed(2) }}</p>
+            <!-- CHANGED: reflect delivery_failed rules -->
+            <p class="font-bold text-lg">₱{{ grandTotal(order).toFixed(2) }}</p>
           </div>
         </div>
         
@@ -516,6 +529,12 @@ onUnmounted(() => {
             <div class="flex justify-between text-sm mt-1">
               <span>Delivery Charge</span>
               <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
+            </div>
+            <!-- CHANGED: show quality fee when permanent flag applies -->
+            <div v-if="(invoiceOrder?.quality_fee_applies || (invoiceOrder?.status === 'delivery_failed')) && invoiceOrder?.quality_fee"
+                 class="flex justify-between text-sm mt-1 text-red-600">
+              <span>Quality Fee (15%)</span>
+              <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
               <span>Grand Total</span>

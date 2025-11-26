@@ -221,6 +221,32 @@ const checkAutoDecline = () => {
     }
   });
 };
+
+const showInvoice = ref(false);
+const invoiceOrder = ref(null);
+
+const orderSubtotal = (o) => {
+  const items = o?.items || [];
+  return items.reduce((s, it) => s + (Number(it.price || 0) * Number(it.quantity || 0)), 0);
+};
+const getDeliveryCharge = (o) => parseFloat(o?.delivery_charge || 0) || 0;
+const grandTotal = (o) => {
+  const delivery = getDeliveryCharge(o);
+  const qualityFee = parseFloat(o?.quality_fee || 0);
+  const subtotal = orderSubtotal(o);
+  const applies = !!o?.quality_fee_applies || ((o?.status||'').toLowerCase()==='delivery_failed');
+
+  if (applies) {
+    const pm = String(o?.payment_method || '').toLowerCase();
+    return pm === 'cod'
+      ? subtotal + delivery + qualityFee
+      : delivery + qualityFee;
+  }
+  return subtotal + delivery;
+};
+
+const openInvoice = (o) => { invoiceOrder.value = o; showInvoice.value = true; };
+const closeInvoice = () => { showInvoice.value = false; invoiceOrder.value = null; };
 </script>
 
 <template>
@@ -244,14 +270,20 @@ const checkAutoDecline = () => {
       <div v-for="o in displayed" :key="o.id" class="border rounded-lg p-4 shadow-sm">
         <div class="flex justify-between mb-1">
           <h3 class="font-semibold text-lg">Order #{{ o.id }}</h3>
-          <span
-            class="px-2 py-1 text-xs rounded-full text-white"
-            :class="{
-              'bg-blue-600': o.status === 'assigned',
-              'bg-green-600': o.status === 'accepted',
-              'bg-gray-500': !['assigned','accepted'].includes(o.status)
-            }"
-          >{{ (o.status || '').replace('_',' ') }}</span>
+          <div class="flex items-center gap-2">
+            <button
+              class="px-2 py-1 text-xs border rounded"
+              @click="openInvoice(o)"
+            >View Invoice</button>
+            <span
+              class="px-2 py-1 text-xs rounded-full text-white"
+              :class="{
+                'bg-blue-600': o.status === 'assigned',
+                'bg-green-600': o.status === 'accepted',
+                'bg-gray-500': !['assigned','accepted'].includes(o.status)
+              }"
+            >{{ (o.status || '').replace('_',' ') }}</span>
+          </div>
         </div>
         <p class="text-xs text-gray-500 mb-2">{{ new Date(o.created_at).toLocaleString() }}</p>
 
@@ -313,6 +345,11 @@ const checkAutoDecline = () => {
               :disabled="saving[o.id] || !o.proof_of_delivery_path"
               @click="markDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Delivered' }}</button>
+            <button
+              class="w-full bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="markNotDelivered(o)"
+            >{{ saving[o.id] ? 'Processing…' : 'Mark Not Delivered' }}</button>
             <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">Upload proof to enable “Delivered”.</p>
             <a
               v-else
@@ -356,6 +393,74 @@ const checkAutoDecline = () => {
           @click="uploadPod"
         >{{ uploadingPod ? 'Uploading…' : 'Upload' }}</button>
         <button class="flex-1 bg-gray-400 text-white px-3 py-2 rounded" @click="showPodDialog = false">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: Invoice Dialog -->
+  <div v-if="showInvoice" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-6 w-full max-w-2xl relative">
+      <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closeInvoice">✖</button>
+      <div class="mb-4">
+        <h3 class="text-2xl font-bold">Invoice</h3>
+        <p class="text-sm text-gray-600">Order #{{ invoiceOrder?.id }} • {{ invoiceOrder?.created_at ? new Date(invoiceOrder.created_at).toLocaleString() : '' }}</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 text-sm mb-4">
+        <div>
+          <p class="text-gray-600">Customer</p>
+          <p class="font-semibold">{{ invoiceOrder?.consumer?.name || '—' }}</p>
+          <p class="text-gray-600 mt-2">Delivery Address</p>
+          <p class="font-semibold">{{ invoiceOrder?.consumer?.address || '—' }}</p>
+        </div>
+        <div>
+          <p class="text-gray-600">Status</p>
+          <p class="font-semibold capitalize">{{ (invoiceOrder?.status || '').replace('_',' ') }}</p>
+          <p class="text-gray-600 mt-2">Payment Method</p>
+          <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method || '-' }}</p>
+        </div>
+      </div>
+
+      <div class="border rounded">
+        <div class="grid grid-cols-12 bg-gray-50 px-3 py-2 text-xs font-semibold">
+          <div class="col-span-6">Item</div>
+          <div class="col-span-2 text-right">Qty</div>
+          <div class="col-span-2 text-right">Price</div>
+          <div class="col-span-2 text-right">Total</div>
+        </div>
+        <div v-for="it in (invoiceOrder?.items || [])" :key="it.id" class="grid grid-cols-12 px-3 py-2 text-sm border-t">
+          <div class="col-span-6">{{ it.name }}<span v-if="it.variant"> ({{ it.variant }})</span></div>
+          <div class="col-span-2 text-right">{{ it.quantity }}</div>
+          <div class="col-span-2 text-right">₱{{ Number(it.price || 0).toFixed(2) }}</div>
+          <div class="col-span-2 text-right">₱{{ (Number(it.price || 0) * Number(it.quantity || 0)).toFixed(2) }}</div>
+        </div>
+      </div>
+
+      <div class="mt-4 flex justify-end">
+        <div class="w-full sm:w-80">
+          <div class="flex justify-between text-sm">
+            <span>Subtotal</span>
+            <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
+          </div>
+          <div class="flex justify-between text-sm mt-1">
+            <span>Delivery Charge</span>
+            <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
+          </div>
+          <!-- CHANGED: show quality fee when permanent flag applies -->
+          <div v-if="(invoiceOrder?.quality_fee_applies || ((invoiceOrder?.status||'').toLowerCase()==='delivery_failed')) && invoiceOrder?.quality_fee"
+               class="flex justify-between text-sm mt-1 text-red-600">
+            <span>Quality Fee (15%)</span>
+            <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
+          </div>
+          <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
+            <span>Grand Total</span>
+            <span>₱{{ grandTotal(invoiceOrder).toFixed(2) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-2">
+        <button class="bg-gray-200 px-4 py-2 rounded" @click="closeInvoice">Close</button>
       </div>
     </div>
   </div>

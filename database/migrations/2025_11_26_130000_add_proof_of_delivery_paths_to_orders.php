@@ -14,10 +14,12 @@ return new class extends Migration {
         });
     }
 
-    public function down(): void
+      public function down(): void
     {
-        Schema::table('orders', function (Blueprint $table) {
-            $table->dropColumn('proof_of_delivery_paths');
-        });
+        if (Schema::hasColumn('orders', 'proof_of_delivery_paths')) {
+            Schema::table('orders', function (Blueprint $table) {
+                $table->dropColumn('proof_of_delivery_paths');
+            });
+        }
     }
 };

@@ -632,6 +632,11 @@ onUnmounted(() => {
   display: none !important;
 }
 
+/* NEW: Hide refund notification toast when on the public dashboard */
+.hide-sidebar-on-dashboard .p-toast.p-toast-top-right {
+    display: none !important;
+}
+
 /* allow main area to expand — common main selectors */
 .hide-sidebar-on-dashboard .layout-main,
 .hide-sidebar-on-dashboard .app-main,

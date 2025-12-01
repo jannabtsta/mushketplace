@@ -84,6 +84,11 @@ const markDelivered = async (o) => {
 };
 
 const markNotDelivered = async (o) => {
+  // NEW: require proof first
+  if (!o.proof_of_delivery_path) {
+    alert('Upload proof before marking not delivered.');
+    return;
+  }
   if (!confirm(`Mark Order #${o.id} as NOT delivered?`)) return;
   if (saving.value[o.id]) return;
   saving.value[o.id] = true;
@@ -178,12 +183,19 @@ const fmtTotal = (items) =>
 // Determine view mode from route meta
 const viewMode = computed(() => (route.meta?.riderView === 'history' ? 'history' : 'active'));
 
-// Filtered list: history = delivered only; active = everything except delivered
+// CHANGED: history includes delivered + not_delivered + delivery_failed
+// Active excludes delivered, not_delivered, delivery_failed
 const displayed = computed(() => {
   const list = orders.value || [];
   return viewMode.value === 'history'
-    ? list.filter(o => String(o.status || '').toLowerCase() === 'delivered')
-    : list.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
+    ? list.filter(o => {
+        const s = String(o.status || '').toLowerCase();
+        return ['delivered','not_delivered','delivery_failed'].includes(s);
+      })
+    : list.filter(o => {
+        const s = String(o.status || '').toLowerCase();
+        return !['delivered','not_delivered','delivery_failed'].includes(s);
+      });
 });
 
 const assignmentDeadline = (o) => {
@@ -347,10 +359,12 @@ const closeInvoice = () => { showInvoice.value = false; invoiceOrder.value = nul
             >{{ saving[o.id] ? 'Processing…' : 'Mark Delivered' }}</button>
             <button
               class="w-full bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-              :disabled="saving[o.id]"
+              :disabled="saving[o.id] || !o.proof_of_delivery_path"
               @click="markNotDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Not Delivered' }}</button>
-            <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">Upload proof to enable “Delivered”.</p>
+            <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">
+              Upload proof to enable “Delivered” and “Not Delivered”.
+            </p>
             <a
               v-else
               :href="o.proof_of_delivery_path"

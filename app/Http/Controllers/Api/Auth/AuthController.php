@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Consumer;
 use App\Models\Rider;
 use App\Models\Admin;
+use App\Models\RiderReferral;
 use GuzzleHttp\Client;
 
 
@@ -119,9 +120,10 @@ public function register(Request $request)
                 'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
                 'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
                 'address' => 'bail|required|string|max:500',
-                'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-                'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-                'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+                // CHANGED: broaden regex to allow digits, parentheses, commas
+                'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+                'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+                'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
                 'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
                 'role' => 'bail|required|in:consumer,rider',
             ],
@@ -132,9 +134,9 @@ public function register(Request $request)
                 'first_name.regex' => 'First name may contain letters, spaces, hyphens, apostrophes, and dots only.',
                 'middle_name.regex' => 'Middle name may contain letters, spaces, hyphens, apostrophes, and dots only.',
                 'last_name.regex' => 'Last name may contain letters, spaces, hyphens, apostrophes, and dots only.',
-                'barangay.regex' => 'Barangay may contain letters, spaces, hyphens, dots only.',
-                'municipality.regex' => 'Municipality may contain letters, spaces, hyphens, dots only.',
-                'province.regex' => 'Province may contain letters, spaces, hyphens, dots only.',
+                'barangay.regex' => 'Barangay may contain letters, spaces, hyphens, dots, digits, parentheses, and commas.',
+                'municipality.regex' => 'Municipality may contain letters, spaces, hyphens, dots, digits, parentheses, and commas.',
+                'province.regex' => 'Province may contain letters, spaces, hyphens, dots, digits, parentheses, and commas.',
             ]
         );
 
@@ -175,9 +177,10 @@ public function register(Request $request)
             'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
             'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
             'address' => 'bail|required|string|max:500',
-            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            // CHANGED: broaden regex
+            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
             'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
             'role' => 'bail|required|in:consumer',
         ], [
@@ -311,9 +314,10 @@ public function finalRegisterRider(Request $request)
             'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
             'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
             'address' => 'bail|required|string|max:500',
-            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
-            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-.]+$/u'],
+            // CHANGED: broaden regex
+            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
+            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
             'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
             'role' => 'bail|required|in:rider',
         ]);
@@ -332,56 +336,88 @@ public function finalRegisterRider(Request $request)
             return response()->json(['status'=>'error','errors'=>$validator->errors()], 422);
         }
 
-        $parts = [
-            trim($reg['address'] ?? ''),
-            trim($reg['barangay'] ?? ''),
-            trim($reg['municipality'] ?? ''),
-            trim($reg['province'] ?? ''),
-        ];
-        $fullAddress = implode(', ', array_filter($parts, fn($p)=>$p!==''));
+        // NEW: hard verify referral code not used by any existing rider (defensive check)
+        $refCode = trim((string)$request->input('ref_code'));
+        if (\App\Models\Rider::where('ref_code', $refCode)->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Referral code has already been used by another rider.'
+            ], 422);
+        }
 
-        $user = User::create([
-            'name' => $reg['first_name'].' '.$reg['last_name'],
-            'email' => $reg['email'],
-            'password' => Hash::make($reg['password']),
-            'first_name' => $reg['first_name'],
-            'middle_name' => $reg['middle_name'] ?? null,
-            'last_name' => $reg['last_name'],
-            'contact_no' => $reg['contact_no'],
-            'address' => $fullAddress,
-            'barangay' => $reg['barangay'],
-            'municipality' => $reg['municipality'],
-            'province' => $reg['province'],
-            'birth_day' => $reg['birth_day'],
-            'role' => 'rider',
-            'email_verified_at' => now(),
-            'accepted_terms' => true,
-        ]);
+        // Enforce single-use referral codes via transaction + row lock
+        DB::beginTransaction();
+        try {
+            // Lock referral row to avoid race conditions
+            $refRow = \App\Models\RiderReferral::where('code', $refCode)->lockForUpdate()->first();
+            if (!$refRow) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Referral code has already been used or does not exist.'
+                ], 422);
+            }
 
-        $rider = Rider::create([
-            'user_id' => $user->id,
-            'vehicle_type' => $request->input('vehicle_type'),
-            'vehicle_model' => $request->input('vehicle_model'),
-            'vehicle_color' => $request->input('vehicle_color'),
-            'vehicle_capacity_kilo' => $request->input('vehicle_capacity_kilo'),
-            'license_no' => $request->input('license_no'),
-            'status' => 0,
-            'ref_code' => $request->input('ref_code'),
-        ]);
+            // Create user
+            $parts = [
+                trim($reg['address'] ?? ''),
+                trim($reg['barangay'] ?? ''),
+                trim($reg['municipality'] ?? ''),
+                trim($reg['province'] ?? ''),
+            ];
+            $fullAddress = implode(', ', array_filter($parts, fn($p)=>$p!==''));
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            $user = User::create([
+                'name' => $reg['first_name'].' '.$reg['last_name'],
+                'email' => $reg['email'],
+                'password' => Hash::make($reg['password']),
+                'first_name' => $reg['first_name'],
+                'middle_name' => $reg['middle_name'] ?? null,
+                'last_name' => $reg['last_name'],
+                'contact_no' => $reg['contact_no'],
+                'address' => $fullAddress,
+                'barangay' => $reg['barangay'],
+                'municipality' => $reg['municipality'],
+                'province' => $reg['province'],
+                'birth_day' => $reg['birth_day'],
+                'role' => 'rider',
+                'email_verified_at' => now(),
+                'accepted_terms' => true,
+            ]);
 
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Rider registered successfully',
-            'data' => [
+            // Create rider
+            $rider = Rider::create([
                 'user_id' => $user->id,
-                'role' => $user->role,
-                'token' => $token,
-                'rider_id' => $rider->id
-            ]
-        ], 201);
+                'vehicle_type' => $request->input('vehicle_type'),
+                'vehicle_model' => $request->input('vehicle_model'),
+                'vehicle_color' => $request->input('vehicle_color'),
+                'vehicle_capacity_kilo' => $request->input('vehicle_capacity_kilo'),
+                'license_no' => $request->input('license_no'),
+                'status' => 0,
+                'ref_code' => $refCode,
+            ]);
 
+            // Consume the referral code so it cannot be reused
+            $refRow->delete();
+
+            DB::commit();
+
+            $token = $user->createToken('auth_token')->plainTextToken;
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Rider registered successfully',
+                'data' => [
+                    'user_id' => $user->id,
+                    'role' => $user->role,
+                    'token' => $token,
+                    'rider_id' => $rider->id
+                ]
+            ], 201);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
+        }
     } catch (\Exception $e) {
         return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
     }

@@ -45,4 +45,21 @@ class RiderReferralController extends Controller
         $list = RiderReferral::orderBy('created_at', 'desc')->get();
         return response()->json(['status' => 'success', 'data' => $list]);
     }
+
+    // NEW: public check endpoint — no auth; verifies code exists and is not used
+    public function check(Request $request)
+    {
+        $code = trim((string)$request->query('code', ''));
+        if ($code === '') {
+            return response()->json(['available' => false, 'message' => 'Code is required'], 422);
+        }
+
+        // code exists in referrals and not used by any rider
+        $existsInPool = RiderReferral::where('code', $code)->exists();
+        $usedByRider = \App\Models\Rider::where('ref_code', $code)->exists();
+
+        return response()->json([
+            'available' => $existsInPool && !$usedByRider
+        ], 200);
+    }
 }

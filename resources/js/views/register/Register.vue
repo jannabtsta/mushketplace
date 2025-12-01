@@ -14,10 +14,10 @@ const otp = ref('');
 const otpSent = ref(false);
 const verified = ref(false);
 const message = ref('');
-
-// NEW: role + referral (required for rider)
-const role = ref(null); // 'consumer' | 'rider'
+const role = ref(null);
 const referral = ref('');
+const referralVerified = ref(false);
+const verifyingReferral = ref(false);
 
 // Role options
 const roleOptions = [
@@ -29,17 +29,51 @@ const router = useRouter()
 
 const otpLoading = ref(false);
 
+// NEW: helper to check referral availability (public endpoint)
+const checkReferralAvailable = async (code) => {
+  const c = String(code || '').trim();
+  if (!c) return { ok: false, msg: 'Please enter your referral code.' };
+  try {
+    const res = await axios.get(`http://127.0.0.1:8000/api/rider-referrals/check`, { params: { code: c } });
+    const available = !!res.data?.available;
+    return available ? { ok: true } : { ok: false, msg: 'Referral code is invalid or already used.' };
+  } catch (e) {
+    return { ok: false, msg: e.response?.data?.message || 'Failed to verify referral code.' };
+  }
+};
+
+// NEW: explicit verify action for rider code
+const verifyReferral = async () => {
+  referralVerified.value = false;
+  message.value = '';
+  verifyingReferral.value = true;
+  try {
+    const chk = await checkReferralAvailable(referral.value);
+    if (!chk.ok) {
+      message.value = chk.msg;
+      return;
+    }
+    referralVerified.value = true;
+    message.value = 'Referral code is valid and unused.';
+  } finally {
+    verifyingReferral.value = false;
+  }
+};
+
 const sendOTP = async () => {
   message.value = '';
-  // NEW: gate by role and referral (for rider)
   if (!role.value) {
     message.value = 'Please choose Consumer or Rider first.';
     return;
   }
-  if (role.value === 'rider' && !referral.value.trim()) {
-    message.value = 'Please enter your referral code to proceed.';
-    return;
+  // REQUIRE: referral verified for rider before email verification
+  if (role.value === 'rider') {
+    if (!referralVerified.value) {
+      message.value = 'Please verify your rider code first.';
+      return;
+    }
   }
+
   const e = (email.value || '').trim().toLowerCase();
   if (!e) {
     message.value = 'Please enter your email.';
@@ -77,8 +111,15 @@ const verifyOTP = async () => {
   }
 }
 
-const goToFinalRegistration = () => {
-  // NEW: pass role and referral forward
+const goToFinalRegistration = async () => {
+  // REQUIRE: referral verified for rider before proceeding
+  if (role.value === 'rider') {
+    if (!referralVerified.value) {
+      message.value = 'Please verify your rider code first.';
+      return;
+    }
+    localStorage.setItem('pendingReferralCode', referral.value.trim());
+  }
   router.push({ name: 'final-register', query: { email: email.value, role: role.value, ref: referral.value || '' } })
 }
 
@@ -126,7 +167,20 @@ const goBack = () => {
               <!-- NEW: Referral required for rider -->
               <div v-if="role==='rider'" class="mb-6">
                 <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Rider Code <span class="text-red-500">*</span></label>
-                <InputText v-model="referral" placeholder="Enter rider code provided by admin" class="w-full md:w-[30rem]" />
+                <div class="flex gap-2 items-center">
+                  <InputText v-model="referral" placeholder="Enter rider code provided by admin" class="w-full md:w-[22rem]" />
+                  <!-- NEW: Verify button -->
+                  <Button
+                    label="Verify"
+                    class="md:w-[8rem]"
+                    :disabled="verifyingReferral || !referral"
+                    @click="verifyReferral"
+                  />
+                </div>
+                <!-- Inline status -->
+                <p class="text-sm mt-2" :class="referralVerified ? 'text-green-600' : 'text-gray-600'">
+                  {{ referralVerified ? 'Verified ✔' : 'Click Verify to validate your code.' }}
+                </p>
               </div>
 
               <!-- Email Step -->

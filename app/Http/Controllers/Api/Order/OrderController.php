@@ -676,7 +676,8 @@ class OrderController extends Controller
         if (!in_array($order->status, ['pending', 'paid', 'delivery_failed'], true)) {
             return response()->json(['message' => 'Order must be pending, paid, or delivery_failed before assignment'], 422);
         }
-        if (!is_null($order->rider_id)) {
+        // CHANGED: allow reassignment only if status is delivery_failed
+        if (!is_null($order->rider_id) && $order->status !== 'delivery_failed') {
             return response()->json(['message' => 'Order already assigned'], 409);
         }
 
@@ -1002,7 +1003,7 @@ class OrderController extends Controller
 
         DB::table('orders')->where('id', $order->id)->update([
             'status' => 'delivery_failed',
-            'rider_id' => null,
+            // REMOVED: 'rider_id' => null (keep rider for history)
             'quality_fee' => $qualityFee,
             'quality_fee_applies' => true, // NEW: permanently mark
             'delivery_charge' => $deliveryCharge, // NEW: persist non-zero delivery charge

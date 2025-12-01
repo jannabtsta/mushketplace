@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { ProductService } from '@/service/ProductService';
 import { useToast } from 'primevue/usetoast';
 import axios from 'axios';
@@ -37,6 +37,10 @@ const riders = ref([]);
 const riderSelection = ref({});
 const assigning = ref({});
 
+// NEW: missing refs
+const isPolling = ref(false);
+const pollTimer = ref(null);
+
 const replaceProducts = (rows) => {
     products.value.splice(0, products.value.length, ...rows);
 };
@@ -68,8 +72,11 @@ const loadRiders = async () => {
     }
 };
 
-const loadOrders = async () => {
+const loadOrders = async (force = false) => {
     try {
+        if (isPolling.value && !force) return; // prevent overlap unless forced
+        isPolling.value = true;
+
         const token = localStorage.getItem('token');
         if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         else delete axios.defaults.headers.common['Authorization'];
@@ -95,13 +102,26 @@ const loadOrders = async () => {
         syncSelections(rows);
     } catch (e) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
+    } finally {
+        isPolling.value = false;
     }
 };
 
 onMounted(() => {
-    loadOrders();
+    loadOrders(true); // initial force
     loadItemMasters();
     loadRiders();
+    // Silent auto-refresh every 5s
+    pollTimer.value = setInterval(() => {
+        loadOrders().catch(() => {});
+    }, 5000);
+});
+
+onUnmounted(() => {
+    if (pollTimer.value) {
+        clearInterval(pollTimer.value);
+        pollTimer.value = null;
+    }
 });
 
 // prefer selling price over any farmer or stored item price
@@ -117,7 +137,11 @@ function toggleStatus(order) {
     let next = null;
     if (cur === 'accepted') next = 'packed';
     else if (cur === 'packed') next = 'out_for_delivery';
-    else if (cur === 'out_for_delivery') next = 'delivered';
+    // BLOCK: admin cannot mark delivered
+    else if (cur === 'out_for_delivery') {
+        toast.add({ severity: 'warn', summary: 'Not allowed', detail: 'Only riders can complete delivery', life: 2500 });
+        return;
+    }
 
     if (!next) {
         toast.add({ severity: 'warn', summary: 'Not allowed', detail: `Cannot advance from "${cur.replaceAll('_',' ')}"`, life: 2500 });
@@ -219,7 +243,8 @@ const displayedOrders = computed(() => {
 // CHANGED: rider assignment logic
 const needsAssignment = (order) => {
     const status = String(order?.status || '').toLowerCase();
-    return ['pending', 'paid', 'delivery_failed'].includes(status) && !order?.rider_id;
+    if (status === 'delivery_failed') return true; // re-assign unlimited times
+    return ['pending', 'paid'].includes(status) && !order?.rider_id;
 };
 const canCarry = (rider, orderKg) => {
     const need = parseFloat(orderKg ?? 0);
@@ -316,21 +341,19 @@ const assignRider = async (order) => {
                     <template #body="slotProps">
                         <div class="flex flex-col gap-3">
                             <div class="flex gap-2">
+                                <!-- SHOW ONLY: accepted -> Mark Packed, packed -> Mark Out for Delivery -->
                                 <Button
-                                    v-if="['accepted','packed','out_for_delivery'].includes((slotProps.data.status||'').toLowerCase())"
+                                    v-if="['accepted','packed'].includes((slotProps.data.status||'').toLowerCase())"
                                     :label="(slotProps.data.status||'').toLowerCase()==='accepted'
                                         ? 'Mark Packed'
-                                        : (slotProps.data.status||'').toLowerCase()==='packed'
-                                            ? 'Mark Out for Delivery'
-                                            : 'Mark Delivered'"
+                                        : 'Mark Out for Delivery'"
                                     :severity="(slotProps.data.status||'').toLowerCase()==='accepted'
                                         ? 'success'
-                                        : (slotProps.data.status||'').toLowerCase()==='packed'
-                                            ? 'warning'
-                                            : 'info'"
+                                        : 'warning'"
                                     size="small"
                                     @click="toggleStatus(slotProps.data)"
                                 />
+                                <!-- REMOVED: out_for_delivery -> Mark Delivered (rider only) -->
                                 <Button label="View Invoice" size="small" severity="secondary" @click="openInvoice(slotProps.data)" />
                             </div>
                             <div
@@ -354,7 +377,9 @@ const assignRider = async (order) => {
                                 </select>
                                 <Button
                                     size="small"
-                                    :label="assigning[slotProps.data.id] ? 'Assigning…' : 'Assign Rider'"
+                                    :label="assigning[slotProps.data.id]
+                                        ? 'Assigning…'
+                                        : (String(slotProps.data.status||'').toLowerCase()==='delivery_failed' ? 'Re-Assign Rider' : 'Assign Rider')"
                                     :disabled="assigning[slotProps.data.id]"
                                     @click="assignRider(slotProps.data)"
                                 />

@@ -4,6 +4,9 @@ import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
+import { useLayout } from '@/layout/composables/layout'; // + ensure sidebar open on admin
+
+const { layoutState } = useLayout(); // + layout state
 
 const router = useRouter();
 const toast = useToast();
@@ -58,6 +61,11 @@ const loadReferenceData = async () => {
     console.error('Failed to load reference data', err);
   }
 };
+
+onMounted(() => {
+  // Ensure left sidebar is shown on admin home
+  layoutState.staticMenuDesktopInactive = false;
+});
 
 onMounted(loadDashboard);
 onMounted(loadReferenceData);

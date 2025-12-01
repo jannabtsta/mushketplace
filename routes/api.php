@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\DeliveryRateController;
+use App\Http\Controllers\Api\RiderReferralController;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -25,7 +26,7 @@ Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationContro
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);
 Route::apiResource('stocks', App\Http\Controllers\Api\Stock\StockController::class);
  
-
+ Route::get('rider-referrals/check', [RiderReferralController::class, 'check']);
 
 //requires user to login first, to not access any data without authentication
 Route::middleware(['auth:sanctum'])->group(function () {
@@ -58,6 +59,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
   // Admin-created rider referral codes
   Route::post('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'store']);
   Route::get('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'index']);
+
+  // Public: check if rider referral code is available (exists and not used)
+ // Route::get('rider-referrals/check', [RiderReferralController::class, 'check']);
 
   // User profile password change
   Route::post('/user/change-password', [App\Http\Controllers\Api\Profile\ProfileController::class, 'changePassword']);

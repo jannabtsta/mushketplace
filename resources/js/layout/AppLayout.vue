@@ -1,11 +1,37 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router'; // + route + router
 import AppFooter from './AppFooter.vue';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
 
 const { layoutConfig, layoutState, isSidebarActive } = useLayout();
+const route = useRoute();   // + route
+const router = useRouter(); // + router
+
+// Make sidebar state depend on current route (admin => open)
+const applySidebarForRoute = (path) => {
+    const inAdmin = path.startsWith('/admin');
+    layoutState.staticMenuDesktopInactive = !inAdmin; // open on admin, collapse elsewhere
+};
+
+// Collapse/expand sidebar based on route and handle initial redirect
+onMounted(() => {
+    applySidebarForRoute(route.path);
+    layoutState.overlayMenuActive = false;
+    layoutState.staticMenuMobileActive = false;
+    layoutState.menuHoverActive = false;
+
+    // If landing at manage-admins directly after login, go to admin home
+    if (route.path === '/admin/manage-admins') {
+        router.replace('/admin/home');
+    }
+});
+
+watch(() => route.path, (path) => {
+    applySidebarForRoute(path);
+});
 
 const outsideClickListener = ref(null);
 
@@ -42,7 +68,7 @@ function bindOutsideClickListener() {
 
 function unbindOutsideClickListener() {
     if (outsideClickListener.value) {
-        document.removeEventListener('click', outsideClickListener);
+        document.removeEventListener('click', outsideClickListener.value);
         outsideClickListener.value = null;
     }
 }
@@ -50,8 +76,7 @@ function unbindOutsideClickListener() {
 function isOutsideClicked(event) {
     const sidebarEl = document.querySelector('.layout-sidebar');
     const topbarEl = document.querySelector('.layout-menu-button');
-
-    return !(sidebarEl.isSameNode(event.target) || sidebarEl.contains(event.target) || topbarEl.isSameNode(event.target) || topbarEl.contains(event.target));
+    return !(sidebarEl?.isSameNode(event.target) || sidebarEl?.contains(event.target) || topbarEl?.isSameNode(event.target) || topbarEl?.contains(event.target));
 }
 </script>
 

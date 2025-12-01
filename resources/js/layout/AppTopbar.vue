@@ -4,9 +4,48 @@ import AppConfigurator from './AppConfigurator.vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import mushketText from '@/assets/images/mushketText (1).png';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 const router = useRouter();
+
+// NEW: Add user state and computed home route
+const currentUser = ref(null);
+
+function readUser() {
+    const raw = localStorage.getItem('user');
+    try {
+        currentUser.value = raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        currentUser.value = null;
+    }
+}
+
+onMounted(() => {
+    readUser();
+    window.addEventListener('storage', readUser);
+    window.addEventListener('user-changed', readUser);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('storage', readUser);
+    window.removeEventListener('user-changed', readUser);
+});
+
+const homeRoute = computed(() => {
+    if (!currentUser.value) return '/';
+    switch (currentUser.value.role) {
+        case 'admin':
+        case 'superadmin':
+            return '/admin/home';
+        case 'consumer':
+            return '/consumer/preorder';
+        case 'rider':
+            return '/rider/active-orders';
+        default:
+            return '/';
+    }
+});
 
 // Logout: call backend, clear auth state, and notify other components
 async function logout() {
@@ -45,7 +84,7 @@ function openProfile() {
             <button class="layout-menu-button layout-topbar-action" @click="toggleMenu">
                 <i class="pi pi-bars"></i>
             </button>
-            <router-link to="/" class="layout-topbar-logo">
+            <router-link :to="homeRoute" class="layout-topbar-logo">
                 <!-- ENLARGED: much bigger on all breakpoints -->
                 <img
                   :src="mushketText"

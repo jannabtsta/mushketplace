@@ -120,6 +120,10 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/rider/orders/{id}/not-delivered', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderNotDelivered']);
     // Consumer refund request
     Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
+    
+    // NEW: Feedback route (added to existing OrderController)
+    Route::post('/consumer/orders/{id}/feedback', [\App\Http\Controllers\Api\Order\OrderController::class, 'submitFeedback']);
+
     // Admin refund decision
     Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
     // NEW: Admin refund revert
@@ -137,4 +141,3 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/admin/delivery-rates', [DeliveryRateController::class, 'show']);
     Route::put('/admin/delivery-rates', [DeliveryRateController::class, 'update']);
 });
-// (No changes required for refund path rename; front-end only)

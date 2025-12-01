@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
 import ProgressSpinner from 'primevue/progressspinner';
+import Rating from 'primevue/rating'; // NEW: Import Rating component
 
 const toast = useToast();
 const orders = ref([]);
@@ -21,6 +22,14 @@ const refundOrder = ref(null);
 const refundReason = ref('');
 const refundFiles = ref([]);
 const requestingRefund = ref(false);
+// NEW: Feedback state
+const showFeedbackDialog = ref(false);
+const feedbackOrder = ref(null);
+const feedbackRating = ref(0);
+const feedbackComment = ref('');
+const feedbackFiles = ref([]); // NEW
+const submittingFeedback = ref(false);
+
 let pollInterval = null;
 let nowTimer = null;
 const now = ref(Date.now());
@@ -322,7 +331,68 @@ const evidenceUrl = (p) => {
   if (p.startsWith('storage/')) return `http://127.0.0.1:8000/${p}`;
   // new stored: refund_evidence/...
   if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
+  // NEW: feedback_images stored on public disk
+  if (p.startsWith('feedback_images/')) return `http://127.0.0.1:8000/storage/${p}`;
   return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
+};
+
+// NEW: Feedback methods
+const openFeedback = (order) => {
+  feedbackOrder.value = order;
+  // Pre-fill if data exists on order object
+  feedbackRating.value = Number(order.rating || 0); // CHANGED: Ensure number type
+  feedbackComment.value = order.feedback_comment || '';
+  feedbackFiles.value = []; // Reset files on open
+  showFeedbackDialog.value = true;
+};
+
+const setRating = (r) => {
+  feedbackRating.value = r;
+};
+
+const appendFeedbackFiles = (e) => {
+  const picked = Array.from(e.target.files || []);
+  picked.forEach(f => {
+    if (!feedbackFiles.value.some(x => x.name === f.name && x.size === f.size)) {
+      feedbackFiles.value.push(f);
+    }
+  });
+  e.target.value = '';
+};
+
+const removeFeedbackFile = (idx) => {
+  feedbackFiles.value.splice(idx, 1);
+};
+
+const submitFeedback = async () => {
+  if (!feedbackRating.value) {
+    toast.add({ severity: 'warn', summary: 'Rating required', detail: 'Please select a star rating', life: 3000 });
+    return;
+  }
+  submittingFeedback.value = true;
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    
+    // CHANGED: Use FormData for file upload
+    const fd = new FormData();
+    fd.append('rating', feedbackRating.value);
+    if (feedbackComment.value) fd.append('comment', feedbackComment.value);
+    feedbackFiles.value.forEach(f => fd.append('images[]', f));
+
+    await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${feedbackOrder.value.id}/feedback`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    
+    toast.add({ severity: 'success', summary: 'Thank you!', detail: 'Feedback submitted successfully', life: 3000 });
+    showFeedbackDialog.value = false;
+    await loadOrders(); 
+  } catch (e) {
+    console.error(e);
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to submit feedback', life: 3000 });
+  } finally {
+    submittingFeedback.value = false;
+  }
 };
 
 // NEW: Copy to clipboard helper
@@ -337,7 +407,7 @@ const copyToClipboard = async (text) => {
   }
 };
 
-const globalLoading = () => uploading.value || requestingRefund.value;
+const globalLoading = () => uploading.value || requestingRefund.value || submittingFeedback.value;
 
 onMounted(() => {
   loadOrders();
@@ -390,6 +460,16 @@ onUnmounted(() => {
           </div>
           <div class="flex items-center gap-2">
             <button class="px-3 py-1 rounded border text-sm" @click="openInvoice(order)">View Invoice</button>
+            
+            <!-- NEW: Feedback Button -->
+            <button
+              v-if="order.status === 'delivered'"
+              class="px-3 py-1 rounded border text-sm bg-yellow-500 text-white hover:bg-yellow-600"
+              @click="openFeedback(order)"
+            >
+              {{ order.rating ? 'Edit Feedback' : 'Rate Order' }}
+            </button>
+
             <button
               v-if="canRefund(order)"
               class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700"
@@ -500,6 +580,28 @@ onUnmounted(() => {
           </div>
         </div>
         
+        <!-- NEW: Display existing rating -->
+        <div v-if="order.rating" class="mt-2 bg-yellow-50 p-2 rounded border border-yellow-100">
+            <div class="flex items-center gap-1">
+                <span class="text-sm font-semibold text-yellow-800">Your Rating:</span>
+                <div class="flex">
+                    <i v-for="n in 5" :key="n" :class="['pi text-sm', n <= order.rating ? 'pi-star-fill text-yellow-500' : 'pi-star text-gray-300']"></i>
+                </div>
+            </div>
+            <p v-if="order.feedback_comment" class="text-xs text-gray-600 mt-1 italic">"{{ order.feedback_comment }}"</p>
+            <!-- NEW: Display feedback images -->
+            <div class="flex flex-wrap gap-2 mt-2" v-if="order.feedback_images && order.feedback_images.length">
+                <img
+                  v-for="(img,i) in order.feedback_images"
+                  :key="i"
+                  :src="evidenceUrl(img)"
+                  alt="feedback"
+                  class="w-16 h-16 object-cover border rounded cursor-pointer hover:opacity-75"
+                  @click="window.open(evidenceUrl(img), '_blank')"
+                />
+            </div>
+        </div>
+
         <details class="mt-3">
           <summary class="cursor-pointer font-semibold text-sm text-gray-700">Order Items</summary>
           <div class="mt-2 space-y-2">
@@ -512,6 +614,70 @@ onUnmounted(() => {
       </div>
     </div>
     
+    <!-- NEW: Feedback Dialog -->
+    <div v-if="showFeedbackDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 max-w-md w-full">
+        <h3 class="text-xl font-bold mb-4">Rate Order #{{ feedbackOrder?.id }}</h3>
+        
+        <div class="flex flex-col items-center mb-4">
+            <p class="text-sm text-gray-600 mb-2">How was your experience?</p>
+            <!-- CHANGED: Use PrimeVue Rating component for reliable selection -->
+            <Rating v-model="feedbackRating" :cancel="false" />
+            <p class="text-xs text-gray-500 mt-1">{{ feedbackRating > 0 ? `${feedbackRating} Star${feedbackRating > 1 ? 's' : ''}` : 'Select a rating' }}</p>
+        </div>
+
+        <label class="block text-sm font-medium mb-1">Comments (Optional)</label>
+        <textarea 
+            v-model="feedbackComment" 
+            rows="3" 
+            class="w-full border rounded p-2 mb-4" 
+            placeholder="Tell us what you liked or what we can improve..."
+        ></textarea>
+
+        <!-- NEW: Feedback Images Input -->
+        <label class="block text-sm font-medium mb-1">Images (Optional)</label>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          @change="appendFeedbackFiles"
+          class="mb-2 w-full text-sm"
+        />
+        
+        <!-- Preview Feedback Files -->
+        <div v-if="feedbackFiles.length" class="flex flex-wrap gap-2 mb-4">
+          <div
+            v-for="(f,i) in feedbackFiles"
+            :key="f.name + '-' + i"
+            class="border rounded p-2 text-xs flex flex-col items-center w-20 relative bg-gray-50"
+          >
+            <div class="truncate w-full text-center" :title="f.name">{{ f.name }}</div>
+            <button
+              type="button"
+              @click="removeFeedbackFile(i)"
+              class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px]"
+            >x</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button 
+            @click="submitFeedback" 
+            :disabled="submittingFeedback" 
+            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400"
+          >
+            {{ submittingFeedback ? 'Submitting...' : 'Submit Feedback' }}
+          </button>
+          <button 
+            @click="showFeedbackDialog = false" 
+            class="flex-1 bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Proof Upload Dialog -->
     <div v-if="showProofDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div class="bg-white rounded-lg p-6 max-w-md w-full">

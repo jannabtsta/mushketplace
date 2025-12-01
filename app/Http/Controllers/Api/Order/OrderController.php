@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Order;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -1091,10 +1092,38 @@ class OrderController extends Controller
         return response()->json(['message' => 'Refund request submitted', 'refund_status' => 'pending'], 201);
     }
 
-    /**
-     * Admin: approve or deny refund.
-     * POST /admin/orders/{id}/refund-decision { decision: approve|deny }
-     */
+    // NEW: Submit Feedback
+    public function submitFeedback(Request $request, $id)
+    {
+        $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:1000',
+        ]);
+
+        $order = Order::findOrFail($id);
+
+        // Ensure the user owns this order
+        $user = $request->user();
+        // Check ownership (consumer_id or user_id)
+        if ($order->consumer_id !== $user->id && $order->user_id !== $user->id) {
+             return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        if ($order->status !== 'delivered') {
+            return response()->json(['message' => 'Only delivered orders can be rated.'], 403);
+        }
+
+        $order->update([
+            'rating' => $request->rating,
+            'feedback_comment' => $request->comment,
+        ]);
+
+        return response()->json([
+            'message' => 'Feedback submitted successfully',
+            'order' => $order
+        ]);
+    }
+
     public function adminRefundDecision(Request $request, $id)
     {
         $user = $request->user();

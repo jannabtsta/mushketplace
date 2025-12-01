@@ -145,6 +145,24 @@ const maxBirth = computed(() => {
   return adult.toISOString().split('T')[0];
 });
 
+// NEW: Real-time formatting helpers
+const formatName = (field) => {
+  if (!form.value[field]) return;
+  // Remove digits first
+  let val = form.value[field].replace(/[0-9]/g, '');
+  // Capitalize first letter of words (handles space, hyphen, apostrophe)
+  val = val.replace(/(?:^|[\s\-'])\S/g, (c) => c.toUpperCase());
+  form.value[field] = val;
+};
+
+const formatContact = (event) => {
+  let val = event.target.value;
+  // Remove non-numeric characters (allow +)
+  val = val.replace(/[^0-9+]/g, '');
+  if (val.length > 15) val = val.slice(0, 15);
+  form.value.contact_no = val;
+};
+
 function validateField(name) {
   const v = form.value;
   const set = (msg = '') => (fieldErrors.value[name] = msg);
@@ -309,19 +327,19 @@ const goBack = () => {
                 First Name <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
               </label>
-              <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.first_name}" />
+              <InputText v-model="form.first_name" @input="formatName('first_name')" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.first_name}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
                 Middle Name<span class="text-sm text-muted-color"> (leave as blank if not available)</span>
                 <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
               </label>
-              <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.middle_name}" />
+              <InputText v-model="form.middle_name" @input="formatName('middle_name')" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.middle_name}" />
 
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
                 Last Name <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
               </label>
-              <InputText v-model="form.last_name" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.last_name}" />
+              <InputText v-model="form.last_name" @input="formatName('last_name')" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.last_name}" />
 
               <!-- Email (locked) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
@@ -348,7 +366,7 @@ const goBack = () => {
                 Contact Number <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.contact_no" class="text-red-500 text-sm ml-2">- {{ fieldErrors.contact_no }}</span>
               </label>
-              <InputText v-model="form.contact_no" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.contact_no}" />
+              <InputText v-model="form.contact_no" @input="formatContact" maxlength="15" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.contact_no}" />
 
               <!-- PROVINCE -> CITY -> (Barangay then Street/House No.) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-4">
@@ -375,7 +393,7 @@ const goBack = () => {
                 Street/House No. <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
               </label>
-              <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
+              <InputText v-model="form.address" @input="formatName('address')" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
 
               <!-- Birth Date (18+ only) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">

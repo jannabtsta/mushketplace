@@ -127,6 +127,36 @@ const getStatusDisplayText = (status) => {
   return (status || '').replace('_', ' ').toUpperCase();
 };
 
+// NEW: Status descriptions
+const getStatusDescription = (status) => {
+    const s = (status || '').toLowerCase();
+    const map = {
+        pending: 'Order placed, waiting for admin processing.',
+        awaiting_payment: 'Waiting for you to upload proof of payment.',
+        awaiting_verification: 'Payment proof uploaded, waiting for admin verification.',
+        paid: 'Payment verified. Order is being prepared.',
+        assigned: 'Rider assigned. Waiting for rider acceptance.',
+        accepted: 'Rider accepted. Order is being prepared for pickup.',
+        packed: 'Order packed and ready for rider pickup.',
+        out_for_delivery: 'Rider has picked up the order and is on the way.',
+        dropped_off: 'Rider has arrived at your location.',
+        delivered: 'Order successfully delivered.',
+        delivery_failed: 'Delivery attempt failed (e.g. unreachable).',
+        cancelled: 'Order has been cancelled.',
+        refund_pending: 'Refund request is under review.',
+        refund_approved: 'Refund request approved.',
+        refund_denied: 'Refund request denied.',
+        not_delivered: 'Delivery marked as unsuccessful by rider.'
+    };
+    return map[s] || 'No description available.';
+};
+
+// NEW: Show description on click (for mobile)
+const showStatusInfo = (status) => {
+    const desc = getStatusDescription(status);
+    toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
+};
+
 const filteredOrders = () => {
   switch (activeTab.value) {
     case 'active':
@@ -295,6 +325,18 @@ const evidenceUrl = (p) => {
   return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
 };
 
+// NEW: Copy to clipboard helper
+const copyToClipboard = async (text) => {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.add({ severity: 'info', summary: 'Copied', detail: 'Contact number copied to clipboard', life: 2000 });
+  } catch (err) {
+    console.error('Failed to copy:', err);
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to copy to clipboard', life: 2000 });
+  }
+};
+
 const globalLoading = () => uploading.value || requestingRefund.value;
 
 onMounted(() => {
@@ -353,9 +395,17 @@ onUnmounted(() => {
               class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700"
               @click="openRefund(order)"
             >Request Refund</button>
-            <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
-              {{ getStatusDisplayText(order.status) }}
-            </span>
+            
+            <div class="flex items-center gap-2">
+                <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
+                  {{ getStatusDisplayText(order.status) }}
+                </span>
+                <i 
+                    class="pi pi-info-circle text-gray-400 cursor-pointer hover:text-gray-600" 
+                    v-tooltip.top="getStatusDescription(order.status)"
+                    @click="showStatusInfo(order.status)"
+                ></i>
+            </div>
           </div>
         </div>
         
@@ -408,9 +458,19 @@ onUnmounted(() => {
           </div>
         </div>
         
-        <div v-if="order.status === 'assigned' && order.rider" class="bg-blue-50 p-3 rounded mb-3">
+        <!-- CHANGED: Show rider info if rider is present (regardless of status) -->
+        <div v-if="order.rider" class="bg-blue-50 p-3 rounded mb-3">
           <p class="text-sm font-semibold text-blue-800 mb-1">🚴 Rider Assigned</p>
-          <p class="text-sm">{{ order.rider.name }} - {{ order.rider.contact }}</p>
+          <p class="text-sm">
+            {{ order.rider.name }} - 
+            <span 
+              class="cursor-pointer text-blue-600 hover:underline hover:text-blue-800"
+              title="Click to copy"
+              @click="copyToClipboard(order.rider.contact)"
+            >
+              {{ order.rider.contact }}
+            </span>
+          </p>
           <p class="text-xs text-blue-700">Vehicle: {{ order.rider.vehicle_type }}</p>
         </div>
         

@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\DeliveryRateController;
 use App\Http\Controllers\Api\RiderReferralController;
+use Illuminate\Support\Facades\DB;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -84,6 +85,19 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::get('/consumer/orders/{id}', [\App\Http\Controllers\Api\Order\OrderController::class, 'show']);
   // Upload proof of payment (used by MyOrders.vue)
   Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
+
+  // NEW: Consumer orders enriched with rider name and contact
+  Route::get('/consumer/orders/enriched', function (Request $request) {
+    $user = $request->user();
+    $rows = DB::table('orders')
+        ->where('orders.consumer_id', $user->id) // FIXED: user_id -> consumer_id
+        ->leftJoin('riders', 'orders.rider_id', '=', 'riders.rider_id')
+        ->leftJoin('users as ru', 'riders.user_id', '=', 'ru.id')
+        ->select('orders.*', 'ru.name as rider_name', 'ru.contact_no as rider_contact')
+        ->orderByDesc('orders.created_at')
+        ->get();
+    return response()->json($rows);
+});
 
   // Admin: aggregated people data (consumers, riders, farmers, users)
   Route::get('/admin/people', [\App\Http\Controllers\Api\Admin\AdminPeopleController::class, 'index']);

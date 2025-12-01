@@ -274,6 +274,36 @@ const assignRider = async (order) => {
         assigning.value[order.id] = false;
     }
 };
+
+// NEW: Status descriptions
+const getStatusDescription = (status) => {
+    const s = (status || '').toLowerCase();
+    const map = {
+        pending: 'Order placed, waiting for admin processing.',
+        awaiting_payment: 'Waiting for customer to upload proof of payment.',
+        awaiting_verification: 'Payment proof uploaded, waiting for admin verification.',
+        paid: 'Payment verified. Order is being prepared.',
+        assigned: 'Rider assigned. Waiting for rider acceptance.',
+        accepted: 'Rider accepted. Order is being prepared for pickup.',
+        packed: 'Order packed and ready for rider pickup.',
+        out_for_delivery: 'Rider has picked up the order and is on the way.',
+        dropped_off: 'Rider has arrived at delivery location.',
+        delivered: 'Order successfully delivered.',
+        delivery_failed: 'Delivery attempt failed (e.g. customer unreachable).',
+        cancelled: 'Order has been cancelled.',
+        refund_pending: 'Refund request is under review.',
+        refund_approved: 'Refund request approved.',
+        refund_denied: 'Refund request denied.',
+        not_delivered: 'Delivery marked as unsuccessful by rider.'
+    };
+    return map[s] || 'No description available.';
+};
+
+// NEW: Show description on click (for mobile)
+const showStatusInfo = (status) => {
+    const desc = getStatusDescription(status);
+    toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
+};
 </script>
 
 <template>
@@ -323,7 +353,14 @@ const assignRider = async (order) => {
                 <!-- Status -->
                 <Column header="Status">
                     <template #body="slotProps">
-                        {{ (slotProps.data.status || '').replace('_',' ') }}
+                        <div class="flex items-center gap-2">
+                            <span>{{ (slotProps.data.status || '').replace('_',' ') }}</span>
+                            <i 
+                                class="pi pi-info-circle text-blue-500 cursor-pointer" 
+                                v-tooltip.top="getStatusDescription(slotProps.data.status)"
+                                @click="showStatusInfo(slotProps.data.status)"
+                            ></i>
+                        </div>
                     </template>
                 </Column>
                 <!-- Rider -->

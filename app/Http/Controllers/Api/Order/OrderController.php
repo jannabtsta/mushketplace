@@ -114,16 +114,22 @@ class OrderController extends Controller
         $orders = DB::table('orders')
             ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
             ->leftJoin('consumers', 'consumers.user_id', '=', 'orders.consumer_id')
+            // NEW: Join rider info
+            ->leftJoin('riders', 'riders.rider_id', '=', 'orders.rider_id')
+            ->leftJoin('users as rider_user', 'rider_user.id', '=', 'riders.user_id')
             ->where('orders.consumer_id', $user->id)
             ->orderBy('orders.created_at', 'desc')
             ->select(
-                // ENSURE delivery_charge is never NULL by coalescing with user's delivery_fee
                 DB::raw('orders.*, COALESCE(orders.delivery_charge, users.delivery_fee, 0) as delivery_charge'),
                 'users.delivery_fee as user_delivery_fee',
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
                 'users.address as consumer_address',
-                'consumers.delivery_address as consumer_delivery_address'
+                'consumers.delivery_address as consumer_delivery_address',
+                // NEW: Select rider fields
+                'rider_user.name as rider_name',
+                'rider_user.contact_no as rider_contact',
+                'riders.vehicle_type as rider_vehicle_type'
             )
             ->get()
             ->map(function ($o) {
@@ -136,6 +142,18 @@ class OrderController extends Controller
                 if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
                     $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
                 }
+                
+                // NEW: Attach rider object
+                if ($o->rider_id) {
+                    $o->rider = [
+                        'name' => $o->rider_name,
+                        'contact' => $o->rider_contact,
+                        'vehicle_type' => $o->rider_vehicle_type,
+                    ];
+                } else {
+                    $o->rider = null;
+                }
+
                 // Attach minimal consumer info (optional for UI)
                 $o->consumer = [
                     'name' => $o->consumer_name ?? null,
@@ -356,6 +374,9 @@ class OrderController extends Controller
         $order = DB::table('orders')
             ->leftJoin('users', 'users.id', '=', 'orders.consumer_id')
             ->leftJoin('consumers', 'consumers.user_id', '=', 'orders.consumer_id')
+            // NEW: Join rider info
+            ->leftJoin('riders', 'riders.rider_id', '=', 'orders.rider_id')
+            ->leftJoin('users as rider_user', 'rider_user.id', '=', 'riders.user_id')
             ->where('orders.id', $id)
             ->select(
                 DB::raw('orders.*, COALESCE(orders.delivery_charge, users.delivery_fee, 0) as delivery_charge'),
@@ -363,7 +384,11 @@ class OrderController extends Controller
                 'users.delivery_distance_km',
                 'users.name as consumer_name',
                 'users.address as consumer_address',
-                'consumers.delivery_address as consumer_delivery_address'
+                'consumers.delivery_address as consumer_delivery_address',
+                // NEW: Select rider fields
+                'rider_user.name as rider_name',
+                'rider_user.contact_no as rider_contact',
+                'riders.vehicle_type as rider_vehicle_type'
             )
             ->first();
 
@@ -376,6 +401,17 @@ class OrderController extends Controller
         if ($user && $order->consumer_id && $order->consumer_id != $user->id) {
             // adjust logic if admins need to access
             return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        // NEW: Attach rider object
+        if ($order->rider_id) {
+            $order->rider = [
+                'name' => $order->rider_name,
+                'contact' => $order->rider_contact,
+                'vehicle_type' => $order->rider_vehicle_type,
+            ];
+        } else {
+            $order->rider = null;
         }
 
         if (isset($order->items) && is_string($order->items)) {

@@ -2,8 +2,10 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
+import { useToast } from 'primevue/usetoast';
 
 const route = useRoute();
+const toast = useToast();
 
 const orders = ref([]);
 const loading = ref(false);
@@ -259,6 +261,36 @@ const grandTotal = (o) => {
 
 const openInvoice = (o) => { invoiceOrder.value = o; showInvoice.value = true; };
 const closeInvoice = () => { showInvoice.value = false; invoiceOrder.value = null; };
+
+// NEW: Status descriptions
+const getStatusDescription = (status) => {
+    const s = (status || '').toLowerCase();
+    const map = {
+        pending: 'Order placed, waiting for admin processing.',
+        awaiting_payment: 'Waiting for customer to upload proof of payment.',
+        awaiting_verification: 'Payment proof uploaded, waiting for admin verification.',
+        paid: 'Payment verified. Order is being prepared.',
+        assigned: 'Rider assigned. Waiting for acceptance.',
+        accepted: 'Rider accepted. Order is being prepared for pickup.',
+        packed: 'Order packed and ready for pickup.',
+        out_for_delivery: 'Rider has picked up the order and is on the way.',
+        dropped_off: 'Rider has arrived at delivery location.',
+        delivered: 'Order successfully delivered.',
+        delivery_failed: 'Delivery attempt failed.',
+        cancelled: 'Order has been cancelled.',
+        refund_pending: 'Refund request is under review.',
+        refund_approved: 'Refund request approved.',
+        refund_denied: 'Refund request denied.',
+        not_delivered: 'Delivery marked as unsuccessful.'
+    };
+    return map[s] || 'No description available.';
+};
+
+// NEW: Show description on click (for mobile)
+const showStatusInfo = (status) => {
+    const desc = getStatusDescription(status);
+    toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
+};
 </script>
 
 <template>
@@ -287,14 +319,22 @@ const closeInvoice = () => { showInvoice.value = false; invoiceOrder.value = nul
               class="px-2 py-1 text-xs border rounded"
               @click="openInvoice(o)"
             >View Invoice</button>
-            <span
-              class="px-2 py-1 text-xs rounded-full text-white"
-              :class="{
-                'bg-blue-600': o.status === 'assigned',
-                'bg-green-600': o.status === 'accepted',
-                'bg-gray-500': !['assigned','accepted'].includes(o.status)
-              }"
-            >{{ (o.status || '').replace('_',' ') }}</span>
+            
+            <div class="flex items-center gap-1">
+                <span
+                  class="px-2 py-1 text-xs rounded-full text-white"
+                  :class="{
+                    'bg-blue-600': o.status === 'assigned',
+                    'bg-green-600': o.status === 'accepted',
+                    'bg-gray-500': !['assigned','accepted'].includes(o.status)
+                  }"
+                >{{ (o.status || '').replace('_',' ') }}</span>
+                <i 
+                    class="pi pi-info-circle text-gray-400 cursor-pointer" 
+                    v-tooltip.top="getStatusDescription(o.status)"
+                    @click="showStatusInfo(o.status)"
+                ></i>
+            </div>
           </div>
         </div>
         <p class="text-xs text-gray-500 mb-2">{{ new Date(o.created_at).toLocaleString() }}</p>

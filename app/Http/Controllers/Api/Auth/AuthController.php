@@ -165,6 +165,14 @@ public function register(Request $request)
 
         // Normalize
         $reg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $reg);
+        
+        // Capitalize first letter
+        foreach (['first_name', 'middle_name', 'last_name', 'address', 'barangay', 'municipality', 'province'] as $field) {
+            if (!empty($reg[$field]) && is_string($reg[$field])) {
+                $reg[$field] = ucfirst($reg[$field]);
+            }
+        }
+
         if (!empty($reg['email'])) $reg['email'] = strtolower($reg['email']);
         $adultDate = now()->subYears(18)->toDateString();
 
@@ -303,6 +311,14 @@ public function finalRegisterRider(Request $request)
         $reg = $request->input('registration', []);
         if (!is_array($reg)) $reg = [];
         $reg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $reg);
+        
+        // Capitalize first letter for User fields
+        foreach (['first_name', 'middle_name', 'last_name', 'address', 'barangay', 'municipality', 'province'] as $field) {
+            if (!empty($reg[$field]) && is_string($reg[$field])) {
+                $reg[$field] = ucfirst($reg[$field]);
+            }
+        }
+
         if (!empty($reg['email'])) $reg['email'] = strtolower($reg['email']);
         $adultDate = now()->subYears(18)->toDateString();
 
@@ -331,6 +347,14 @@ public function finalRegisterRider(Request $request)
             'vehicle_capacity_kilo' => 'nullable|string|max:255',
             'ref_code' => 'required|string|exists:rider_referrals,code|max:255',
         ]);
+
+        // Capitalize Rider specific fields
+        $riderFields = ['vehicle_type', 'vehicle_model', 'vehicle_color'];
+        foreach ($riderFields as $field) {
+            if ($request->filled($field)) {
+                $request->merge([$field => ucfirst($request->input($field))]);
+            }
+        }
 
         if ($validator->fails()) {
             return response()->json(['status'=>'error','errors'=>$validator->errors()], 422);

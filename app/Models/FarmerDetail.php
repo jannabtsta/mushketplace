@@ -21,4 +21,29 @@ class FarmerDetail extends Model
                 'min_qty',
                 'max_qty',
         ];
+
+        public function setBusinessNameAttribute($value)
+        {
+            $this->attributes['business_name'] = ucfirst($value);
+        }
+
+        public function setBusinessAddressAttribute($value)
+        {
+            $this->attributes['business_address'] = ucfirst($value);
+        }
+
+        public function setBarangayAttribute($value)
+        {
+            $this->attributes['barangay'] = ucfirst($value);
+        }
+
+        public function setMunicipalityAttribute($value)
+        {
+            $this->attributes['municipality'] = ucfirst($value);
+        }
+
+        public function setProvinceAttribute($value)
+        {
+            $this->attributes['province'] = ucfirst($value);
+        }
 }

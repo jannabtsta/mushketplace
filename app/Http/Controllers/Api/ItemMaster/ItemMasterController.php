@@ -31,6 +31,10 @@ class ItemMasterController extends Controller
         //variable to get the data without repeating the code
         $data = $request->all();
 
+        // Capitalize first letter
+        if (!empty($data['name']) && is_string($data['name'])) $data['name'] = ucfirst($data['name']);
+        if (!empty($data['variant']) && is_string($data['variant'])) $data['variant'] = ucfirst($data['variant']);
+
         \Log::info('ItemMaster store request:', $data); // DEBUG
 
         //validation of the data
@@ -66,8 +70,14 @@ class ItemMasterController extends Controller
 
     public function update(Request $request, $id)
     {
+        $data = $request->all();
+
+        // Capitalize first letter
+        if (!empty($data['name']) && is_string($data['name'])) $data['name'] = ucfirst($data['name']);
+        if (!empty($data['variant']) && is_string($data['variant'])) $data['variant'] = ucfirst($data['variant']);
+
         // OPTIONAL: allow nullable name during update
-        $validator = Validator::make($request->all(), [
+        $validator = Validator::make($data, [
             'name' => 'nullable|string|max:255',            // CHANGED
             'variant' => 'nullable|string|max:255',
             'farmer_price' => 'required|numeric',

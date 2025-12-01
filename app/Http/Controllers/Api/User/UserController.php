@@ -132,6 +132,14 @@ class UserController extends Controller
 
     // Normalize
     $data = array_map(fn($v) => is_string($v) ? trim($v) : $v, $data);
+    
+    // Capitalize first letter
+    foreach (['first_name', 'middle_name', 'last_name', 'address', 'barangay', 'municipality', 'province'] as $field) {
+        if (!empty($data[$field]) && is_string($data[$field])) {
+            $data[$field] = ucfirst($data[$field]);
+        }
+    }
+
     if (!empty($data['email'])) {
         $data['email'] = strtolower($data['email']);
     }
@@ -199,6 +207,13 @@ class UserController extends Controller
     {
         //variable to get the data without repeating the code
         $data = $request->all();
+
+        // Capitalize first letter
+        foreach (['first_name', 'middle_name', 'last_name', 'address', 'barangay', 'municipality', 'province'] as $field) {
+            if (!empty($data[$field]) && is_string($data[$field])) {
+                $data[$field] = ucfirst($data[$field]);
+            }
+        }
 
         //validation of the data
         $validator = Validator::make($data, [

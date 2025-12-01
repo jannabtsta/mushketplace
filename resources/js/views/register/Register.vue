@@ -4,6 +4,7 @@ import axios from 'axios'
 import { useRouter } from 'vue-router'
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue'
 import InputText from 'primevue/inputtext'
+import InputOtp from 'primevue/inputotp';
 import Button from 'primevue/button'
 import Select from 'primevue/select';
 import Dialog from 'primevue/dialog';
@@ -193,7 +194,17 @@ const goBack = () => {
               <!-- OTP Step -->
               <div v-else-if="!verified">
                 <label for="otp" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Enter OTP <span class="text-red-500">*</span></label>
-                <InputText id="otp" type="text" placeholder="Enter the 6-digit OTP" class="w-full md:w-[30rem] mb-6" v-model="otp" />
+                <div class="flex justify-center mb-6">
+                    <InputOtp v-model="otp" :length="6" integerOnly>
+                        <template #default="{ attrs, events }">
+                            <input
+                                v-bind="attrs"
+                                v-on="events"
+                                class="w-12 h-12 text-2xl text-center border rounded-md border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 text-surface-900 dark:text-surface-0 focus:outline-none focus:ring-2 focus:ring-primary-500 mx-1"
+                            />
+                        </template>
+                    </InputOtp>
+                </div>
                 <Button label="Verify OTP" class="w-full" @click="verifyOTP" />
               </div>
 

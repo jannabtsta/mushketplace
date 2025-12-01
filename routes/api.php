@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\DeliveryRateController;
 use App\Http\Controllers\Api\RiderReferralController;
 use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\Api\Auth\ForgotPasswordController;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -75,7 +76,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
   Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
   // New endpoints for pending-request workflow
-  Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
+  Route::post('/gcash/request', [App\HttpControllers\Api\Gcash\GcashController::class, 'createRequest']);
   Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
   Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
 
@@ -140,4 +141,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
     Route::get('/admin/delivery-rates', [DeliveryRateController::class, 'show']);
     Route::put('/admin/delivery-rates', [DeliveryRateController::class, 'update']);
+});
+
+// Password reset routes
+Route::prefix('forgot-password')->group(function () {
+    Route::post('/send-otp', [ForgotPasswordController::class, 'sendOtp']);
+    Route::post('/verify-otp', [ForgotPasswordController::class, 'verifyOtp']);
+    Route::post('/reset', [ForgotPasswordController::class, 'reset']);
 });

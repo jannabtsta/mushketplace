@@ -1,5 +1,6 @@
 import AppLayout from '@/layout/AppLayout.vue';
 import { createRouter, createWebHistory } from 'vue-router';
+import ForgotPassword from '@/views/ForgotPassword.vue';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -175,6 +176,11 @@ const router = createRouter({
             path: '/landing',
             name: 'landing',
             component: () => import('@/views/pages/Landing.vue')
+        },
+        {
+            path: '/forgot-password',
+            name: 'forgot-password',
+            component: ForgotPassword
         }
     ]
 });

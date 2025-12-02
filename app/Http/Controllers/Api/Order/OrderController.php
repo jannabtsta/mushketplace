@@ -222,6 +222,8 @@ class OrderController extends Controller
             'payment_method' => 'required|string|in:cod,gcash',
             'total_amount' => 'required|numeric|min:0',
             'delivery_charge' => 'nullable|numeric|min:0',
+            'note_to_seller' => 'nullable|string|max:250', // NEW
+            'delivery_instructions' => 'nullable|string|max:250', // NEW
         ]);
 
         if ($validator->fails()) {
@@ -267,6 +269,8 @@ class OrderController extends Controller
                 // Do not set payment_expiry here. Expiry will start when admin uploads/sends the QR.
                 'status' => ($data['payment_method'] === 'gcash') ? 'awaiting_payment' : 'pending',
                 'items' => json_encode($data['items']),
+                'note_to_seller' => $data['note_to_seller'] ?? null, // NEW
+                'delivery_instructions' => $data['delivery_instructions'] ?? null, // NEW
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -614,6 +618,8 @@ class OrderController extends Controller
                 'o.refund_reason',
                 'o.created_at',
                 'o.updated_at',
+                'o.note_to_seller', // NEW
+                'o.delivery_instructions', // NEW
                 'uc.name as consumer_name',
                 'uc.contact_no as consumer_contact_no', // ADDED: Consumer contact number
                 'uc.address as consumer_address',

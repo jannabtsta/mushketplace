@@ -27,5 +27,7 @@ class Order extends Model
         'user_delivery_fee',
         'rating',            // NEW
         'feedback_comment',  // NEW
+        'note_to_seller', // NEW
+        'delivery_instructions', // NEW
     ];
 }

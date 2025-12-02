@@ -589,6 +589,16 @@ onUnmounted(() => {
           <p class="text-xs text-blue-700">Your order is being processed. Payment will be collected upon delivery.</p>
         </div>
         
+        <!-- NEW: Display notes -->
+        <div v-if="order.note_to_seller" class="bg-gray-50 p-2 rounded border border-gray-100 mb-2">
+            <p class="text-xs font-semibold text-gray-800">Note to Seller:</p>
+            <p class="text-sm text-gray-900">{{ order.note_to_seller }}</p>
+        </div>
+        <div v-if="order.delivery_instructions" class="bg-blue-50 p-2 rounded border border-blue-100 mb-2">
+            <p class="text-xs font-semibold text-blue-800">Delivery Instructions:</p>
+            <p class="text-sm text-blue-900">{{ order.delivery_instructions }}</p>
+        </div>
+
         <div class="mt-2" v-if="order.refund_status">
           <div class="text-sm font-semibold flex items-center gap-2">
             Refund Status:
@@ -766,6 +776,18 @@ onUnmounted(() => {
             <p class="text-gray-600 mt-2">Payment Method</p>
             <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method }}</p>
           </div>
+        </div>
+
+        <!-- NEW: Notes in Invoice -->
+        <div class="grid grid-cols-2 gap-4 text-sm mb-4" v-if="invoiceOrder?.note_to_seller || invoiceOrder?.delivery_instructions">
+            <div v-if="invoiceOrder.note_to_seller">
+                <p class="text-gray-600">Note to Seller</p>
+                <p class="font-semibold bg-gray-50 p-2 rounded border">{{ invoiceOrder.note_to_seller }}</p>
+            </div>
+            <div v-if="invoiceOrder.delivery_instructions">
+                <p class="text-gray-600">Delivery Instructions</p>
+                <p class="font-semibold bg-gray-50 p-2 rounded border">{{ invoiceOrder.delivery_instructions }}</p>
+            </div>
         </div>
 
         <div class="border rounded">

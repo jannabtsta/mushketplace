@@ -357,6 +357,10 @@ const showStatusInfo = (status) => {
           <p><span class="text-gray-600">Contact:</span> {{ o.consumer?.contact || '—' }}</p>
           <p><span class="text-gray-600">Address:</span> {{ o.consumer?.address || '—' }}</p>
           <p><span class="text-gray-600">Total Weight:</span> {{ fmtWeight(o.total_kg) }} kg</p>
+          <div v-if="o.delivery_instructions" class="bg-blue-50 p-2 rounded border border-blue-100">
+            <p class="text-xs font-semibold text-blue-800">Delivery Instructions:</p>
+            <p class="text-sm text-blue-900">{{ o.delivery_instructions }}</p>
+          </div>
         </div>
 
         <details class="mb-3">

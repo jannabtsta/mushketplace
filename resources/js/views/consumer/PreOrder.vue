@@ -11,6 +11,8 @@ const showPreOrder = ref(false);
 const selectedItem = ref(null);
 const orderQty = ref(1);
 const totals = ref([]);
+const noteToSeller = ref(''); // NEW
+const deliveryInstructions = ref(''); // NEW
 
 // replaced hardcoded items with reactive items populated from totals
 const items = ref([]);
@@ -56,6 +58,8 @@ const openPreOrder = (item) => {
   selectedItem.value = item;
   orderQty.value = 1;
   showPreOrder.value = true;
+  noteToSeller.value = ''; // NEW: Reset on open
+  deliveryInstructions.value = ''; // NEW: Reset on open
 };
 
 const closePreOrder = () => {
@@ -166,7 +170,9 @@ const payWithGcashRequest = async () => {
       items: itemsPayload,
       total_amount: Number(total_amount.toFixed(2)),
       delivery_charge: 0,
-      payment_method: 'gcash'
+      payment_method: 'gcash',
+      note_to_seller: noteToSeller.value, // NEW
+      delivery_instructions: deliveryInstructions.value, // NEW
     };
 
     const orderRes = await window.axios.post('http://127.0.0.1:8000/api/consumer/orders', orderPayload);
@@ -234,7 +240,9 @@ const confirmCodOrder = async () => {
       items: itemsPayload,
       total_amount: Number(total_amount.toFixed(2)),
       delivery_charge: 0,
-      payment_method: 'cod'
+      payment_method: 'cod',
+      note_to_seller: noteToSeller.value, // NEW
+      delivery_instructions: deliveryInstructions.value, // NEW
     };
 
     const token = localStorage.getItem('token');
@@ -332,6 +340,8 @@ const openCartCheckout = () => {
   orderQty.value = 1;
   showCart.value = false;
   showPreOrder.value = true;
+  noteToSeller.value = ''; // NEW: Reset on open
+  deliveryInstructions.value = ''; // NEW: Reset on open
 };
 
 // load totals (same logic as AdminHome) — populates totals used in the template
@@ -621,6 +631,18 @@ const globalPayLoading = () => sending.value || placingOrder.value;
         </span>
       </p>
     </template>
+
+    <!-- NEW: Notes -->
+    <div class="mt-4 space-y-3">
+        <div>
+            <label class="text-sm font-medium text-gray-700">Note to Seller (Optional)</label>
+            <textarea v-model="noteToSeller" rows="2" maxlength="250" class="w-full border rounded-xl p-2" placeholder="e.g., special requests for the items"></textarea>
+        </div>
+        <div>
+            <label class="text-sm font-medium text-gray-700">Delivery Instructions (Optional)</label>
+            <textarea v-model="deliveryInstructions" rows="2" maxlength="250" class="w-full border rounded-xl p-2" placeholder="e.g., landmark, contact person"></textarea>
+        </div>
+    </div>
 
     <!-- ACTIONS -->
     <div class="flex justify-end mt-4 gap-2">

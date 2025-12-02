@@ -358,6 +358,22 @@ const telHref = (num) => {
                         </div>
                     </template>
                 </Column>
+                <!-- NEW: Notes column -->
+                <Column header="Notes" :style="{ minWidth: '200px' }">
+                    <template #body="slotProps">
+                        <div class="text-xs space-y-1">
+                            <div v-if="slotProps.data.note_to_seller">
+                                <strong class="text-gray-600">To Seller:</strong>
+                                <p class="whitespace-normal">{{ slotProps.data.note_to_seller }}</p>
+                            </div>
+                            <div v-if="slotProps.data.delivery_instructions">
+                                <strong class="text-blue-600">To Rider:</strong>
+                                <p class="whitespace-normal">{{ slotProps.data.delivery_instructions }}</p>
+                            </div>
+                            <span v-if="!slotProps.data.note_to_seller && !slotProps.data.delivery_instructions" class="text-gray-400">—</span>
+                        </div>
+                    </template>
+                </Column>
                 <!-- Total KG -->
                 <Column header="Quantity (kg)">
                     <template #body="slotProps">
@@ -509,6 +525,18 @@ const telHref = (num) => {
                         <p class="font-semibold capitalize">{{ (invoiceOrder?.status || '').replace('_',' ') }}</p>
                         <p class="text-gray-600 mt-2">Payment Method</p>
                         <p class="font-semibold uppercase">{{ invoiceOrder?.payment_method || '-' }}</p>
+                    </div>
+                </div>
+
+                <!-- NEW: Notes -->
+                <div class="grid grid-cols-2 gap-4 text-sm mb-4" v-if="invoiceOrder?.note_to_seller || invoiceOrder?.delivery_instructions">
+                    <div v-if="invoiceOrder.note_to_seller">
+                        <p class="text-gray-600">Note to Seller</p>
+                        <p class="font-semibold bg-gray-50 p-2 rounded border">{{ invoiceOrder.note_to_seller }}</p>
+                    </div>
+                    <div v-if="invoiceOrder.delivery_instructions">
+                        <p class="text-gray-600">Delivery Instructions</p>
+                        <p class="font-semibold bg-gray-50 p-2 rounded border">{{ invoiceOrder.delivery_instructions }}</p>
                     </div>
                 </div>
 

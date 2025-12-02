@@ -28,6 +28,10 @@ class CreateOrdersTable extends Migration
             $table->decimal('delivery_charge', 12, 2)->default(0);
             $table->string('status', 50)->default('pending'); // pending, awaiting_payment, paid, assigned, delivered, cancelled, etc.
 
+            // NEW: notes from consumer
+            $table->string('note_to_seller', 255)->nullable();
+            $table->string('delivery_instructions', 255)->nullable();
+
             // choose JSON for DBs that support it, otherwise fallback to text
             $driver = DB::getDriverName();
             if (in_array($driver, ['mysql', 'pgsql'])) {

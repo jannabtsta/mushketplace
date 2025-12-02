@@ -190,6 +190,13 @@ router.beforeEach((to, from, next) => {
     const raw = localStorage.getItem('user');
     const user = raw ? JSON.parse(raw) : null;
 
+    // NEW: Redirect Dashboard to role-specific home
+    if ((to.name === 'dashboard' || to.path === '/') && user) {
+        if (user.role === 'admin' || user.role === 'superadmin') return next({ path: '/admin/home' });
+        if (user.role === 'rider') return next({ path: '/rider/active-orders' });
+        if (user.role === 'consumer') return next({ path: '/consumer/preorder' });
+    }
+
     if (to.meta?.requiresAdmin) {
         if (!user) return next({ name: 'login' });
         // allow both admin and superadmin

@@ -28,11 +28,9 @@ export default {
           localStorage.setItem("token", response.data.token);
           localStorage.setItem("user", JSON.stringify(response.data.user));
 
-          // Persist force_password_change flag so Profile and other parts can read it
+          // Persist force_password_change flag; no alert
           if (response.data.force_password_change) {
             localStorage.setItem('force_password_change', 'true');
-            // Notify the user; do NOT auto-redirect them. They must go to Profile manually and change password.
-            alert('You must change the temporary password sent by email. Please go to Account → Profile to update your password.');
           } else {
             localStorage.removeItem('force_password_change');
           }
@@ -40,9 +38,7 @@ export default {
           // let other parts of the app know the user has changed
           window.dispatchEvent(new Event('user-changed'));
 
-          alert("Login successful!");
-
-          // if superadmin, send them to Manage Admins page; else use redirect from API or dashboard
+          // redirect by role/redirect value immediately (no alerts)
           const user = response.data.user || {};
           if (user.role === 'superadmin') {
             this.$router.push('/admin/manage-admins');

@@ -2,6 +2,7 @@
 import { ref, onMounted, watch, computed } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
+import Toast from 'primevue/toast'; // NEW: mount a Toast instance
 
 const toast = useToast();
 
@@ -36,6 +37,7 @@ onMounted(() => {
 });
 
 const selectedItem = computed(() => items.value.find(i => i.id === Number(selectedItemId.value)));
+const selectedFarmer = computed(() => farmers.value.find(f => f.id === Number(selectedFarmerId.value))); // NEW
 
 watch([qty, selectedItemId], () => {
   const q = parseFloat(qty.value) || 0;
@@ -57,7 +59,17 @@ const addStock = async () => {
 
     const response = await axios.post('http://127.0.0.1:8000/api/stocks', payload);
 
-    toast.add({ severity: 'success', summary: 'Success', detail: 'Stock added successfully', life: 3000 });
+    // CHANGED: detailed success message
+    const qtyNum = parseFloat(qty.value) || 0;
+    const itemName = selectedItem.value?.name || 'Unknown variant';
+    const farmerName = selectedFarmer.value?.business_name || selectedFarmer.value?.name || 'Unknown farmer';
+    toast.add({
+      severity: 'success',
+      summary: 'Success',
+      detail: `Added ${qtyNum} kg of ${itemName} from ${farmerName}`,
+      life: 4000,
+    });
+
     // Reset inputs
     qty.value = '';
     selectedItemId.value = null;
@@ -87,6 +99,7 @@ const addStock = async () => {
 
 <template>
   <div class="p-6 max-w-xl mx-auto bg-white rounded-2xl shadow-md mt-10">
+    <Toast position="top-right" /> <!-- NEW: Toast target for this view -->
     <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Add Stock</h2>
 
     <div class="space-y-4">

@@ -310,6 +310,13 @@ const openChatWith = (order, audience) => {
     if (!order?.id) return;
     window.dispatchEvent(new CustomEvent('open-chat', { detail: { orderId: order.id, channel: audience } }));
 };
+
+// Add a tiny helper to create tel: links safely
+const telHref = (num) => {
+    if (!num) return '';
+    const cleaned = String(num).replace(/[^\d+]/g, '');
+    return `tel:${cleaned}`;
+};
 </script>
 
 <template>
@@ -340,7 +347,14 @@ const openChatWith = (order, audience) => {
                     <template #body="slotProps">
                         <div class="flex flex-col">
                             <span class="font-semibold">{{ slotProps.data.consumer_name || '—' }}</span>
-                            <span v-if="slotProps.data.consumer_contact_no" class="text-xs text-gray-600">{{ slotProps.data.consumer_contact_no }}</span>
+                            <!-- CHANGED: clickable contact number -->
+                            <a
+                                v-if="slotProps.data.consumer_contact_no"
+                                :href="telHref(slotProps.data.consumer_contact_no)"
+                                class="text-xs text-blue-600 hover:underline"
+                            >
+                                {{ slotProps.data.consumer_contact_no }}
+                            </a>
                         </div>
                     </template>
                 </Column>
@@ -374,7 +388,14 @@ const openChatWith = (order, audience) => {
                     <template #body="slotProps">
                         <div v-if="slotProps.data.rider_id">
                             <div class="font-semibold">{{ slotProps.data.rider_name || ('ID: ' + slotProps.data.rider_id) }}</div>
-                            <div class="text-xs text-gray-600" v-if="slotProps.data.rider_contact">{{ slotProps.data.rider_contact }}</div>
+                            <!-- CHANGED: clickable rider contact -->
+                            <a
+                                v-if="slotProps.data.rider_contact"
+                                :href="telHref(slotProps.data.rider_contact)"
+                                class="text-xs text-blue-600 hover:underline"
+                            >
+                                {{ slotProps.data.rider_contact }}
+                            </a>
                         </div>
                         <span v-else class="text-gray-400">-</span>
                     </template>
@@ -469,10 +490,17 @@ const openChatWith = (order, audience) => {
                 <div class="grid grid-cols-2 gap-4 text-sm mb-4">
                     <div>
                         <p class="text-gray-600">Consumer</p>
-                        <!-- FIX: use consumer_name from API, fallback to nested if present -->
                         <p class="font-semibold">{{ invoiceOrder?.consumer_name || (invoiceOrder?.consumer?.name) || '-' }}</p>
                         <p class="text-gray-600 mt-2">Contact Number</p>
-                        <p class="font-semibold">{{ invoiceOrder?.consumer_contact_no || invoiceOrder?.consumer?.contact_no || '-' }}</p>
+                        <!-- CHANGED: clickable consumer contact -->
+                        <a
+                            v-if="invoiceOrder?.consumer_contact_no || invoiceOrder?.consumer?.contact_no"
+                            :href="telHref(invoiceOrder?.consumer_contact_no || invoiceOrder?.consumer?.contact_no)"
+                            class="font-semibold text-blue-600 hover:underline"
+                        >
+                            {{ invoiceOrder?.consumer_contact_no || invoiceOrder?.consumer?.contact_no }}
+                        </a>
+                        <span v-else class="font-semibold">-</span>
                         <p class="text-gray-600 mt-2">Delivery Address</p>
                         <p class="font-semibold">{{ invoiceOrder?.delivery_address || invoiceOrder?.consumer_address || '-' }}</p>
                     </div>

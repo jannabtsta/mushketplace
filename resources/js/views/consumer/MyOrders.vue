@@ -176,7 +176,10 @@ const showStatusInfo = (status) => {
 const filteredOrders = () => {
   switch (activeTab.value) {
     case 'active':
-      return orders.value.filter(o => ACTIVE_STATUSES.includes(o.status));
+      // Include refund pending orders in Active
+      return orders.value.filter(
+        o => ACTIVE_STATUSES.includes(o.status) || o.refund_status === 'pending'
+      );
     case 'completed':
       return orders.value.filter(o => o.status === 'delivered');
     case 'cancelled':
@@ -414,6 +417,13 @@ const copyToClipboard = async (text) => {
   }
 };
 
+// Add tel link helper
+const telHref = (num) => {
+  if (!num) return '';
+  const cleaned = String(num).replace(/[^\d+]/g, '');
+  return `tel:${cleaned}`;
+};
+
 const globalLoading = () => uploading.value || requestingRefund.value || submittingFeedback.value;
 
 onMounted(() => {
@@ -554,14 +564,22 @@ onUnmounted(() => {
         <div v-if="order.rider" class="bg-blue-50 p-3 rounded mb-3">
           <p class="text-sm font-semibold text-blue-800 mb-1">🚴 Rider Assigned</p>
           <p class="text-sm">
-            {{ order.rider.name }} - 
-            <span 
-              class="cursor-pointer text-blue-600 hover:underline hover:text-blue-800"
-              title="Click to copy"
-              @click="copyToClipboard(order.rider.contact)"
+            {{ order.rider.name }} -
+            <!-- CHANGED: clickable tel link + quick copy button -->
+            <a
+              :href="telHref(order.rider.contact)"
+              class="text-blue-600 hover:underline hover:text-blue-800 mr-2"
+              title="Call"
             >
               {{ order.rider.contact }}
-            </span>
+            </a>
+            <button
+              class="text-xs px-2 py-0.5 border rounded hover:bg-gray-50"
+              title="Copy to clipboard"
+              @click="copyToClipboard(order.rider.contact)"
+            >
+              Copy
+            </button>
           </p>
           <p class="text-xs text-blue-700">Vehicle: {{ order.rider.vehicle_type }}</p>
         </div>

@@ -39,24 +39,18 @@ const loadRefunds = async () => {
 const decide = async (r, decision) => {
   try {
     setAuth();
+    // First: approve/deny
     await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-decision`, { decision });
-    toast.add({ severity: 'success', summary: 'Updated', detail: `Refund ${decision}`, life: 2000 });
+    // If approved, also revert order automatically
+    if (decision === 'approve') {
+      await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-revert`);
+      toast.add({ severity: 'success', summary: 'Updated', detail: `Refund approved and order reverted`, life: 2000 });
+    } else {
+      toast.add({ severity: 'success', summary: 'Updated', detail: `Refund ${decision}`, life: 2000 });
+    }
     loadRefunds();
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed', life: 3000 });
-  }
-};
-
-// NEW: revert refund to return order to admin/order-status
-const revertRefund = async (r) => {
-  try {
-    setAuth();
-    await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-revert`);
-    // CHANGED: reflect status set to pending
-    toast.add({ severity: 'success', summary: 'Reverted', detail: `Order #${r.id} set to Pending and returned to Order Status`, life: 2000 });
-    loadRefunds();
-  } catch (e) {
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to revert', life: 3000 });
   }
 };
 
@@ -139,13 +133,6 @@ onUnmounted(() => {
               severity="danger"
               @click="decide(r,'deny')"
               v-if="r.refund_status==='pending'"
-            />
-            <!-- NEW: Revert Order always available to clear refund and return to Order Status -->
-            <Button
-              label="Revert Order"
-              size="small"
-              severity="warning"
-              @click="revertRefund(r)"
             />
             <Button
               label="Chat"

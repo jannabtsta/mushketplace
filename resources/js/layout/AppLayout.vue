@@ -1,10 +1,12 @@
 <script setup>
-import { useLayout } from '@/layout/composables/layout';
 import { computed, ref, watch, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router'; // + route + router
 import AppFooter from './AppFooter.vue';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
+import AppConfigurator from './AppConfigurator.vue';
+import FloatingChat from '@/components/FloatingChat.vue'; // NEW
+import { useLayout } from '@/layout/composables/layout';
 
 const { layoutConfig, layoutState, isSidebarActive } = useLayout();
 const route = useRoute();   // + route
@@ -82,15 +84,17 @@ function isOutsideClicked(event) {
 
 <template>
     <div class="layout-wrapper" :class="containerClass">
-        <app-topbar></app-topbar>
-        <app-sidebar></app-sidebar>
+        <AppTopbar />
+        <AppSidebar />
         <div class="layout-main-container">
             <div class="layout-main">
                 <router-view></router-view>
             </div>
-            <app-footer></app-footer>
+            <AppFooter />
         </div>
-        <div class="layout-mask animate-fadein"></div>
+        <AppConfigurator />
+        <FloatingChat /> <!-- NEW -->
+        <div class="layout-mask"></div>
     </div>
     <Toast />
 </template>

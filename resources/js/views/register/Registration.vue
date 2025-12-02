@@ -393,7 +393,7 @@ const goBack = () => {
                 Street/House No. <span class="text-red-500">*</span>
                 <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
               </label>
-              <InputText v-model="form.address" @input="formatName('address')" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
+              <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.address}" />
 
               <!-- Birth Date (18+ only) -->
               <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">

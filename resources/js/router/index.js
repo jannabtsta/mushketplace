@@ -167,9 +167,9 @@ const router = createRouter({
         },
 
         {
-            path: '/userprofile',
-            name: 'userprofile',
-            component: () => import('@/views/UserProfile.vue')
+            path: '/changepassword',
+            name: 'changepassword ',
+            component: ForgotPassword
         },
 
         {

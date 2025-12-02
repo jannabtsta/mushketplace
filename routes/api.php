@@ -139,6 +139,16 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
     // Superadmin: verify uploaded proof for an order (mark as paid)
     Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
+
+    // NEW: Chat routes for orders
+    Route::get('/orders/{id}/chat', [\App\Http\Controllers\Api\ChatController::class, 'getMessages']);
+    Route::post('/orders/{id}/chat', [\App\Http\Controllers\Api\ChatController::class, 'sendMessage']);
+    
+    // NEW: Fetch list of orders that have active conversations
+    Route::get('/chat/conversations', [\App\Http\Controllers\Api\ChatController::class, 'getConversations']);
+    // NEW: Fetch details of a specific order for chat (when starting new chat)
+    Route::get('/chat/orders/{id}', [\App\Http\Controllers\Api\ChatController::class, 'getOrderDetails']);
+
     Route::get('/admin/delivery-rates', [DeliveryRateController::class, 'show']);
     Route::put('/admin/delivery-rates', [DeliveryRateController::class, 'update']);
 });

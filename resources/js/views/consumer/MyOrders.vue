@@ -5,7 +5,9 @@ import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
 import ProgressSpinner from 'primevue/progressspinner';
 import Rating from 'primevue/rating'; // NEW: Import Rating component
+import { useRouter } from 'vue-router';
 
+const router = useRouter();
 const toast = useToast();
 const orders = ref([]);
 const loading = ref(false);
@@ -29,6 +31,11 @@ const feedbackRating = ref(0);
 const feedbackComment = ref('');
 const feedbackFiles = ref([]); // NEW
 const submittingFeedback = ref(false);
+
+const openChat = (order) => {
+  // CHANGED: Pass full order object to avoid fetching details again
+  window.dispatchEvent(new CustomEvent('open-chat', { detail: { order: order } }));
+};
 
 let pollInterval = null;
 let nowTimer = null;
@@ -460,7 +467,12 @@ onUnmounted(() => {
           </div>
           <div class="flex items-center gap-2">
             <button class="px-3 py-1 rounded border text-sm" @click="openInvoice(order)">View Invoice</button>
-            
+             <button
+              class="px-2 py-1 rounded border text-xs bg-blue-500 text-white hover:bg-blue-600 flex items-center gap-1"
+              @click="openChat(order)"
+            >
+              <i class="pi pi-comments text-[10px]"></i> Chat
+            </button>
             <!-- NEW: Feedback Button -->
             <button
               v-if="order.status === 'delivered'"
@@ -560,11 +572,18 @@ onUnmounted(() => {
         </div>
         
         <div class="mt-2" v-if="order.refund_status">
-          <div class="text-sm font-semibold">
+          <div class="text-sm font-semibold flex items-center gap-2">
             Refund Status:
             <span :class="['px-2 py-1 rounded text-white', getStatusColor(`refund_${order.refund_status}`)]">
               {{ order.refund_status.replace('_',' ') }}
             </span>
+            <!-- NEW: Chat button for refunds -->
+            <button
+              class="px-2 py-1 rounded border text-xs bg-blue-500 text-white hover:bg-blue-600 flex items-center gap-1"
+              @click="openChat(order)"
+            >
+              <i class="pi pi-comments text-[10px]"></i> Chat
+            </button>
           </div>
           <div class="text-xs text-gray-600 mt-1" v-if="order.refund_reason">
             Reason: {{ order.refund_reason }}

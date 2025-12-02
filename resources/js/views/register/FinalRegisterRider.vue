@@ -138,11 +138,12 @@ const submitRider = async () => {
     successMessage.value = res.data.message;
 
     const token = res.data?.data?.token;
-    const userId = res.data?.data?.user_id;
+    // CHANGED: Check both user_id and id to be safe
+    const userId = res.data?.data?.user_id || res.data?.data?.id;
     const role = res.data?.data?.role;
     if (token) localStorage.setItem('token', token);
     if (userId) localStorage.setItem('user_id', userId);
-    if (role) localStorage.setItem('user', JSON.stringify({ id: userId, role }));
+    if (role && userId) localStorage.setItem('user', JSON.stringify({ id: userId, role }));
 
     // Clear staged data
     localStorage.removeItem('pendingRegistration');

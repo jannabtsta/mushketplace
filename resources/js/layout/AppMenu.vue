@@ -6,6 +6,13 @@ import { useToast } from 'primevue/usetoast';
 
 import AppMenuItem from './AppMenuItem.vue';
 
+const model = ref([
+    {
+        label: 'Home',
+        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/' }]
+    }
+]);
+
 // Admin-specific menu (only shown for admin users)
 const adminMenu = ref([
     {
@@ -15,8 +22,7 @@ const adminMenu = ref([
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
-            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            // ...removed from here: Assigning Orders, Order Status, Refunds...
+            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' }
         ]
     }
 ]);
@@ -30,8 +36,7 @@ const superAdminMenu = ref([
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
             { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
-            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' },
-            // ...removed from here: Pending GCash Requests, Assigning Orders, Order Status, Refunds...
+            { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' }
         ]
     }
 ]);
@@ -68,7 +73,9 @@ const consumerMenu = ref([
             { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/consumer/myorders' },
             { label: 'Place Order', icon: 'pi pi-fw pi-shopping-cart', to: '/consumer/preorder' }
         ]
+        
     }
+    
 ]);
 
 // NEW: Rider menu
@@ -117,7 +124,7 @@ const userMenu = ref([
                     {
                         label: 'Update Password',
                         icon: 'pi pi-fw pi-key',
-                        to: { name: 'userprofile' },
+                        to: { name: 'changepassword' },
                         // ensure Authorization header is present before navigation
                         command: () => {
                             const t = localStorage.getItem('token');

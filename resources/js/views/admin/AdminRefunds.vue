@@ -3,7 +3,9 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Button from 'primevue/button';
+import { useRouter } from 'vue-router';
 
+const router = useRouter();
 const toast = useToast();
 const refunds = ref([]);
 const loading = ref(false);
@@ -58,9 +60,9 @@ const revertRefund = async (r) => {
   }
 };
 
-/*const openChat = (r) => {
-  toast.add({ severity: 'info', summary: 'Chat', detail: 'Chat feature placeholder', life: 2000 });
-};*/
+const openChat = (r) => {
+  window.dispatchEvent(new CustomEvent('open-chat', { detail: { orderId: r.id } }));
+};
 
 const evidenceUrl = (p) => {
   if (!p) return '';
@@ -145,8 +147,13 @@ onUnmounted(() => {
               severity="warning"
               @click="revertRefund(r)"
             />
-
-              <!-- <Button label="Chat" size="small" severity="info" @click="openChat(r)" /> -->
+            <Button
+              label="Chat"
+              size="small"
+              severity="info"
+              icon="pi pi-comments"
+              @click="openChat(r)"
+            />
           </div>
         </div>
       </div>

@@ -304,6 +304,12 @@ const showStatusInfo = (status) => {
     const desc = getStatusDescription(status);
     toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
 };
+
+// Helper to open FloatingChat with a specific audience (rider | consumer)
+const openChatWith = (order, audience) => {
+    if (!order?.id) return;
+    window.dispatchEvent(new CustomEvent('open-chat', { detail: { orderId: order.id, channel: audience } }));
+};
 </script>
 
 <template>
@@ -371,6 +377,26 @@ const showStatusInfo = (status) => {
                             <div class="text-xs text-gray-600" v-if="slotProps.data.rider_contact">{{ slotProps.data.rider_contact }}</div>
                         </div>
                         <span v-else class="text-gray-400">-</span>
+                    </template>
+                </Column>
+
+                <!-- NEW: Contact column with chat buttons -->
+                <Column header="Contact" :style="{ minWidth: '260px' }">
+                    <template #body="slotProps">
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                size="small"
+                                label="Chat with Rider"
+                                severity="info"
+                                @click="openChatWith(slotProps.data, 'rider')"
+                            />
+                            <Button
+                                size="small"
+                                label="Chat with Consumer"
+                                severity="success"
+                                @click="openChatWith(slotProps.data, 'consumer')"
+                            />
+                        </div>
                     </template>
                 </Column>
 

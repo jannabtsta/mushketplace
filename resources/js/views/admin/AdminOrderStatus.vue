@@ -4,10 +4,6 @@ import { ProductService } from '@/service/ProductService';
 import { useToast } from 'primevue/usetoast';
 import axios from 'axios';
 
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import Button from 'primevue/button';
-
 const products = ref([]); // now real orders
 const toast = useToast();
 
@@ -305,6 +301,26 @@ const showStatusInfo = (status) => {
     toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
 };
 
+// Add a small pill color helper (compact)
+const statusPillClass = (status) => {
+    const s = String(status || '').toLowerCase();
+    const map = {
+        pending: 'bg-yellow-500',
+        awaiting_payment: 'bg-orange-500',
+        awaiting_verification: 'bg-indigo-500',
+        paid: 'bg-green-600',
+        assigned: 'bg-blue-500',
+        accepted: 'bg-blue-600',
+        packed: 'bg-teal-600',
+        out_for_delivery: 'bg-cyan-600',
+        dropped_off: 'bg-cyan-600',
+        delivery_failed: 'bg-red-500',
+        cancelled: 'bg-red-700',
+        delivered: 'bg-gray-500',
+    };
+    return map[s] || 'bg-gray-400';
+};
+
 // Helper to open FloatingChat with a specific audience (rider | consumer)
 const openChatWith = (order, audience) => {
     if (!order?.id) return;
@@ -340,161 +356,101 @@ const telHref = (num) => {
                 </button>
             </div>
 
-            <DataTable :value="displayedOrders" stripedRows tableStyle="min-width: 50rem" responsiveLayout="scroll">
-                <Column field="id" header="Order ID" />
-                <!-- Consumer Name -->
-                <Column header="Consumer">
-                    <template #body="slotProps">
-                        <div class="flex flex-col">
-                            <span class="font-semibold">{{ slotProps.data.consumer_name || '—' }}</span>
-                            <!-- CHANGED: clickable contact number -->
-                            <a
-                                v-if="slotProps.data.consumer_contact_no"
-                                :href="telHref(slotProps.data.consumer_contact_no)"
-                                class="text-xs text-blue-600 hover:underline"
-                            >
-                                {{ slotProps.data.consumer_contact_no }}
-                            </a>
+            <!-- REPLACED: DataTable -> compact cards -->
+            <!-- Empty -->
+            <div v-if="(displayedOrders || []).length === 0" class="text-center py-8 text-gray-500">
+                No orders in this tab
+            </div>
+
+            <!-- Cards -->
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div v-for="o in displayedOrders" :key="o.id" class="border rounded-lg p-3 shadow-sm flex flex-col">
+                    <!-- Header -->
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h3 class="font-bold text-lg">Order #{{ o.id }}</h3>
+                            <p class="text-xs text-gray-500">{{ o.created_at ? new Date(o.created_at).toLocaleString() : '' }}</p>
                         </div>
-                    </template>
-                </Column>
-                <!-- NEW: Notes column -->
-                <Column header="Notes" :style="{ minWidth: '200px' }">
-                    <template #body="slotProps">
-                        <div class="text-xs space-y-1">
-                            <div v-if="slotProps.data.note_to_seller">
-                                <strong class="text-gray-600">To Seller:</strong>
-                                <p class="whitespace-normal">{{ slotProps.data.note_to_seller }}</p>
-                            </div>
-                            <div v-if="slotProps.data.delivery_instructions">
-                                <strong class="text-blue-600">To Rider:</strong>
-                                <p class="whitespace-normal">{{ slotProps.data.delivery_instructions }}</p>
-                            </div>
-                            <span v-if="!slotProps.data.note_to_seller && !slotProps.data.delivery_instructions" class="text-gray-400">—</span>
-                        </div>
-                    </template>
-                </Column>
-                <!-- Total KG -->
-                <Column header="Quantity (kg)">
-                    <template #body="slotProps">
-                        {{ Number(slotProps.data.total_kg || 0).toFixed(3) }}
-                    </template>
-                </Column>
-                <!-- Delivery Charge -->
-                <Column header="Delivery Charge">
-                    <template #body="slotProps">
-                        ₱{{ getDeliveryCharge(slotProps.data).toFixed(2) }}
-                    </template>
-                </Column>
-                <!-- Status -->
-                <Column header="Status">
-                    <template #body="slotProps">
                         <div class="flex items-center gap-2">
-                            <span>{{ (slotProps.data.status || '').replace('_',' ') }}</span>
-                            <i 
-                                class="pi pi-info-circle text-blue-500 cursor-pointer" 
-                                v-tooltip.top="getStatusDescription(slotProps.data.status)"
-                                @click="showStatusInfo(slotProps.data.status)"
+                            <span :class="['px-2 py-1 rounded-full text-white text-xs', statusPillClass(o.status)]">
+                                {{ (o.status || '').replace('_',' ') }}
+                            </span>
+                            <i
+                                class="pi pi-info-circle text-gray-400 cursor-pointer"
+                                v-tooltip.top="getStatusDescription(o.status)"
+                                @click="showStatusInfo(o.status)"
                             ></i>
                         </div>
-                    </template>
-                </Column>
-                <!-- Rider -->
-                <Column header="Rider Details">
-                    <template #body="slotProps">
-                        <div v-if="slotProps.data.rider_id">
-                            <div class="font-semibold">{{ slotProps.data.rider_name || ('ID: ' + slotProps.data.rider_id) }}</div>
-                            <!-- CHANGED: clickable rider contact -->
-                            <a
-                                v-if="slotProps.data.rider_contact"
-                                :href="telHref(slotProps.data.rider_contact)"
-                                class="text-xs text-blue-600 hover:underline"
-                            >
-                                {{ slotProps.data.rider_contact }}
-                            </a>
-                        </div>
-                        <span v-else class="text-gray-400">-</span>
-                    </template>
-                </Column>
+                    </div>
 
-                <!-- NEW: Contact column with chat buttons -->
-                <Column header="Contact" :style="{ minWidth: '260px' }">
-                    <template #body="slotProps">
+                    <!-- Body -->
+                    <div class="text-sm space-y-1 mb-3">
+                        <p><span class="text-gray-600">Customer:</span> {{ o.consumer_name || '—' }}</p>
+                        <p><span class="text-gray-600">Contact:</span>
+                            <a v-if="o.consumer_contact_no" :href="telHref(o.consumer_contact_no)" class="text-blue-600 hover:underline">{{ o.consumer_contact_no }}</a>
+                            <span v-else>—</span>
+                        </p>
+                        <p><span class="text-gray-600">Total:</span> <span class="font-bold">₱{{ grandTotal(o).toFixed(2) }}</span> ({{ Number(o.total_kg || 0).toFixed(3) }} kg)</p>
+                        <div v-if="o.rider_id" class="text-xs bg-blue-50 p-1.5 rounded">
+                            <span class="font-semibold text-blue-800">Rider:</span> {{ o.rider_name }}
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="space-y-2 mb-3 text-xs">
+                        <div v-if="o.note_to_seller" class="bg-gray-50 p-1.5 rounded border">
+                            <p class="font-semibold text-gray-700">Note to Seller:</p>
+                            <p class="text-gray-800 break-words">{{ o.note_to_seller }}</p>
+                        </div>
+                        <div v-if="o.delivery_instructions" class="bg-blue-50 p-1.5 rounded border border-blue-100">
+                            <p class="font-semibold text-blue-800">Delivery Instructions:</p>
+                            <p class="text-blue-900 break-words">{{ o.delivery_instructions }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="mt-auto space-y-2">
+                        <div v-if="needsAssignment(o)" class="grid grid-cols-[1fr_auto] gap-2">
+                            <select v-model="riderSelection[o.id]" class="p-2 border rounded text-xs w-full">
+                                <option :value="null" disabled>Select rider</option>
+                                <option v-for="r in riders" :key="r.rider_id" :value="r.rider_id" :disabled="!canCarry(r, o.total_kg)">
+                                    {{ r.name }} ({{ (r.available_capacity_kilo ?? 0) }}kg)
+                                </option>
+                            </select>
+                            <Button
+                                size="small"
+                                :label="assigning[o.id] ? '...' : 'Assign'"
+                                :disabled="assigning[o.id]"
+                                @click="assignRider(o)"
+                            />
+                        </div>
+
                         <div class="flex flex-wrap gap-2">
-                            <Button
+                            <Button v-if="['accepted','packed'].includes((o.status||'').toLowerCase())"
+                                :label="(o.status||'').toLowerCase()==='accepted' ? 'Mark Packed' : 'Mark Out for Delivery'"
+                                :severity="(o.status||'').toLowerCase()==='accepted' ? 'success' : 'warning'"
                                 size="small"
-                                label="Chat with Rider"
-                                severity="info"
-                                @click="openChatWith(slotProps.data, 'rider')"
-                            />
-                            <Button
-                                size="small"
-                                label="Chat with Consumer"
-                                severity="success"
-                                @click="openChatWith(slotProps.data, 'consumer')"
+                                @click="toggleStatus(o)"
+                                class="flex-1"
                             />
                         </div>
-                    </template>
-                </Column>
 
-                <Column header="Action" :style="{ minWidth: '220px' }">
-                    <template #body="slotProps">
-                        <div class="flex flex-col gap-3">
-                            <div class="flex gap-2">
-                                <!-- SHOW ONLY: accepted -> Mark Packed, packed -> Mark Out for Delivery -->
-                                <Button
-                                    v-if="['accepted','packed'].includes((slotProps.data.status||'').toLowerCase())"
-                                    :label="(slotProps.data.status||'').toLowerCase()==='accepted'
-                                        ? 'Mark Packed'
-                                        : 'Mark Out for Delivery'"
-                                    :severity="(slotProps.data.status||'').toLowerCase()==='accepted'
-                                        ? 'success'
-                                        : 'warning'"
-                                    size="small"
-                                    @click="toggleStatus(slotProps.data)"
-                                />
-                                <!-- REMOVED: out_for_delivery -> Mark Delivered (rider only) -->
-                                <Button label="View Invoice" size="small" severity="secondary" @click="openInvoice(slotProps.data)" />
-                            </div>
-                            <div
-                                v-if="needsAssignment(slotProps.data)"
-                                class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2"
-                            >
-                                <select
-                                    v-model="riderSelection[slotProps.data.id]"
-                                    class="p-2 border rounded text-sm"
-                                >
-                                    <option :value="null" disabled>Select rider</option>
-                                    <option
-                                        v-for="r in riders"
-                                        :key="r.rider_id"
-                                        :value="r.rider_id"
-                                        :disabled="!canCarry(r, slotProps.data.total_kg)"
-                                    >
-                                        {{ r.name || ('Rider #' + r.rider_id) }} • avail: {{ (r.available_capacity_kilo ?? r.vehicle_capacity_kilo ?? 0) }}kg
-                                        <span v-if="!canCarry(r, slotProps.data.total_kg)"> (insufficient)</span>
-                                    </option>
-                                </select>
-                                <Button
-                                    size="small"
-                                    :label="assigning[slotProps.data.id]
-                                        ? 'Assigning…'
-                                        : (String(slotProps.data.status||'').toLowerCase()==='delivery_failed' ? 'Re-Assign Rider' : 'Assign Rider')"
-                                    :disabled="assigning[slotProps.data.id]"
-                                    @click="assignRider(slotProps.data)"
-                                />
-                            </div>
+                        <div class="flex flex-wrap gap-2">
+                            <Button label="Invoice" size="small" severity="secondary" @click="openInvoice(o)" class="flex-1" />
+                            <Button label="Chat Rider" size="small" severity="info" @click="openChatWith(o, 'rider')" class="flex-1" />
+                            <Button label="Chat Consumer" size="small" severity="success" @click="openChatWith(o, 'consumer')" class="flex-1" />
                         </div>
-                    </template>
-                </Column>
-            </DataTable>
+                    </div>
+                </div>
+            </div>
         </div>
 
+        <!-- Footer actions (kept) -->
         <div class="flex justify-between items-center mt-6">
             <Button as="a" label="Back to Dashboard" href="adminorderreceived" />
         </div>
 
-        <!-- Invoice Dialog -->
+        <!-- Invoice Dialog (kept) -->
         <div v-if="showInvoiceDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div class="bg-white rounded-lg p-6 max-w-2xl w-full relative">
                 <button class="absolute top-3 right-3 text-gray-600 hover:text-black" @click="closeInvoice">✖</button>

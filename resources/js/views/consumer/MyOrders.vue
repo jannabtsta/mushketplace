@@ -587,6 +587,25 @@ onUnmounted(() => {
           </div>
         </div>
         
+        <!-- NEW: Delivery Failed Notice -->
+        <div v-if="order.status === 'delivery_failed'" class="bg-red-50 p-3 rounded mb-3 border border-red-200">
+          <p class="text-sm font-semibold text-red-800 mb-1">Delivery Attempt Failed</p>
+          <p class="text-sm text-red-700">
+            Order will be delivered again. Please wait to receive it or contact the rider.
+          </p>
+          <div v-if="order.rider" class="mt-2 text-sm">
+            Rider Contact:
+            <a :href="telHref(order.rider.contact)" class="font-semibold text-blue-600 hover:underline">{{ order.rider.contact }}</a>
+            <button
+              class="ml-2 text-xs px-2 py-0.5 border rounded hover:bg-gray-50"
+              title="Copy to clipboard"
+              @click="copyToClipboard(order.rider.contact)"
+            >
+              Copy
+            </button>
+          </div>
+        </div>
+
         <!-- CHANGED: Show rider info if rider is present (regardless of status) -->
         <div v-if="order.rider" class="bg-blue-50 p-3 rounded mb-3">
           <p class="text-sm font-semibold text-blue-800 mb-1">🚴 Rider Assigned</p>

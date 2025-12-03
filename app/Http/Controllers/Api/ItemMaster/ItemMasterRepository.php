@@ -74,7 +74,7 @@ class ItemMasterRepository extends Controller
             return DB::transaction(function () use ($id) {
                 $res =  ItemMaster::findOrFail($id);
 
-                return $res->delete($id);
+                return $res->delete();
             });
         } catch (\Throwable $th) {
             return 'Error: ' . $th->getMessage();

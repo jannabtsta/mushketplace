@@ -10,7 +10,7 @@ const toast = useToast();
 const refunds = ref([]);
 const loading = ref(false);
 const initialLoaded = ref(false);
-const filterStatus = ref('pending');
+const filterStatus = ref('all');
 let pollTimer = null;
 
 const setAuth = () => {
@@ -78,15 +78,6 @@ onUnmounted(() => {
 <template>
   <div class="p-6 max-w-7xl mx-auto bg-white rounded shadow">
     <h2 class="text-2xl font-bold mb-4">Refund Requests</h2>
-
-    <div class="flex gap-2 mb-4">
-      <select v-model="filterStatus" @change="loadRefunds" class="border rounded p-2 text-sm">
-        <option value="pending">Pending</option>
-        <option value="approved">Approved</option>
-        <option value="denied">Denied</option>
-        <option value="all">All</option>
-      </select>
-    </div>
 
     <div v-if="loading && !initialLoaded" class="py-8 text-center text-gray-500">Loading...</div>
     <div v-else-if="initialLoaded && refunds.length === 0" class="py-8 text-center text-gray-500">No refunds found.</div>

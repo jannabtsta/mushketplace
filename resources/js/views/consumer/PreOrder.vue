@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import axios from 'axios';
 import { ProductService } from '@/service/ProductService';
 import InputNumber from 'primevue/inputnumber';
@@ -9,10 +9,10 @@ import { useToast } from 'primevue/usetoast';
 
 const showPreOrder = ref(false);
 const selectedItem = ref(null);
-const orderQty = ref(1);
+const orderQty = ref(5); // CHANGED: minimum is 5
 const totals = ref([]);
-const noteToSeller = ref(''); // NEW
-const deliveryInstructions = ref(''); // NEW
+const noteToSeller = ref('');
+const deliveryInstructions = ref('');
 
 // replaced hardcoded items with reactive items populated from totals
 const items = ref([]);
@@ -56,10 +56,10 @@ const loadItemMasters = async () => {
 
 const openPreOrder = (item) => {
   selectedItem.value = item;
-  orderQty.value = 1;
+  orderQty.value = 5; // CHANGED: minimum is 5
   showPreOrder.value = true;
-  noteToSeller.value = ''; // NEW: Reset on open
-  deliveryInstructions.value = ''; // NEW: Reset on open
+  noteToSeller.value = '';
+  deliveryInstructions.value = '';
 };
 
 const closePreOrder = () => {
@@ -142,25 +142,23 @@ const payWithGcashRequest = async () => {
     if (token) window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete window.axios.defaults.headers.common['Authorization'];
 
-    // Build items payload: prefer cart if present, else single selected item
     let itemsPayload = [];
     if (selectedCartItems.value && selectedCartItems.value.length) {
       itemsPayload = selectedCartItems.value.map(it => ({
         item_id: Number(it.id) || it.id,
         name: it.name,
-        // CHANGED: use selling price
         price: getSellingForId(it.id, it.price),
         quantity: Number(it.qty)
       }));
     } else {
-      if (!selectedItem.value || !orderQty.value || orderQty.value <= 0) {
-        toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Please select a quantity', life: 3000 });
+      // CHANGED: validate minimum 5kg
+      if (!selectedItem.value || !orderQty.value || orderQty.value < 5) {
+        toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Minimum order is 5kg', life: 3000 });
         return;
       }
       itemsPayload = [{
         item_id: Number(selectedItem.value.id),
         name: selectedItem.value.name,
-        // CHANGED: use selling price
         price: getSellingForId(selectedItem.value.id, selectedItem.value.price),
         quantity: Number(orderQty.value)
       }];
@@ -216,7 +214,6 @@ const payWithGcashRequest = async () => {
 
 // New: place COD order
 const confirmCodOrder = async () => {
-  // Build items payload from cart or single item
   let itemsPayload = [];
   if (selectedCartItems.value && selectedCartItems.value.length) {
     itemsPayload = selectedCartItems.value.map(it => ({
@@ -226,8 +223,9 @@ const confirmCodOrder = async () => {
       quantity: Number(it.qty)
     }));
   } else {
-    if (!selectedItem.value || !orderQty.value || orderQty.value <= 0) {
-      toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Please select a quantity', life: 3000 });
+    // CHANGED: validate minimum 5kg
+    if (!selectedItem.value || !orderQty.value || orderQty.value < 5) {
+      toast.add({ severity: 'warn', summary: 'Invalid', detail: 'Minimum order is 5kg', life: 3000 });
       return;
     }
     itemsPayload = [{
@@ -244,10 +242,9 @@ const confirmCodOrder = async () => {
     const payload = {
       items: itemsPayload,
       total_amount: Number(total_amount.toFixed(2)),
-      // REMOVED: delivery_charge: 0
       payment_method: 'cod',
-      note_to_seller: noteToSeller.value, // NEW
-      delivery_instructions: deliveryInstructions.value, // NEW
+      note_to_seller: noteToSeller.value,
+      delivery_instructions: deliveryInstructions.value,
     };
 
     const token = localStorage.getItem('token');
@@ -292,16 +289,21 @@ const addToCart = (item) => {
     toast.add({ severity: 'warn', summary: 'Out of stock', detail: 'This item has 0kg available', life: 2500 });
     return;
   }
+  // BLOCK: cannot add items with less than 5kg stock
+  if (Number(item.stock || 0) < 5) {
+    toast.add({ severity: 'warn', summary: 'Insufficient stock', detail: 'Minimum order is 5kg. This item has less than 5kg available.', life: 3000 });
+    return;
+  }
   const id = item.id;
   const existing = cart.value.find(it => it.id === id);
   if (existing) {
     const next = Math.min((existing.qty || 0) + 1, item.stock || Infinity);
-    existing.qty = next;
-    existing.price = getSellingForId(existing.id, existing.price); // ensure selling price
+    existing.qty = Math.max(5, next); // CHANGED: ensure minimum 5
+    existing.price = getSellingForId(existing.id, existing.price);
   } else {
-    cart.value.push({ ...item, price: getSellingForId(id, item.price), qty: 1 });
+    cart.value.push({ ...item, price: getSellingForId(id, item.price), qty: 5 }); // CHANGED: start with 5
   }
-  showCart.value = true; // open cart on first add
+  showCart.value = true;
 };
 
 // Remove item from cart
@@ -314,39 +316,38 @@ const removeFromCartById = (id) => {
 
 // Clamp and set qty
 const setCartQty = (it, q) => {
-  const qty = Math.max(1, Math.min(Number(q || 1), Number(it.stock || Infinity)));
+  const qty = Math.max(5, Math.min(Number(q || 5), Number(it.stock || Infinity))); // CHANGED: minimum is 5
   it.qty = qty;
 };
 
 // Open pre-order from cart line
 const openFromCart = (it) => {
   selectedItem.value = { ...it };
-  orderQty.value = Number(it.qty || 1);
+  orderQty.value = Math.max(5, Number(it.qty || 5)); // CHANGED: ensure minimum 5
   showPreOrder.value = true;
   showCart.value = false;
 };
 
 // Open pre-order for entire cart
 const openCartCheckout = () => {
-  // sanitize: keep only lines with qty>0 and stock>0
+  // sanitize: keep only lines with qty>=5 and stock>=5
   const lines = cart.value
-    .filter(it => Number(it.stock || 0) > 0 && Number(it.qty || 0) > 0)
-    .map(it => ({ ...it, qty: Math.min(Number(it.qty || 1), Number(it.stock || 0)) }));
+    .filter(it => Number(it.stock || 0) >= 5 && Number(it.qty || 0) >= 5) // CHANGED: minimum 5
+    .map(it => ({ ...it, qty: Math.max(5, Math.min(Number(it.qty || 5), Number(it.stock || 0))) })); // CHANGED: clamp to min 5
   if (lines.length === 0) {
-    toast.add({ severity: 'warn', summary: 'Cart is empty', detail: 'Add items before placing an order', life: 2500 });
+    toast.add({ severity: 'warn', summary: 'Cart is empty', detail: 'Minimum order is 5kg per item. Add items before placing an order', life: 2500 });
     return;
   }
   selectedCartItems.value = lines.map(it => ({
     ...it,
     price: getSellingForId(it.id, it.price)
   }));
-  // clear single-item selection
   selectedItem.value = null;
-  orderQty.value = 1;
+  orderQty.value = 5; // CHANGED: minimum is 5
   showCart.value = false;
   showPreOrder.value = true;
-  noteToSeller.value = ''; // NEW: Reset on open
-  deliveryInstructions.value = ''; // NEW: Reset on open
+  noteToSeller.value = '';
+  deliveryInstructions.value = '';
 };
 
 // load totals (same logic as AdminHome) — populates totals used in the template
@@ -410,6 +411,22 @@ const dismissPaymentReminder = () => {
 // global loading state for payment actions
 const globalPayLoading = () => sending.value || placingOrder.value;
 
+// NEW: computed property to check if order exceeds 10kg
+const exceedsMotorcycleLimit = computed(() => {
+  if (selectedCartItems.value?.length) {
+    const total = selectedCartItems.value.reduce((s, it) => s + Number(it.qty || 0), 0);
+    return total > 10;
+  } else if (selectedItem.value && orderQty.value) {
+    return Number(orderQty.value) > 10;
+  }
+  return false;
+});
+
+// NEW: computed property for cart total kg
+const cartTotalKg = computed(() => {
+  return cart.value.reduce((s, i) => s + Number(i.qty || 0), 0);
+});
+
 </script>
 
 <template>
@@ -458,13 +475,13 @@ const globalPayLoading = () => sending.value || placingOrder.value;
 
     <button
       @click="addToCart(item)"
-      :disabled="Number(item.stock||0) <= 0"
+      :disabled="Number(item.stock||0) < 5"
       class="w-full mt-4 py-2.5 rounded-xl text-white font-medium shadow transition-all"
-      :class="Number(item.stock||0) > 0
+      :class="Number(item.stock||0) >= 5
               ? 'bg-orange-500 hover:bg-orange-600'
               : 'bg-gray-300 cursor-not-allowed'"
     >
-      {{ Number(item.stock||0) > 0 ? 'Add to Cart' : 'Out of Stock' }}
+      {{ Number(item.stock||0) >= 5 ? 'Add to Cart' : 'Insufficient Stock (Min 5kg)' }}
     </button>
   </div>
 </div>
@@ -520,7 +537,7 @@ const globalPayLoading = () => sending.value || placingOrder.value;
           <label class="text-sm text-gray-600">Qty (kg):</label>
           <input
             type="number"
-            min="1"
+            min="5"
             :max="it.stock"
             v-model.number="it.qty"
             @change="setCartQty(it, it.qty)"
@@ -530,6 +547,22 @@ const globalPayLoading = () => sending.value || placingOrder.value;
           <div class="ml-auto font-semibold text-gray-700">
             ₱{{ (Number(it.qty||0) * Number(it.price||0)).toFixed(2) }}
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW: Delivery warning for cart -->
+    <div
+      v-if="cart.length && cartTotalKg > 10"
+      class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
+    >
+      <div class="flex items-start gap-2">
+        <span class="text-amber-600 text-lg">🚗</span>
+        <div class="text-sm text-amber-800">
+          <p class="font-semibold">Sedan Delivery Required</p>
+          <p class="text-xs mt-1">
+            Your order exceeds 10kg ({{ cartTotalKg.toFixed(2) }}kg total). Additional delivery fees will apply for sedan transport.
+          </p>
         </div>
       </div>
     </div>
@@ -621,13 +654,29 @@ const globalPayLoading = () => sending.value || placingOrder.value;
 
       <p class="text-sm text-gray-600 mb-4">{{ selectedItem?.desc }}</p>
 
-      <label class="text-sm font-medium text-gray-700">Quantity (kg)</label>
+      <label class="text-sm font-medium text-gray-700">Quantity (kg) - Minimum 5kg</label>
       <input
         type="number"
-        min="1"
+        min="5"
         v-model="orderQty"
-        class="w-full border rounded-xl p-2 mb-4"
+        class="w-full border rounded-xl p-2 mb-2"
       />
+
+      <!-- NEW: Real-time delivery warning for single item -->
+      <div
+        v-if="orderQty > 10"
+        class="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
+      >
+        <div class="flex items-start gap-2">
+          <span class="text-amber-600 text-lg">🚗</span>
+          <div class="text-sm text-amber-800">
+            <p class="font-semibold">Sedan Delivery Required</p>
+            <p class="text-xs mt-1">
+              Orders above 10kg (you ordered {{ orderQty }}kg) require sedan delivery with additional fees.
+            </p>
+          </div>
+        </div>
+      </div>
 
       <p class="text-lg font-semibold text-gray-800">
         Total:
@@ -636,6 +685,22 @@ const globalPayLoading = () => sending.value || placingOrder.value;
         </span>
       </p>
     </template>
+
+    <!-- NEW: Delivery warning for cart checkout -->
+    <div
+      v-if="selectedCartItems.length && exceedsMotorcycleLimit"
+      class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
+    >
+      <div class="flex items-start gap-2">
+        <span class="text-amber-600 text-lg">🚗</span>
+        <div class="text-sm text-amber-800">
+          <p class="font-semibold">Sedan Delivery Required</p>
+          <p class="text-xs mt-1">
+            Your order exceeds 10kg ({{ selectedCartItems.reduce((s,it)=> s + Number(it.qty||0), 0).toFixed(2) }}kg total). Additional delivery fees will apply for sedan transport.
+          </p>
+        </div>
+      </div>
+    </div>
 
     <!-- NEW: Notes -->
     <div class="mt-4 space-y-3">

@@ -76,7 +76,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
   Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
   // New endpoints for pending-request workflow
-  Route::post('/gcash/request', [App\HttpControllers\Api\Gcash\GcashController::class, 'createRequest']);
+  // FIXED: Added missing backslash in namespace (App\Http\Controllers)
+  Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
   Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
   Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
 

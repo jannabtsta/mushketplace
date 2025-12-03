@@ -169,10 +169,10 @@ const payWithGcashRequest = async () => {
     const orderPayload = {
       items: itemsPayload,
       total_amount: Number(total_amount.toFixed(2)),
-      delivery_charge: 0,
+      // REMOVED: delivery_charge: 0, so backend uses user's delivery_fee
       payment_method: 'gcash',
-      note_to_seller: noteToSeller.value, // NEW
-      delivery_instructions: deliveryInstructions.value, // NEW
+      note_to_seller: noteToSeller.value,
+      delivery_instructions: deliveryInstructions.value,
     };
 
     const orderRes = await window.axios.post('http://127.0.0.1:8000/api/consumer/orders', orderPayload);
@@ -200,6 +200,11 @@ const payWithGcashRequest = async () => {
     scheduleWaitTimeout();
     showPaymentModal.value = false;
     showPreOrder.value = false;
+
+    // NEW: Redirect to My Orders
+    setTimeout(() => {
+        window.location.href = '/consumer/myorders';
+    }, 1000);
   } catch (e) {
     console.error(e);
     const msg = e.response?.data?.message || 'Failed to create order or request QR';
@@ -239,7 +244,7 @@ const confirmCodOrder = async () => {
     const payload = {
       items: itemsPayload,
       total_amount: Number(total_amount.toFixed(2)),
-      delivery_charge: 0,
+      // REMOVED: delivery_charge: 0
       payment_method: 'cod',
       note_to_seller: noteToSeller.value, // NEW
       delivery_instructions: deliveryInstructions.value, // NEW

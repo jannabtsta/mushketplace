@@ -132,8 +132,11 @@ const submitRider = async () => {
       vehicle_color: form.value.vehicle_color,
       vehicle_capacity_kilo: form.value.vehicle_capacity_kilo,
       license_no: form.value.license_no,
-      ref_code: form.value.ref_code
+      ref_code: form.value.ref_code.trim() // Ensure trimmed code is sent
     };
+    
+    console.log('Submitting rider with ref_code:', payload.ref_code); // Debug log
+    
     const res = await axios.post('http://127.0.0.1:8000/api/final-register-rider', payload);
     successMessage.value = res.data.message;
 
@@ -149,8 +152,12 @@ const submitRider = async () => {
     localStorage.removeItem('pendingRegistration');
     // NEW: clear staged referral code
     localStorage.removeItem('pendingReferralCode');
+    
+    toast.add({ severity: 'success', summary: 'Success', detail: 'Rider registration completed!', life: 3000 });
+    
     setTimeout(() => router.push({ name: 'riderActiveOrders' }), 900);
   } catch (err) {
+    console.error('Registration error:', err); // Debug log
     if (err.response?.status === 422) {
       errors.value = Object.values(err.response.data.errors || {}).flat();
     } else {

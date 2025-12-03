@@ -57,9 +57,11 @@ const activeTab = ref('active');
 // map of item_id -> selling_price
 const itemPriceMap = ref({});
 
-const loadOrders = async () => {
+const loadOrders = async (showLoadingSpinner = true) => {
   try {
-    loading.value = true;
+    if (showLoadingSpinner) {
+      loading.value = true;
+    }
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     
@@ -67,9 +69,13 @@ const loadOrders = async () => {
     orders.value = res.data;
   } catch (e) {
     console.error(e);
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
+    if (showLoadingSpinner) {
+      toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load orders', life: 3000 });
+    }
   } finally {
-    loading.value = false;
+    if (showLoadingSpinner) {
+      loading.value = false;
+    }
   }
 };
 
@@ -432,7 +438,7 @@ onMounted(() => {
 
   // Poll backend for fresh orders (includes payment_expiry) every 5s
   pollInterval = setInterval(() => {
-    loadOrders().catch(()=>{/* silent */});
+    loadOrders(false).catch(()=>{/* silent */});
   }, 5000);
 
   // Maintain a single reactive clock — avoids cloning orders and visual blinking
@@ -542,8 +548,16 @@ onUnmounted(() => {
             <img :src="order.qr_code_url" alt="GCash QR Code" class="w-48 h-48 border rounded" />
           </div>
           
-          <button @click="openProofDialog(order)" class="mt-3 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
-            Upload Proof of Payment
+          <!-- CHANGED: Disable button if no QR code yet -->
+          <button 
+            @click="openProofDialog(order)" 
+            :disabled="!order.qr_code_url"
+            :class="[
+                !order.qr_code_url ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700',
+                'mt-3 text-white px-4 py-2 rounded transition-colors'
+            ]"
+          >
+            {{ !order.qr_code_url ? 'Waiting for QR...' : 'Upload Proof of Payment' }}
           </button>
         </div>
         
@@ -650,11 +664,59 @@ onUnmounted(() => {
         </div>
 
         <details class="mt-3">
-          <summary class="cursor-pointer font-semibold text-sm text-gray-700">Order Items</summary>
-          <div class="mt-2 space-y-2">
-            <div v-for="item in order.items" :key="item.id" class="flex justify-between text-sm border-b pb-2">
-              <span>{{ item.name }} ({{ item.variant }}) x{{ item.quantity }}</span>
-              <span class="font-semibold">₱{{ (getSellingPriceForItem(item) * item.quantity).toFixed(2) }}</span>
+          <summary class="cursor-pointer font-semibold text-sm text-gray-700 hover:text-gray-900 flex items-center gap-2 py-2">
+            <i class="pi pi-box text-base"></i>
+            Order Items ({{ order.items?.length || 0 }})
+          </summary>
+          <div class="mt-3 space-y-3 bg-gray-50 p-4 rounded-lg border border-gray-200">
+            <div 
+              v-for="item in order.items" 
+              :key="item.id" 
+              class="flex gap-3 bg-white p-3 rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+            >
+              <!-- Item Image Placeholder -->
+              <div class="w-16 h-16 flex-shrink-0 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
+                <img 
+                  v-if="item.image_url" 
+                  :src="item.image_url" 
+                  :alt="item.name"
+                  class="w-full h-full object-cover"
+                />
+                <i v-else class="pi pi-image text-gray-400 text-2xl"></i>
+              </div>
+              
+              <!-- Item Details -->
+              <div class="flex-1 flex flex-col justify-between">
+                <div>
+                  <h4 class="font-semibold text-gray-800 text-sm">{{ item.name }}</h4>
+                  <p v-if="item.variant" class="text-xs text-gray-500 mt-0.5">
+                    <span class="font-medium">Variant:</span> {{ item.variant }}
+                  </p>
+                </div>
+                
+                <div class="flex items-center justify-between mt-2">
+                  <div class="flex items-center gap-2 text-xs text-gray-600">
+                    <span class="px-2 py-1 bg-gray-100 rounded font-medium">
+                      Qty: {{ item.quantity }}
+                    </span>
+                    <span class="text-gray-400">×</span>
+                    <span class="font-medium">₱{{ getSellingPriceForItem(item).toFixed(2) }}</span>
+                  </div>
+                  
+                  <div class="text-right">
+                    <p class="text-xs text-gray-500">Subtotal</p>
+                    <p class="font-bold text-blue-600">₱{{ (getSellingPriceForItem(item) * item.quantity).toFixed(2) }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Summary Footer -->
+            <div class="border-t border-gray-300 pt-3 mt-3">
+              <div class="flex justify-between items-center">
+                <span class="text-sm font-semibold text-gray-700">Items Subtotal</span>
+                <span class="text-lg font-bold text-gray-900">₱{{ orderSubtotal(order).toFixed(2) }}</span>
+              </div>
             </div>
           </div>
         </details>

@@ -119,132 +119,103 @@ class GcashController extends Controller
      */
     public function listRequests(Request $request)
     {
-        // Ensure any expired payment windows are processed so admin list is current
-        try {
-            $orderCtrl = app(\App\Http\Controllers\Api\Order\OrderController::class);
-            if (method_exists($orderCtrl, 'processExpiredPayments')) {
-                $orderCtrl->processExpiredPayments();
-            }
-        } catch (\Throwable $e) {
-            logger()->error('Failed to run processExpiredPayments from GcashController: ' . $e->getMessage());
-        }
         $user = $request->user();
-        if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
-
-        // NEW: cleanup orphaned gcash_requests whose order was removed
-        try {
-            $orphanIds = DB::table('gcash_requests as gr')
-                ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
-                ->whereNotNull('gr.order_id')
-                ->whereNull('o.id')
-                ->pluck('gr.id');
-
-            if ($orphanIds->count() > 0) {
-                DB::table('gcash_requests')->whereIn('id', $orphanIds)->delete();
-            }
-        } catch (\Throwable $e) {
-            logger()->warning('Failed to cleanup orphaned GCash requests: ' . $e->getMessage());
+        if (!$user || !in_array($user->role, ['admin', 'superadmin'])) {
+            return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        // Existing: load gcash_requests (pending)
-        $rowsReq = DB::table('gcash_requests as gr')
-            ->leftJoin('orders as o', 'o.id', '=', 'gr.order_id')
-            ->leftJoin('users as u', 'u.id', '=', 'gr.user_id')
-            ->leftJoin('consumers as c', 'c.user_id', '=', 'u.id')
+        // 1. Get pending QR requests from gcash_requests table
+        $qr_requests = DB::table('gcash_requests as gr')
+            ->join('users as u', 'gr.user_id', '=', 'u.id')
+            ->leftJoin('orders as o', 'gr.order_id', '=', 'o.id')
             ->where('gr.status', 'pending')
-            // NEW: exclude any rows whose order_id points to a non-existent order
-            ->where(function ($q) {
-                $q->whereNull('gr.order_id')->orWhereNotNull('o.id');
-            })
-            ->orderBy('gr.created_at')
             ->select(
-                'gr.*',
-                'o.total_amount',
-                'o.delivery_charge',
-                'o.items',
-                DB::raw('o.created_at as order_created_at'),
-                'u.name as consumer_name',
-                'u.address as consumer_address',
-                'u.delivery_fee as user_delivery_fee',
-                'c.delivery_address as consumer_delivery_address'
-            )
-            ->get()
-            ->map(function ($r) {
-                if (isset($r->items) && is_string($r->items)) {
-                    $decoded = json_decode($r->items, true);
-                    $r->items = $decoded ?: [];
-                }
-                $charge = (isset($r->delivery_charge) && (float)$r->delivery_charge > 0)
-                    ? (float)$r->delivery_charge
-                    : (float)($r->user_delivery_fee ?? 0);
-                $r->delivery_charge = $charge;
-                $r->delivery_address = $r->consumer_delivery_address ?? $r->consumer_address;
-                $r->type = 'request'; // mark type for frontend
-
-                // normalize created_at/order_created_at to Asia/Manila ISO
-                if (isset($r->order_created_at) && $r->order_created_at) {
-                    try { $r->order_created_at = Carbon::parse($r->order_created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
-                }
-                if (isset($r->created_at) && $r->created_at) {
-                    try { $r->created_at = Carbon::parse($r->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
-                }
-
-                return $r;
-            });
-
-        // NEW: load orders that have consumer uploaded proof and awaiting admin verification
-        $rowsOrders = DB::table('orders as o')
-            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
-            ->where('o.status', 'awaiting_verification')
-            ->where('o.payment_method', 'gcash')
-            ->orderBy('o.created_at', 'asc')
-            ->select(
-                'o.id as order_id',
-                'o.total_amount',
-                'o.delivery_charge',
-                'o.items',
-                'o.created_at',
-                'o.proof_of_payment_path',
-                'o.proof_reference', // NEW: include stored reference
+                'gr.id',
+                'gr.order_id',
                 'u.email',
                 'u.name as consumer_name',
-                'u.address as consumer_address',
-                'u.delivery_fee as user_delivery_fee'
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.delivery_address',
+                'o.items',
+                'gr.created_at',
+                DB::raw("'request' as type")
             )
-            ->get()
-            ->map(function ($o) {
-                // normalize to same shape as gcash_requests rows for frontend
-                if (isset($o->items) && is_string($o->items)) {
-                    $decoded = json_decode($o->items, true);
-                    $o->items = $decoded ?: [];
+            ->get();
+
+        // 2. Get orders awaiting verification (proof already uploaded by consumer)
+        $verification_requests = DB::table('orders as o')
+            ->join('users as u', 'o.consumer_id', '=', 'u.id')
+            ->where('o.status', 'awaiting_verification')
+            ->where('o.payment_method', 'gcash')
+            ->select(
+                'o.id as request_id', // alias for consistency
+                'o.id as order_id',
+                'o.id', // Ensure ID is present for keying
+                'u.email',
+                'u.name as consumer_name',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.delivery_address',
+                'o.items',
+                'o.proof_of_payment_path as attachment',
+                'o.proof_reference',
+                'o.created_at as order_created_at',
+                'o.updated_at',
+                DB::raw("'order' as type")
+            )
+            ->get();
+
+        // 3. NEW: Get GCash orders awaiting payment (admin needs to provide QR)
+        // CHANGED: Exclude orders that already have a gcash_request to avoid duplicates
+        $payment_requests = DB::table('orders as o')
+            ->join('users as u', 'o.consumer_id', '=', 'u.id')
+            ->where('o.status', 'awaiting_payment')
+            ->where('o.payment_method', 'gcash')
+            ->whereNull('o.qr_code_url') // Only show if QR is not yet uploaded
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                      ->from('gcash_requests')
+                      ->whereRaw('gcash_requests.order_id = o.id');
+            })
+            ->select(
+                'o.id', // CHANGED: Added ID so frontend has a key
+                'o.id as request_id',
+                'o.id as order_id',
+                'u.email',
+                'u.name as consumer_name',
+                'o.total_amount',
+                'o.delivery_charge',
+                'o.delivery_address',
+                'o.items',
+                'o.created_at as order_created_at',
+                DB::raw("'payment_order' as type") // CHANGED: Distinct type to avoid key collision with 'request'
+            )
+            ->get();
+
+        // Merge all requests and sort by creation date
+        $all_requests = $qr_requests
+            ->merge($verification_requests)
+            ->merge($payment_requests) // NEW: merge payment requests
+            ->map(function ($r) {
+                // Normalize items
+                if (isset($r->items) && is_string($r->items)) {
+                    $r->items = json_decode($r->items, true) ?: [];
                 }
-                $o->delivery_address = $o->consumer_address ?? null;
-                $o->delivery_charge = (isset($o->delivery_charge) && (float)$o->delivery_charge > 0)
-                    ? (float)$o->delivery_charge
-                    : (float)($o->user_delivery_fee ?? 0);
-                // surface the proof path as an attachment/url for admin preview
-                $o->attachment = $o->proof_of_payment_path ? (str_starts_with($o->proof_of_payment_path, 'http') ? $o->proof_of_payment_path : asset($o->proof_of_payment_path)) : null;
-                $o->proof_reference = $o->proof_reference ?? null; // NEW: include reference for frontend
-                $o->type = 'order'; // mark type
-                // keep id unique for frontend binding (prefix with "order-")
-                $o->id = 'order-' . $o->order_id;
-
-                // normalize timestamps and attachment/proof url already handled earlier
-                if (isset($o->created_at) && $o->created_at) {
-                    try { $o->created_at = Carbon::parse($o->created_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                // Normalize attachment URL
+                if (isset($r->attachment) && $r->attachment && !str_starts_with($r->attachment, 'http')) {
+                    $r->attachment = asset($r->attachment);
                 }
-                // normalize payment_expiry if present (some flows include it)
-                if (isset($o->payment_expiry) && $o->payment_expiry) {
-                    try { $o->payment_expiry = Carbon::parse($o->payment_expiry)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
-                }
+                // Normalize created_at for sorting
+                $r->sort_date = $r->created_at ?? $r->order_created_at ?? $r->updated_at;
+                // Use a unique key for Vue
+                $r->unique_key = ($r->type ?? 'req') . '-' . ($r->id ?? $r->order_id);
+                return $r;
+            })
+            ->sortByDesc('sort_date')
+            ->values();
 
-                return $o;
-            });
-
-        // Merge requests and orders into a single array
-        $combined = $rowsReq->concat($rowsOrders)->values();
-
-        return response()->json($combined, 200);
+        return response()->json($all_requests);
     }
 
     /**
@@ -281,7 +252,31 @@ class GcashController extends Controller
         if (!$this->assertSuperAdmin($user)) return response()->json(['message' => 'Forbidden'], 403);
 
         $request->validate(['qr' => 'required|image|max:4096']);
-        $gr = \App\Models\GcashRequest::findOrFail($id);
+
+        // CHANGED: Handle both existing GcashRequest IDs and Order IDs passed as ID
+        $gr = \App\Models\GcashRequest::find($id);
+
+        // If no GcashRequest found, treat the ID as an order_id and create a request
+        if (!$gr) {
+            $order = \App\Models\Order::find($id);
+            if ($order && $order->payment_method === 'gcash' && $order->status === 'awaiting_payment') {
+                $consumer = \App\Models\User::find($order->consumer_id);
+                if ($consumer) {
+                    $gr = \App\Models\GcashRequest::create([
+                        'user_id' => $consumer->id,
+                        'email' => $consumer->email,
+                        'order_id' => $order->id,
+                        'status' => 'pending', // Will be updated to 'sent' below
+                    ]);
+                }
+            }
+        }
+
+        // If after all checks, we still don't have a request, fail.
+        if (!$gr) {
+            return response()->json(['message' => 'No pending GCash request or valid order found for this ID.'], 404);
+        }
+
         $file = $request->file('qr');
         $path = $file->store('gcash_request_qr', 'public');
         $gr->attachment = $path;

@@ -421,8 +421,8 @@ public function finalRegisterRider(Request $request)
                 'ref_code' => $refCode,
             ]);
 
-            // Consume the referral code so it cannot be reused
-            $refRow->delete();
+            // REMOVED: Do not delete the referral code - keep it for tracking
+            // $refRow->delete();
 
             DB::commit();
 

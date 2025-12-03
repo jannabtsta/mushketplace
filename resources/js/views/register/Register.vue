@@ -138,6 +138,14 @@ const goBack = () => {
   if (window.history.length > 1) router.back();
   else router.push({ name: 'landing' });
 };
+
+// NEW: Computed property to determine if Send OTP should be disabled
+const isSendOTPDisabled = () => {
+  if (!role.value) return true;
+  if (role.value === 'rider' && !referralVerified.value) return true;
+  if (!email.value || !email.value.trim()) return true;
+  return false;
+};
 </script>
 
 <template>
@@ -179,16 +187,32 @@ const goBack = () => {
                   />
                 </div>
                 <!-- Inline status -->
-                <p class="text-sm mt-2" :class="referralVerified ? 'text-green-600' : 'text-gray-600'">
-                  {{ referralVerified ? 'Verified ✔' : 'Click Verify to validate your code.' }}
+                <p class="text-sm mt-2" :class="referralVerified ? 'text-green-600' : 'text-orange-600'">
+                  {{ referralVerified ? '✅ Verified' : '⚠️ You must verify your rider code before proceeding.' }}
                 </p>
               </div>
 
               <!-- Email Step -->
               <div v-if="!otpSent">
                 <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Email Address <span class="text-red-500">*</span></label>
-                <InputText id="email" type="email" placeholder="Enter your email" class="w-full md:w-[30rem] mb-6" v-model="email" />
-                <Button label="Send OTP" class="w-full" @click="sendOTP" />
+                <InputText 
+                  id="email" 
+                  type="email" 
+                  placeholder="Enter your email" 
+                  class="w-full md:w-[30rem] mb-6" 
+                  v-model="email"
+                  :disabled="role === 'rider' && !referralVerified"
+                />
+                <Button 
+                  label="Send OTP" 
+                  class="w-full" 
+                  @click="sendOTP"
+                  :disabled="isSendOTPDisabled()"
+                />
+                <!-- NEW: Helper text when disabled -->
+                <p v-if="role === 'rider' && !referralVerified" class="text-sm text-orange-600 mt-2 text-center">
+                  📋 Please verify your rider code above to enable email verification.
+                </p>
               </div>
 
               <!-- OTP Step -->
@@ -243,5 +267,8 @@ const goBack = () => {
 }
 .text-green-600 {
   color: #22c55e;
+}
+.text-orange-600 {
+  color: #f97316;
 }
 </style>

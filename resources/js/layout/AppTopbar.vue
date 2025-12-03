@@ -39,9 +39,9 @@ const homeRoute = computed(() => {
         case 'superadmin':
             return '/admin/home';
         case 'consumer':
-            return '/consumer/preorder';
+            return '/consumer/dashboard';
         case 'rider':
-            return '/rider/active-orders';
+            return '/rider/dashboard';
         default:
             return '/';
     }

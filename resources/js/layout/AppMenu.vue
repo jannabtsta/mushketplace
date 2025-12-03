@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
@@ -68,6 +68,10 @@ const orderManagementSuper = ref([
 // Add My Orders and Place Order menu for consumers (not admin/superadmin)
 const consumerMenu = ref([
     {
+        label: 'Home',
+        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/consumer/dashboard' }]
+    },
+    {
         label: 'Orders',
         items: [
             { label: 'My Orders', icon: 'pi pi-fw pi-list', to: '/consumer/myorders' },
@@ -80,6 +84,10 @@ const consumerMenu = ref([
 
 // NEW: Rider menu
 const riderMenu = ref([
+    {
+        label: 'Home',
+        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/rider/dashboard' }]
+    },
     {
         label: 'Rider',
         items: [
@@ -243,7 +251,7 @@ onUnmounted(() => {
 <template>
     <ul class="layout-menu">
         <template v-for="(item, i) in model" :key="item">
-            <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            <app-menu-item v-if="!item.separator && !(currentUser && (currentUser.role === 'consumer' || currentUser.role === 'rider'))" :item="item" :index="i"></app-menu-item>
             <li v-if="item.separator" class="menu-separator"></li>
         </template>
 

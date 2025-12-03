@@ -14,7 +14,11 @@ const router = createRouter({
                     name: 'dashboard',
                     component: () => import('@/views/Dashboard.vue')
                 },
-
+                {
+                    path: '/consumer/dashboard',
+                    name: 'consumerDashboard',
+                    component: () => import('@/views/consumer/ConsumerDashboard.vue')
+                },
                 {
                     path: '/consumer/preorder',
                     name: 'preorder',
@@ -119,6 +123,11 @@ const router = createRouter({
                     meta: { requiresAdmin: true }
                 },
                 {
+                    path: '/rider/dashboard',
+                    name: 'riderDashboard',
+                    component: () => import('@/views/rider/RiderHome.vue')
+                },
+                {
                     path: '/rider/active-orders',
                     name: 'riderActiveOrders',
                     component: () => import('@/views/rider/RiderDashboard.vue'),
@@ -193,8 +202,8 @@ router.beforeEach((to, from, next) => {
     // NEW: Redirect Dashboard to role-specific home
     if ((to.name === 'dashboard' || to.path === '/') && user) {
         if (user.role === 'admin' || user.role === 'superadmin') return next({ path: '/admin/home' });
-        if (user.role === 'rider') return next({ path: '/rider/active-orders' });
-        if (user.role === 'consumer') return next({ path: '/consumer/preorder' });
+        if (user.role === 'rider') return next({ name: 'riderDashboard' });
+        if (user.role === 'consumer') return next({ name: 'consumerDashboard' });
     }
 
     if (to.meta?.requiresAdmin) {

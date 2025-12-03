@@ -260,7 +260,6 @@ const orderSubtotal = (order) => {
 };
 
 const getDeliveryCharge = (order) => {
-  // Prefer order.delivery_charge, fallback to user_delivery_fee or consumer.delivery_fee
   const v =
     order?.delivery_charge ??
     order?.user_delivery_fee ??
@@ -269,20 +268,34 @@ const getDeliveryCharge = (order) => {
   return parseFloat(v) || 0;
 };
 
+// NEW: compute total kg
+const totalKgFromItems = (order) => {
+  const items = order?.items || [];
+  return items.reduce((kg, it) => kg + Number(it.quantity || 0), 0);
+};
+// NEW: overweight fee
+const getOverweightFee = (order) => {
+  const kg = totalKgFromItems(order);
+  const over = Math.max(0, kg - 10);
+  return over * 10;
+};
+
 const grandTotal = (order) => {
   const delivery = getDeliveryCharge(order);
   const qualityFee = parseFloat(order?.quality_fee || 0);
   const subtotal = orderSubtotal(order);
   const applies = !!order?.quality_fee_applies || (String(order?.status||'').toLowerCase()==='delivery_failed');
+  // NEW: overweight fee
+  const overweight = getOverweightFee(order);
 
   if (applies) {
     const pm = String(order?.payment_method || '').toLowerCase();
     return pm === 'cod'
-      ? subtotal + delivery + qualityFee
-      : delivery + qualityFee;
+      ? subtotal + delivery + qualityFee + overweight
+      : delivery + qualityFee + overweight;
   }
 
-  return subtotal + delivery;
+  return subtotal + delivery + overweight;
 };
 
 const printInvoice = () => {
@@ -882,6 +895,11 @@ onUnmounted(() => {
                  class="flex justify-between text-sm mt-1 text-red-600">
               <span>Quality Fee (15%)</span>
               <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
+            </div>
+            <!-- NEW: Overweight Fee -->
+            <div v-if="getOverweightFee(invoiceOrder) > 0" class="flex justify-between text-sm mt-1 text-amber-700">
+              <span>Overweight Fee (₱10/kg over 10kg)</span>
+              <span>₱{{ getOverweightFee(invoiceOrder).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
               <span>Grand Total</span>

@@ -30,9 +30,23 @@ const vehicleTypes = [
   { label: 'Light Truck', value: 'light_truck' }
 ];
 
+// NEW: common vehicle colors
+const vehicleColors = [
+  { label: 'Black', value: 'Black' },
+  { label: 'White', value: 'White' },
+  { label: 'Silver', value: 'Silver' },
+  { label: 'Gray', value: 'Gray' },
+  { label: 'Blue', value: 'Blue' },
+  { label: 'Red', value: 'Red' },
+  { label: 'Green', value: 'Green' },
+  { label: 'Yellow', value: 'Yellow' },
+  { label: 'Brown', value: 'Brown' },
+  { label: 'Beige', value: 'Beige' }
+];
+
 // NEW: fixed capacity per vehicle type (kg)
 const capacityMap = {
-  motorcycle: 20,
+  motorcycle: 10, // CHANGED: Motorcycle capacity set to 10kg
   sedan: 200,
   suv: 300,
   pickup_truck: 600
@@ -179,6 +193,22 @@ const goBack = () => {
   if (window.history.length > 1) router.back();
   else router.push({ name: 'final-register' });
 };
+
+// NEW: title-case helper and input handler
+const toTitleCase = (str) =>
+  String(str || '')
+    .toLowerCase()
+    .replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+const onTitleCaseInput = (key) => (e) => {
+  form.value[key] = toTitleCase(e.target.value);
+};
+
+// NEW: realtime capitalization via watcher (handles paste/programmatic updates)
+watch(() => form.value.vehicle_model, (v) => {
+  const t = toTitleCase(v);
+  if (v !== t) form.value.vehicle_model = t;
+});
 </script>
 
 <template>
@@ -265,12 +295,26 @@ const goBack = () => {
 
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Model <span class="text-red-500">*</span></label>
-            <InputText v-model="form.vehicle_model" class="w-full" required />
+            <InputText
+              v-model="form.vehicle_model"
+              class="w-full"
+              required
+              @input="onTitleCaseInput('vehicle_model')"
+            />
           </div>
 
           <div>
             <label class="block text-surface-900 dark:text-surface-0 text-lg font-medium mb-2">Vehicle Color <span class="text-red-500">*</span></label>
-            <InputText v-model="form.vehicle_color" class="w-full" required />
+            <!-- CHANGED: use Select for common colors -->
+            <Select
+              v-model="form.vehicle_color"
+              :options="vehicleColors"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select Vehicle Color"
+              class="w-full"
+              required
+            />
           </div>
 
           <!-- CHANGED: Vehicle Capacity auto-filled and read-only -->

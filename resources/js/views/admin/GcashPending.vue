@@ -107,20 +107,34 @@ const getDeliveryCharge = (req) => {
   const v = req?.delivery_charge ?? req?.user_delivery_fee ?? 0;
   return parseFloat(v) || 0;
 };
+
+// NEW: total kg and overweight fee
+const totalKgFromItems = (req) => {
+  const items = req?.items || [];
+  return items.reduce((kg, it) => kg + Number(it.quantity || 0), 0);
+};
+const getOverweightFee = (req) => {
+  const kg = totalKgFromItems(req);
+  const over = Math.max(0, kg - 10);
+  return over * 10;
+};
+
 const grandTotal = (req) => {
   const delivery = getDeliveryCharge(req);
   const qualityFee = parseFloat(req?.quality_fee || 0);
   const subtotal = orderSubtotal(req);
   const applies = !!req?.quality_fee_applies || ((req?.status||'').toLowerCase()==='delivery_failed');
+  // NEW: overweight fee
+  const overweight = getOverweightFee(req);
 
   if (applies) {
     const pm = String(req?.payment_method || '').toLowerCase();
     return pm === 'cod'
-      ? subtotal + delivery + qualityFee
-      : delivery + qualityFee;
+      ? subtotal + delivery + qualityFee + overweight
+      : delivery + qualityFee + overweight;
   }
 
-  return subtotal + delivery;
+  return subtotal + delivery + overweight;
 };
 
 const openInvoice = (req) => {
@@ -256,6 +270,11 @@ const printInvoice = () => window.print();
                  class="flex justify-between text-sm mt-1 text-red-600">
               <span>Quality Fee (15%)</span>
               <span>₱{{ parseFloat(invoiceRequest.quality_fee).toFixed(2) }}</span>
+            </div>
+            <!-- NEW: Overweight Fee -->
+            <div v-if="getOverweightFee(invoiceRequest) > 0" class="flex justify-between text-sm mt-1 text-amber-700">
+              <span>Overweight Fee (₱10/kg over 10kg)</span>
+              <span>₱{{ getOverweightFee(invoiceRequest).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
               <span>Grand Total</span>

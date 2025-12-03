@@ -200,7 +200,6 @@ const orderSubtotal = (order) => {
     return items.reduce((sum, it) => sum + (getSellingPriceForItem(it) * Number(it.quantity || 0)), 0);
 };
 const getDeliveryCharge = (order) => {
-    // CHANGED: prefer normalized value computed on load
     if (Number.isFinite(order?._delivery_charge)) return Number(order._delivery_charge);
     const v =
         order?.delivery_charge ??
@@ -209,20 +208,33 @@ const getDeliveryCharge = (order) => {
         0;
     return parseFloat(v) || 0;
 };
+// NEW: total kg and overweight fee
+const totalKgFromItems = (order) => {
+    const items = order?.items || [];
+    return items.reduce((kg, it) => kg + Number(it.quantity || 0), 0);
+};
+const getOverweightFee = (order) => {
+    const kg = totalKgFromItems(order);
+    const over = Math.max(0, kg - 10);
+    return over * 10;
+};
+
 const grandTotal = (order) => {
     const delivery = getDeliveryCharge(order);
     const qualityFee = parseFloat(order?.quality_fee || 0);
     const subtotal = orderSubtotal(order);
     const applies = !!order?.quality_fee_applies || ((order?.status||'').toLowerCase()==='delivery_failed');
+    // NEW: overweight fee
+    const overweight = getOverweightFee(order);
 
     if (applies) {
         const pm = String(order?.payment_method || '').toLowerCase();
         return pm === 'cod'
-            ? subtotal + delivery + qualityFee
-            : delivery + qualityFee;
+            ? subtotal + delivery + qualityFee + overweight
+            : delivery + qualityFee + overweight;
     }
 
-    return subtotal + delivery;
+    return subtotal + delivery + overweight;
 };
 const printInvoice = () => window.print();
 
@@ -528,6 +540,11 @@ const telHref = (num) => {
                         >
                             <span>Quality Fee (15%)</span>
                             <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
+                        </div>
+                        <!-- NEW: Overweight Fee -->
+                        <div v-if="getOverweightFee(invoiceOrder) > 0" class="flex justify-between text-sm mt-1 text-amber-700">
+                            <span>Overweight Fee (₱10/kg over 10kg)</span>
+                            <span>₱{{ getOverweightFee(invoiceOrder).toFixed(2) }}</span>
                         </div>
                         <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
                             <span>Grand Total</span>

@@ -466,7 +466,19 @@ onUnmounted(() => {
 
 <template>
   <div class="p-6 max-w-6xl mx-auto bg-white rounded-2xl shadow-md mt-10">
-    <h2 class="text-2xl font-bold text-gray-800 mb-6">My Orders</h2>
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-bold text-gray-800">My Orders</h2>
+      <!-- New: Go to Pre-Order button -->
+      <button
+        @click="router.push({ name: 'preorder' })"
+        class="px-4 py-2 rounded-xl bg-blue-500 text-white shadow hover:bg-blue-600 transition-all font-medium flex items-center gap-2"
+        aria-label="Shop Mushketplace"
+        title="Go to Pre-Order"
+      >
+        <i class="pi pi-shopping-cart"></i>
+        Shop Mushketplace
+      </button>
+    </div>
     
     <!-- Tabs -->
     <div class="flex gap-2 mb-6 border-b">

@@ -5,6 +5,7 @@ import { ProductService } from '@/service/ProductService';
 import InputNumber from 'primevue/inputnumber';
 import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
+import { useRouter } from 'vue-router';
 
 
 const showPreOrder = ref(false);
@@ -201,7 +202,7 @@ const payWithGcashRequest = async () => {
 
     // NEW: Redirect to My Orders
     setTimeout(() => {
-        window.location.href = '/consumer/myorders';
+        router.push({ name: 'myorders' });
     }, 1000);
   } catch (e) {
     console.error(e);
@@ -265,7 +266,7 @@ const confirmCodOrder = async () => {
     toast.add({ severity: 'success', summary: 'Order placed', detail: 'Your order is now pending. Check My Orders.', life: 3000 });
     showPaymentModal.value = false;
     showPreOrder.value = false;
-    window.location.href = '/consumer/myorders';
+    router.push({ name: 'myorders' });
   } catch (err) {
     console.error(err);
     const msg = err.response?.data?.message || 'Failed to place order';
@@ -427,6 +428,7 @@ const cartTotalKg = computed(() => {
   return cart.value.reduce((s, i) => s + Number(i.qty || 0), 0);
 });
 
+const router = useRouter();
 </script>
 
 <template>
@@ -442,20 +444,32 @@ const cartTotalKg = computed(() => {
       <div class="hero-decoration"></div></div></div>
 
     <!-- NEW: Cart trigger -->
-    <!-- CART BUTTON -->
-<div class="flex justify-end mb-6">
-  <button
-    @click="showCart = true"
-    class="relative px-5 py-2 rounded-xl bg-white border border-gray-200 shadow hover:shadow-md transition-all font-medium flex items-center gap-2"
-  >
-    🛒 Cart
-    <span
-      class="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full shadow"
-    >
-      {{ cart.reduce((s,i)=>s + Number(i.qty||0), 0) }}
-    </span>
-  </button>
-</div>
+    <!-- CART BUTTON + MY ORDERS -->
+    <div class="flex justify-end mb-6 gap-2">
+      <!-- New: My Orders button using router -->
+      <button
+        @click="router.push({ name: 'myorders' })"
+        class="px-5 py-2 rounded-xl bg-blue-500 text-white shadow hover:bg-blue-600 transition-all font-medium flex items-center gap-2"
+        aria-label="My Orders"
+        title="View your order history"
+      >
+        <i class="pi pi-list"></i>
+        My Orders
+      </button>
+
+      <!-- Existing: Cart button -->
+      <button
+        @click="showCart = true"
+        class="relative px-5 py-2 rounded-xl bg-white border border-gray-200 shadow hover:shadow-md transition-all font-medium flex items-center gap-2"
+      >
+        🛒 Cart
+        <span
+          class="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full shadow"
+        >
+          {{ cart.reduce((s,i)=>s + Number(i.qty||0), 0) }}
+        </span>
+      </button>
+    </div>
 
 <!-- PRODUCT GRID -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -820,6 +834,7 @@ const cartTotalKg = computed(() => {
     to upload your proof of payment and its reference code.
   </p>
 </div>
+
 
 </template>
 

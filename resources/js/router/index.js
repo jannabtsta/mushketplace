@@ -29,21 +29,8 @@ const router = createRouter({
                     name: 'myorders',
                     component: () => import('@/views/consumer/MyOrders.vue')
                 },
-                {
-                    path: '/farmer/orderpost',
-                    name: 'orderpost',
-                    component: () => import('@/views/farmer/OrderPost.vue')
-                },
-                {
-                    path: '/farmer/receivedorder',
-                    name: 'receivedorder',
-                    component: () => import('@/views/farmer/ReceivedOrder.vue')
-                },
-                {
-                    path: '/farmer/farmerorderhistory',
-                    name: 'farmerorderhistory',
-                    component: () => import('@/views/farmer/FarmerOrderHistory.vue')
-                },
+               
+               
                 {
                     path: '/admin/adminorderreceived',
                     name: 'adminorderreceived',

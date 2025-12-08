@@ -342,12 +342,14 @@ const submitRefund = async () => {
     refundFiles.value.forEach(f => fd.append('evidence[]', f));
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${refundOrder.value.id}/refund`, fd);
+    const res = await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${refundOrder.value.id}/refund`, fd);
     toast.add({ severity: 'success', summary: 'Refund Requested', detail: `Order #${refundOrder.value.id} submitted`, life: 3000 });
     showRefundDialog.value = false;
     await loadOrders();
   } catch (e) {
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to submit refund', life: 3000 });
+    console.error(e);
+    const errMsg = e.response?.data?.message || e.response?.data?.errors?.reason?.[0] || 'Failed to submit refund';
+    toast.add({ severity: 'error', summary: 'Error', detail: errMsg, life: 3000 });
   } finally {
     requestingRefund.value = false;
   }
@@ -573,16 +575,16 @@ onUnmounted(() => {
             <img :src="order.qr_code_url" alt="GCash QR Code" class="w-48 h-48 border rounded" />
           </div>
           
-          <!-- CHANGED: Disable button if no QR code yet -->
+          <!-- CHANGED: Disable button if no payment_expiry (QR sent by admin) -->
           <button 
             @click="openProofDialog(order)" 
-            :disabled="!order.qr_code_url"
+            :disabled="!order.payment_expiry"
             :class="[
-                !order.qr_code_url ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700',
+                !order.payment_expiry ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700',
                 'mt-3 text-white px-4 py-2 rounded transition-colors'
             ]"
           >
-            {{ !order.qr_code_url ? 'Waiting for QR...' : 'Upload Proof of Payment' }}
+            {{ !order.payment_expiry ? 'Waiting for QR...' : 'Upload Proof of Payment' }}
           </button>
         </div>
         

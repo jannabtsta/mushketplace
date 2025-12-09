@@ -94,7 +94,7 @@ onUnmounted(() => {
 
 <template>
   <div class="p-8 max-w-6xl">
-    <h2 class="text-2xl font-bold mb-4">Add Rider Referral Code</h2>
+    <h2 class="text-2xl font-bold mb-4">Add Rider Code</h2>
     <div class="mb-4 space-y-3">
       <label class="block font-medium">Rider Code <span class="text-red-500">*</span></label>
       <input v-model="code" placeholder="Rider code" class="p-2 border rounded w-full" required />

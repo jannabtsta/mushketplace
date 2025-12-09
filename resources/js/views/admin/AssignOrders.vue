@@ -127,11 +127,7 @@ const assign = async (order) => {
                     :value="r.rider_id"
                     :disabled="!canCarry(r, o.total_kg)"
                   >
-                    {{ r.name || ('Rider #' + r.rider_id) }} • {{ r.vehicle_type || '—' }}
-                    • cap: {{ r.vehicle_capacity_kilo || 0 }}kg
-                    • used: {{ r.used_capacity_kilo || 0 }}kg
-                    • avail: {{ r.available_capacity_kilo || 0 }}kg
-                    <span v-if="!canCarry(r, o.total_kg)"> (insufficient)</span>
+                    {{ r.name || ('Rider #' + r.rider_id) }} ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg
                   </option>
                 </select>
 

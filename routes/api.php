@@ -40,43 +40,29 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update', 'delete']);
     Route::apiResource('status', App\Http\Controllers\Api\Maintenance\Status\StatusController::class);
     
-    // FIXED: Unified item-masters endpoint (removed user/itemmaster)
+
     Route::apiResource('item-masters', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
-    
-    // Public endpoints for dropdowns
     Route::get('/farmers', [App\Http\Controllers\Api\Farmer\FarmerController::class, 'index']);
   Route::get('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'index']);
   Route::post('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'store']);
     
-    Route::apiResource('request-order', App\Http\Controllers\Api\RequestOrder\RequestOrderController::class);
-
-    //FINAL REGISTRATION ROUTES
-    // Removed from here; now public above
-    // Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
-    // Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
-
-  // Decline terms: delete the incomplete user account
+  
   Route::post('/auth/decline-terms', [\App\Http\Controllers\Api\Auth\AuthController::class, 'declineTerms']);
 
-  // Admin-created rider referral codes
+
   Route::post('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'store']);
   Route::get('/rider-referrals', [\App\Http\Controllers\Api\RiderReferralController::class, 'index']);
 
-  // Public: check if rider referral code is available (exists and not used)
- // Route::get('rider-referrals/check', [RiderReferralController::class, 'check']);
 
-  // User profile password change
   Route::post('/user/change-password', [App\Http\Controllers\Api\Profile\ProfileController::class, 'changePassword']);
 
-    // Add more routes that require authentication
-  // Superadmin admin management
+
   Route::get('/admins', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'index']);
   Route::post('/admins/invite', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'invite']);
   // GCash endpoints
   Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
   Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
-  // New endpoints for pending-request workflow
-  // FIXED: Added missing backslash in namespace (App\Http\Controllers)
+
   Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
   Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
   Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
@@ -100,14 +86,10 @@ Route::middleware(['auth:sanctum'])->group(function () {
         ->get();
     return response()->json($rows);
 });
+  // NEW: Admin - orders assignment endpoints
 
-  // Admin: aggregated people data (consumers, riders, farmers, users)
   Route::get('/admin/people', [\App\Http\Controllers\Api\Admin\AdminPeopleController::class, 'index']);
 
-  // Debug: distance/fee test without creating a user
-  // Route::post('/debug/distance', [\App\Http\Controllers\Api\Auth\AuthController::class, 'debugDistance']);
-
-  // NEW: Admin - orders assignment endpoints
   Route::get('/admin/orders-to-assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminOrdersToAssign']);
   Route::get('/admin/riders', [\App\Http\Controllers\Api\Order\OrderController::class, 'listRiders']);
   Route::post('/admin/orders/{id}/assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'assignRider']);
@@ -128,17 +110,13 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // Admin refund decision
     Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
-    // NEW: Admin refund revert
     Route::post('/admin/orders/{id}/refund-revert', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundRevert']);
 
     // NEW: Admin refunds endpoints (list + counts)
     Route::get('/admin/refunds', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefunds']);
     Route::get('/admin/refunds/count', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundCounts']);
-    // NEW: all orders listing for admin
     Route::get('/admin/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminAllOrders']);
-    // NEW: admin update order status (packed -> out_for_delivery -> delivered)
     Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
-    // Superadmin: verify uploaded proof for an order (mark as paid)
     Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
 
     // NEW: Chat routes for orders

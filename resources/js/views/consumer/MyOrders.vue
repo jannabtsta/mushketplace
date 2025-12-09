@@ -207,6 +207,18 @@ const handleFileUpload = (event) => {
   proofFile.value = list[0] || null;
 };
 
+// NEW: keep only digits in proof reference as user types
+const onProofReferenceInput = (e) => {
+  // sanitize input to digits only
+  const cleaned = String(e.target.value || '').replace(/\D+/g, '');
+  proofReference.value = cleaned;
+};
+
+// NEW: validator for proof reference
+const isProofReferenceValid = () => {
+  return /^\d+$/.test(String(proofReference.value || '').trim());
+};
+
 const uploadProof = async () => {
   if (!proofFiles.value.length) {
     toast.add({ severity: 'warn', summary: 'Warning', detail: 'Please select at least one proof image', life: 3000 });
@@ -214,6 +226,11 @@ const uploadProof = async () => {
   }
   if (!proofReference.value || !proofReference.value.trim()) {
     toast.add({ severity: 'warn', summary: 'Reference required', detail: 'Please enter the payment reference number', life: 3000 });
+    return;
+  }
+  // NEW: ensure reference contains only digits
+  if (!isProofReferenceValid()) {
+    toast.add({ severity: 'warn', summary: 'Invalid Reference', detail: 'Reference must contain digits only', life: 3000 });
     return;
   }
 
@@ -840,7 +857,18 @@ onUnmounted(() => {
         <p class="text-sm text-gray-600 mb-4">Order #{{ selectedOrder?.id }}</p>
 
         <label class="block text-sm font-medium mb-2">Reference / Transaction No.</label>
-        <input type="text" v-model="proofReference" placeholder="Enter payment reference number" class="mb-4 w-full border rounded p-2" />
+        <!-- CHANGED: restrict to digits only with input handler + inputmode for mobile -->
+        <input
+          type="text"
+          v-model="proofReference"
+          @input="onProofReferenceInput"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="30"
+          placeholder="Enter payment reference number (digits only)"
+          class="mb-4 w-full border rounded p-2"
+        />
+        <div class="text-xs text-gray-500 mb-2">Digits only. Non-digit characters will be removed.</div>
 
         <input
           type="file"
@@ -852,7 +880,11 @@ onUnmounted(() => {
         <div class="text-xs text-gray-500 mb-4">{{ proofFiles.length }} file(s) selected</div>
 
         <div class="flex gap-2">
-          <button @click="uploadProof" :disabled="uploading" class="flex-1 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:bg-gray-400">
+          <button
+            @click="uploadProof"
+            :disabled="uploading || !isProofReferenceValid()"
+            class="flex-1 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:bg-gray-400"
+          >
             {{ uploading ? 'Uploading...' : 'Upload & Proceed' }}
           </button>
           <button @click="showProofDialog = false" class="flex-1 bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700">

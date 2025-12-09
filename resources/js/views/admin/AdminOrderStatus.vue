@@ -435,8 +435,13 @@ const telHref = (num) => {
                         <div v-if="needsAssignment(o)" class="grid grid-cols-[1fr_auto] gap-2">
                             <select v-model="riderSelection[o.id]" class="p-2 border rounded text-xs w-full">
                                 <option :value="null" disabled>Select rider</option>
-                                <option v-for="r in riders" :key="r.rider_id" :value="r.rider_id" :disabled="!canCarry(r, o.total_kg)">
-                                    {{ r.name }} ({{ (r.available_capacity_kilo ?? 0) }}kg)
+                                <option
+                                    v-for="r in riders"
+                                    :key="r.rider_id"
+                                    :value="r.rider_id"
+                                    :disabled="!canCarry(r, o.total_kg)"
+                                >
+                                    {{ r.name || ('Rider #' + r.rider_id) }} ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }})
                                 </option>
                             </select>
                             <Button

@@ -33,6 +33,8 @@ Route::apiResource('stocks', App\Http\Controllers\Api\Stock\StockController::cla
 //requires user to login first, to not access any data without authentication
 Route::middleware(['auth:sanctum'])->group(function () {
     // Define your authenticated routes here
+
+    
     Route::get('/user', function (Request $request) {
         return $request->user();
     });

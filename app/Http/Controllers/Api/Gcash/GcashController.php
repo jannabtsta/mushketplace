@@ -35,7 +35,7 @@ class GcashController extends Controller
         ]);
 
         $file = $request->file('qr');
-        $path = $file->store('gcash_qr', 'public');
+        $path = $file->store('public/gcash_qr', 'public');
 
         $setting = Setting::first();
         if (!$setting) {
@@ -46,7 +46,7 @@ class GcashController extends Controller
         $setting->gcash_qr = $path;
         $setting->save();
 
-        return response()->json(['success' => true, 'path' => $path, 'url' => asset('storage/' . $path)], 200);
+        return response()->json(['success' => true, 'path' => $path, 'url' => asset('storage/public/' . $path)], 200);
     }
 
     /**
@@ -278,7 +278,7 @@ class GcashController extends Controller
         }
 
         $file = $request->file('qr');
-        $path = $file->store('gcash_request_qr', 'public');
+        $path = $file->store('public/gcash_request_qr', 'public');
         $gr->attachment = $path;
         $gr->status = 'sent';
         $gr->save();

@@ -5,9 +5,7 @@ import { PrimeVueResolver } from '@primevue/auto-import-resolver';
 import Components from 'unplugin-vue-components/vite';
 
 export default defineConfig({
-    optimizeDeps: {
-        noDiscovery: true
-    },
+  
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
@@ -29,5 +27,11 @@ export default defineConfig({
         alias: {
             '@': '/resources/js'
         }
-    }
+    },
+    optimizeDeps: {
+        noDiscovery: true,
+        exclude: [''],
+        include: ['crypto-js'],
+        entries: ['./resources/js/**/*.vue']
+    },
 });

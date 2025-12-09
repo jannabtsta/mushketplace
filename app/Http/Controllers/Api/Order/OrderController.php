@@ -185,13 +185,6 @@ class OrderController extends Controller
                         : asset($o->proof_of_payment_path);
                 }
 
-                // NEW: normalize qr_code_url to an absolute URL for client use
-                if (isset($o->qr_code_url) && $o->qr_code_url) {
-                    $o->qr_code_url = str_starts_with($o->qr_code_url, 'http')
-                        ? $o->qr_code_url
-                        : asset($o->qr_code_url);
-                }
-
                 // NORMALIZE: ensure payment_expiry is ISO-8601 (browser-friendly) in PH time
                 if (isset($o->payment_expiry) && $o->payment_expiry) {
                     try {
@@ -432,19 +425,18 @@ class OrderController extends Controller
         if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
             $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
         }
-        // NEW: normalize qr_code_url to absolute URL
-        if (isset($order->qr_code_url) && $order->qr_code_url) {
-            $order->qr_code_url = str_starts_with($order->qr_code_url, 'http')
-                ? $order->qr_code_url
-                : asset($order->qr_code_url);
-        }
         // NEW: make proof_of_payment_path absolute for single-order response as well
         if (isset($order->proof_of_payment_path) && $order->proof_of_payment_path) {
             $order->proof_of_payment_path = str_starts_with($order->proof_of_payment_path, 'http')
                 ? $order->proof_of_payment_path
                 : asset($order->proof_of_payment_path);
         }
-        
+        if (isset($order->refund_evidence) && is_string($order->refund_evidence)) {
+            $decoded = json_decode($order->refund_evidence, true);
+            $order->refund_evidence = is_array($decoded)
+                ? array_map(fn($p) => str_starts_with($p,'http') ? $p : asset($p), $decoded)
+                : [];
+        }
         // NORMALIZE: payment_expiry to ISO-8601 (browser-friendly)
         if (isset($order->payment_expiry) && $order->payment_expiry) {
             try {
@@ -504,10 +496,9 @@ class OrderController extends Controller
         $storedPaths = [];
         foreach ($files as $file) {
             if (!$file) continue;
-            // Store in public disk directly (storage/app/public/order_proofs/)
-            $path = $file->store('order_proofs', 'public');
-            // Return path relative to storage/ for asset() helper: storage/order_proofs/filename
-            $storedPaths[] = 'storage/' . $path;
+            $path = $file->store('public/order_proofs', 'public');
+            $publicPath = str_replace('public/', 'storage/public/', $path);
+            $storedPaths[] = $publicPath;
         }
 
         $primary = $storedPaths[0] ?? null;
@@ -528,8 +519,8 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => 'Proof(s) uploaded successfully',
-            'path' => $primary ? asset($primary) : null,
-            'paths' => array_map(fn($p) => asset($p), $storedPaths),
+            'path' => $primary,
+            'paths' => $storedPaths,
             'reference' => $request->input('reference')
         ], 200);
     }
@@ -969,10 +960,9 @@ class OrderController extends Controller
         $storedPaths = [];
         foreach ($files as $f) {
             if (!$f) continue;
-            // CHANGED: store in public disk
-            $path = $f->store('delivery_proofs', 'public');
-            // CHANGED: return path with storage/ prefix for asset()
-            $storedPaths[] = 'storage/' . $path;
+            $path = $f->store('public/delivery_proofs');
+            $publicPath = str_replace('public/', 'storage/', $path);
+            $storedPaths[] = $publicPath;
         }
 
         $primary = $storedPaths[0] ?? null;
@@ -1390,134 +1380,5 @@ class OrderController extends Controller
         }
         $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
         return round(min(max($fee, 0), self::MAX_DELIVERY_FEE), 2);
-    }
-
-    /**
-     * Admin: upload QR code for a GCash order and start payment expiry countdown.
-     * POST /api/gcash/requests/{id}/upload
-     * Files: qr (single image)
-     */
-    public function uploadQrCode(Request $request, $id)
-    {
-        $user = $request->user();
-        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-
-        $request->validate([
-            'qr' => 'required|file|mimes:jpg,jpeg,png,gif|max:2048',
-        ]);
-
-        $order = DB::table('orders')->where('id', (int)$id)->first();
-        if (!$order) {
-            return response()->json(['message' => 'Order not found'], 404);
-        }
-
-        // Store QR code in public disk
-        $file = $request->file('qr');
-        $path = $file->store('qr_codes', 'public');
-        $qrUrl = asset('storage/' . $path);
-
-        // Set payment expiry to 15 minutes from now
-        $expiry = Carbon::now()->addMinutes(15);
-
-        DB::table('orders')->where('id', $order->id)->update([
-            'qr_code_url' => $qrUrl,
-            'payment_expiry' => $expiry,
-            'updated_at' => Carbon::now(),
-        ]);
-
-        return response()->json([
-            'message' => 'QR code uploaded and payment expiry started',
-            'qr_code_url' => $qrUrl,
-            'payment_expiry' => $expiry->setTimezone('Asia/Manila')->toIso8601String()
-        ], 200);
-    }
-
-    /**
-     * Admin: verify uploaded proof and mark order as paid.
-     * POST /api/gcash/orders/{id}/verify
-     */
-    public function verifyPaymentProof(Request $request, $id)
-    {
-        $user = $request->user();
-        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-
-        $order = DB::table('orders')->where('id', (int)$id)->first();
-        if (!$order) {
-            return response()->json(['message' => 'Order not found'], 404);
-        }
-
-        if (($order->status ?? '') !== 'awaiting_verification') {
-            return response()->json(['message' => 'Order must be in awaiting_verification status'], 422);
-        }
-
-        // Clear payment_expiry since payment was verified
-        DB::table('orders')->where('id', $order->id)->update([
-            'status' => 'paid',
-            'payment_expiry' => null,
-            'updated_at' => Carbon::now(),
-        ]);
-
-        return response()->json([
-            'message' => 'Payment verified and order marked as paid',
-            'status' => 'paid'
-        ], 200);
-    }
-
-    /**
-     * Admin: list all GCash requests (both requests and awaiting_verification orders).
-     * GET /api/gcash/requests
-     */
-    public function listGcashRequests(Request $request)
-    {
-        $user = $request->user();
-        if (!$user || !in_array(($user->role ?? ''), ['admin','superadmin'])) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-
-        // Get orders awaiting verification (type = 'order')
-        $orders = DB::table('orders as o')
-            ->leftJoin('users as u', 'u.id', '=', 'o.consumer_id')
-            ->where('o.status', 'awaiting_verification')
-            ->where('o.payment_method', 'gcash')
-            ->select(
-                DB::raw("'order' as type"),
-                'o.id',
-                'o.id as order_id',
-                'o.status',
-                'o.total_amount',
-                'o.delivery_charge',
-                'o.items',
-                'o.proof_of_payment_path as attachment',
-                'o.proof_reference',
-                'o.quality_fee',
-                'o.quality_fee_applies',
-                'u.email',
-                'u.name as consumer_name',
-                'o.delivery_address',
-                'o.created_at as order_created_at',
-                'o.created_at',
-                'o.payment_method'
-            )
-            ->get();
-
-        // Normalize paths for orders
-        $orders = $orders->map(function ($o) {
-            if ($o->attachment && !str_starts_with($o->attachment, 'http')) {
-                $o->attachment = str_starts_with($o->attachment, 'storage/')
-                    ? asset($o->attachment)
-                    : asset('storage/' . $o->attachment);
-            }
-            // Decode items
-            if (isset($o->items) && is_string($o->items)) {
-                $o->items = json_decode($o->items, true) ?? [];
-            }
-            return $o;
-        });
-
-        return response()->json($orders, 200);
     }
 }

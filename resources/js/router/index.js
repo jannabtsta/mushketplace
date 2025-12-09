@@ -133,6 +133,12 @@ const router = createRouter({
                     name: 'managePeople',
                     component: () => import('@/views/admin/AdminPeople.vue'),
                     meta: { requiresAdmin: true }
+                },
+                  {
+                    path: '/userprofile',
+                    name: 'userprofile',
+                    component: () => import('@/views/UserProfile.vue'),
+                  
                 }
             ]
         },

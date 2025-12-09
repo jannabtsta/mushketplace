@@ -22,7 +22,7 @@ class ItemMasterController extends Controller
         // Add image URL for each item
         foreach ($items as $item) {
             $item->variant_image_url = $item->variant_image_path
-                ? asset(str_replace('public/', 'storage/', $item->variant_image_path))
+                ? asset(str_replace('public/', 'storage/public/', $item->variant_image_path))
                 : null;
         }
         return response()->json($items, 200);
@@ -58,7 +58,7 @@ class ItemMasterController extends Controller
         // Handle image upload
         if ($request->hasFile('variant_image')) {
             $file = $request->file('variant_image');
-            $path = $file->store('public/item_variants');
+            $path = $file->store('public/item_variants', 'public');
             $input['variant_image_path'] = $path;
         }
 

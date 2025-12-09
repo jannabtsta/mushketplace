@@ -277,12 +277,6 @@ const grandTotal = (o) => {
 const openInvoice = (o) => { invoiceOrder.value = o; showInvoice.value = true; };
 const closeInvoice = () => { showInvoice.value = false; invoiceOrder.value = null; };
 
-// NEW: open Floating Chat for this order (rider channel inferred in FloatingChat)
-const openChat = (o) => {
-  if (!o?.id) return;
-  window.dispatchEvent(new CustomEvent('open-chat', { detail: { orderId: o.id } }));
-};
-
 // NEW: Status descriptions
 const getStatusDescription = (status) => {
     const s = (status || '').toLowerCase();
@@ -340,14 +334,7 @@ const showStatusInfo = (status) => {
               class="px-2 py-1 text-xs border rounded"
               @click="openInvoice(o)"
             >View Invoice</button>
-            <!-- NEW: Chat Button -->
-            <button
-              class="px-2 py-1 rounded border text-xs bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-1"
-              @click="openChat(o)"
-            >
-              <i class="pi pi-comments text-[10px]"></i>
-              Chat
-            </button>
+
             <div class="flex items-center gap-1">
                 <span
                   class="px-2 py-1 text-xs rounded-full text-white"

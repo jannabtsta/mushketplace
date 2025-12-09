@@ -14,9 +14,10 @@ return new class extends Migration
         Schema::create('item_masters', function (Blueprint $table) {
             $table->id();
             $table->string('name')->nullable();
-            $table->string('variant')->nullable(); // ADDED: variant column
+            $table->string('variant')->nullable();
             $table->decimal('farmer_price', 18, 6)->default(0);
             $table->decimal('selling_price', 18, 6)->default(0);
+            $table->string('variant_image_path')->nullable(); // NEW: image path column
             $table->timestamps();
         });
     }

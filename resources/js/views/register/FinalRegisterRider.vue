@@ -26,8 +26,7 @@ const vehicleTypes = [
   { label: 'Sedan', value: 'sedan' },
   { label: 'SUV', value: 'suv' },
   { label: 'Van', value: 'van' },
-  { label: 'Pickup Truck', value: 'pickup_truck' },
-  { label: 'Light Truck', value: 'light_truck' }
+ 
 ];
 
 // NEW: common vehicle colors
@@ -41,15 +40,17 @@ const vehicleColors = [
   { label: 'Green', value: 'Green' },
   { label: 'Yellow', value: 'Yellow' },
   { label: 'Brown', value: 'Brown' },
+  { label: 'Orange', value: 'Orange' },
   { label: 'Beige', value: 'Beige' }
 ];
 
 // NEW: fixed capacity per vehicle type (kg)
 const capacityMap = {
   motorcycle: 10, // CHANGED: Motorcycle capacity set to 10kg
-  sedan: 200,
-  suv: 300,
-  pickup_truck: 600
+  sedan: 100,
+  suv: 250,
+  suv: 400,
+  
 };
 
 // NEW: license plate formatting/validation

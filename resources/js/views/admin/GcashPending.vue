@@ -153,6 +153,16 @@ const printInvoice = () => window.print();
     <h2 class="text-2xl font-bold mb-4">Pending GCash Requests</h2>
     <div v-if="loading">Loading…</div>
 
+    <!-- LOW STOCK WARNING -->
+    <div v-if="requests.some(r => totalKgFromItems(r) < 5)" class="mb-4">
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
+        <span class="font-bold">Low Stock Alert:</span>
+        <span v-for="r in requests.filter(r => totalKgFromItems(r) < 5)" :key="r.id">
+          Request #{{ r.id }}: {{ totalKgFromItems(r).toFixed(3) }} kg (below minimum 5kg)
+        </span>
+      </div>
+    </div>
+
     <div class="overflow-x-auto">
       <table class="min-w-[60rem] w-full table-fixed text-sm">
         <thead>

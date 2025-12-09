@@ -472,21 +472,31 @@ const router = useRouter();
     </div>
 
 <!-- PRODUCT GRID -->
+ <!-- Only show items with stock >= 5kg -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
   <div
-    v-for="item in items"
+    v-for="item in items.filter(i => Number(i.stock || 0) >= 5)"  
     :key="item.id"
     class="p-5 rounded-2xl border border-gray-100 shadow-sm bg-white hover:shadow-lg transition-all"
   >
+    <div class="flex justify-center mb-2">
+      <img
+        v-if="item.variant_image_path"
+        :src="item.variant_image_path.startsWith('storage/')
+          ? '/' + item.variant_image_path
+          : item.variant_image_path"
+        alt="Variant Image"
+        class="w-16 h-16 object-cover rounded"
+      />
+      <span v-else class="text-xs text-gray-400">No image</span>
+    </div>
     <h2 class="text-xl font-semibold text-gray-800 mb-1">{{ item.name }}</h2>
     <p class="text-sm text-gray-500">{{ item.desc }}</p>
-
     <p class="mt-3 text-lg font-bold text-orange-600">
       ₱{{ item.price }}
       <span class="text-sm text-gray-500">/ kg</span>
     </p>
     <p class="text-xs text-gray-500 mt-1">{{ item.stock }}kg available</p>
-
     <button
       @click="addToCart(item)"
       :disabled="Number(item.stock||0) < 5"
@@ -829,11 +839,18 @@ const router = useRouter();
     >×</button>
   </div>
   <p class="text-xs text-gray-700 mt-2 leading-relaxed">
+    <button
+      @click="dismissPaymentReminder"
+      class="text-gray-500 hover:text-gray-800 text-lg leading-none"
+      aria-label="Dismiss"
+    >×</button>  </p>
+
+  <p class="text-xs text-gray-700 mt-2 leading-relaxed">
     After receiving the QR code in your email, you have
     <span class="font-semibold text-orange-600">15 minutes</span>
     to upload your proof of payment and its reference code.
-  </p>
-</div>
+  </p>  </div>
+
 
 
 </template>

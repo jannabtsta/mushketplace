@@ -13,13 +13,10 @@ return new class extends Migration
     {
         Schema::create('admins', function (Blueprint $table) {
             $table->id('admin_id');
-            
-
             $table->string('username');
             $table->string('role_level')->nullable(); // e.g. superadmin, staff
+            $table->json('permissions')->nullable(); // ADDED: permissions column
             $table->timestamps();
-
-
         });
     }
 

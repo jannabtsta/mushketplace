@@ -160,6 +160,16 @@ const confirmDelete = async () => {
   <div class="p-8">
     <h1 class="text-3xl font-bold mb-6">Admin Dashboard</h1>
 
+    <!-- LOW STOCK WARNING -->
+    <div v-if="totals.some(t => Number(t.total_qty) < 5)" class="mb-4">
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded flex flex-col gap-1">
+        <span class="font-bold">Low Stock Alert:</span>
+        <span v-for="t in totals.filter(t => Number(t.total_qty) < 5)" :key="t.item_id">
+          {{ t.item_name || t.item_variant || '—' }}: {{ Number(t.total_qty).toFixed(3) }} kg left (below minimum 5kg)
+        </span>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
       <div v-for="c in cards" :key="c.route" class="cursor-pointer transform transition hover:scale-105" @click="go(c.route)">
         <div :class="`${c.color} text-white rounded-xl p-6 shadow-lg animate-fade-in-up`">
@@ -187,6 +197,7 @@ const confirmDelete = async () => {
             <th class="p-3 text-left">ID</th>
             <th class="p-3 text-left">Item</th>
             <th class="p-3 text-left">Variant</th>
+            <th class="p-3 text-left">Image</th> <!-- NEW: Image column -->
             <th class="p-3 text-left">Qty (kg)</th>
             <th class="p-3 text-left">Total Sales (₱)</th>
             <th class="p-3 text-left">Farmer</th>
@@ -199,6 +210,23 @@ const confirmDelete = async () => {
             <td class="p-3">{{ h.id }}</td>
             <td class="p-3">{{ h.item_master?.name || h.itemMaster?.name || '—' }}</td>
             <td class="p-3">{{ h.item_master?.variant || h.itemMaster?.variant || '—' }}</td>
+            <td class="p-3">
+              <img
+                v-if="h.item_master?.variant_image_path || h.itemMaster?.variant_image_path"
+                :src="h.item_master?.variant_image_path
+                  ? h.item_master?.variant_image_path.startsWith('storage/')
+                    ? `/${h.item_master.variant_image_path}`
+                    : h.item_master.variant_image_path
+                  : h.itemMaster?.variant_image_path
+                    ? h.itemMaster.variant_image_path.startsWith('storage/')
+                      ? `/${h.itemMaster.variant_image_path}`
+                      : h.itemMaster.variant_image_path
+                    : ''"
+                alt="Variant Image"
+                class="w-12 h-12 object-cover rounded"
+              />
+              <span v-else class="text-xs text-gray-400">No image</span>
+            </td>
             <td class="p-3">{{ Number(h.qty).toFixed(3) }}</td>
             <td class="p-3">₱{{ Number(h.total_sales).toFixed(2) }}</td>
             <td class="p-3">{{ h.farmer?.business_name || h.farmer_id || '—' }}</td>
@@ -209,7 +237,7 @@ const confirmDelete = async () => {
             </td>
           </tr>
           <tr v-if="history.length === 0">
-            <td class="p-3" colspan="8">No history found.</td>
+            <td class="p-3" colspan="9">No history found.</td>
           </tr>
         </tbody>
       </table>

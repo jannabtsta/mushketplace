@@ -28,11 +28,29 @@ class CreateOrdersTable extends Migration
             $table->decimal('delivery_charge', 12, 2)->default(0);
             $table->string('status', 50)->default('pending'); // pending, awaiting_payment, paid, assigned, delivered, cancelled, etc.
 
-            // NEW: notes from consumer
+            // ADDED: notes and instructions
             $table->string('note_to_seller', 255)->nullable();
             $table->string('delivery_instructions', 255)->nullable();
 
-            // choose JSON for DBs that support it, otherwise fallback to text
+            // ADDED: delivery_address
+            $table->text('delivery_address')->nullable();
+
+            // ADDED: quality_fee and flag
+            $table->decimal('quality_fee', 10, 2)->nullable();
+            $table->boolean('quality_fee_applies')->default(false);
+
+            // ADDED: rating, feedback_comment, feedback_images
+            $table->unsignedTinyInteger('rating')->nullable();
+            $table->text('feedback_comment')->nullable();
+            // Use JSON for feedback_images if supported, else text
+            $driver = DB::getDriverName();
+            if (in_array($driver, ['mysql', 'pgsql'])) {
+                $table->json('feedback_images')->nullable();
+            } else {
+                $table->text('feedback_images')->nullable();
+            }
+
+            // ADDED: items as JSON or text
             $driver = DB::getDriverName();
             if (in_array($driver, ['mysql', 'pgsql'])) {
                 $table->json('items')->nullable();
@@ -40,15 +58,26 @@ class CreateOrdersTable extends Migration
                 $table->text('items')->nullable();
             }
 
-            // optional fields used by GCASH flow / admin
+            // ADDED: GCASH/payment fields
             $table->string('qr_code_url')->nullable();
             $table->timestamp('payment_expiry')->nullable();
             $table->string('proof_of_payment_path')->nullable();
 
-            // REFUND FIELDS
+            // ADDED: proof_reference
+            $table->string('proof_reference')->nullable();
+
+            // ADDED: proof_of_delivery_path, proof_of_delivery_uploaded_at, proof_of_delivery_paths
+            $table->string('proof_of_delivery_path')->nullable();
+            $table->timestamp('proof_of_delivery_uploaded_at')->nullable();
+            if (in_array($driver, ['mysql', 'pgsql'])) {
+                $table->json('proof_of_delivery_paths')->nullable();
+            } else {
+                $table->text('proof_of_delivery_paths')->nullable();
+            }
+
+            // ADDED: refund fields
             $table->string('refund_status', 50)->nullable(); // pending, approved, denied
             $table->text('refund_reason')->nullable();
-            // evidence list (filenames); use text for broad compatibility
             $table->text('refund_evidence')->nullable(); // JSON array of stored paths
 
             $table->timestamps();

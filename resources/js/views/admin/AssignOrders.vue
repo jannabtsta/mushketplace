@@ -87,6 +87,15 @@ const assign = async (order) => {
     <div v-else-if="orders.length === 0" class="text-gray-600">No orders to assign.</div>
 
     <div v-else class="overflow-x-auto">
+      <!-- LOW STOCK WARNING -->
+      <div v-if="orders.some(o => Number(o.total_kg) < 5)" class="mb-4">
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
+          <span class="font-bold">Low Stock Alert:</span>
+          <span v-for="o in orders.filter(o => Number(o.total_kg) < 5)" :key="o.id">
+            Order #{{ o.id }}: {{ o.total_kg }} kg (below minimum 5kg)
+          </span>
+        </div>
+      </div>
       <table class="min-w-[60rem] w-full table-fixed text-sm">
         <thead>
           <tr class="bg-gray-50">

@@ -11,7 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        //
+        Schema::table('item_masters', function (Blueprint $table) {
+            $table->string('variant_image_path')->nullable()->after('selling_price');
+        });
     }
 
     /**
@@ -19,6 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        //
+        Schema::table('item_masters', function (Blueprint $table) {
+            $table->dropColumn('variant_image_path');
+        });
     }
 };

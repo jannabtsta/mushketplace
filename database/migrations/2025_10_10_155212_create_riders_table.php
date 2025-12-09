@@ -13,18 +13,16 @@ return new class extends Migration
     {
         Schema::create('riders', function (Blueprint $table) {
             $table->id('rider_id');
-           $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
+            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
 
             $table->string('vehicle_type')->nullable();
+            $table->decimal('vehicle_capacity_kilo', 12, 3)->nullable();
             $table->string('vehicle_model')->nullable();
             $table->string('vehicle_color')->nullable();
             $table->string('license_no')->nullable();
             $table->tinyInteger('status')->default(0); // 0 = pending, 1 = active
-             $table->string('ref_code')->nullable();
+            $table->string('ref_code')->nullable();
             $table->timestamps();
-
-          
-
         });
     }
 

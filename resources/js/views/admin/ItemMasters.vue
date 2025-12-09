@@ -24,6 +24,7 @@ const itemToEdit = ref(null);
 const itemToDelete = ref(null);
 const editForm = ref({ id: null, name: '', variant: '', farmer_price: '0', selling_price: '0' });
 const saving = ref(false);
+const imageFile = ref(null); // NEW: image file state
 
 const loadItems = async () => {
   try {
@@ -44,27 +45,33 @@ const loadItems = async () => {
 
 onMounted(loadItems);
 
+const onImageChange = (e) => {
+  const files = e.target.files;
+  if (files && files[0]) imageFile.value = files[0];
+};
+
 const createItem = async () => {
   try {
     loading.value = true;
-    const payload = {
-      // REMOVED name (auto-generated in backend)
-      variant: variant.value,
-      farmer_price: farmer_price.value,
-      selling_price: selling_price.value,
-    };
+    const payload = new FormData();
+    payload.append('variant', variant.value);
+    payload.append('farmer_price', farmer_price.value);
+    payload.append('selling_price', selling_price.value);
+    if (imageFile.value) payload.append('variant_image', imageFile.value);
+
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    console.log('Sending payload:', payload); // DEBUG
-    const res = await axios.post('http://127.0.0.1:8000/api/item-masters', payload);
-    console.log('Response:', res.data); // DEBUG
-    
+    const res = await axios.post('http://127.0.0.1:8000/api/item-masters', payload, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+
     toast.add({ severity: 'success', summary: 'Created', detail: 'Item master created', life: 3000 });
     variant.value = '';
     farmer_price.value = '0';
     selling_price.value = '0';
+    imageFile.value = null;
     await loadItems();
   } catch (err) {
     console.error('Full error:', err); // DEBUG
@@ -181,6 +188,13 @@ const filteredItems = computed(() => {
           <label class="font-medium">Selling Price <span class="text-red-500">*</span></label>
           <input v-model="selling_price" type="number" class="p-2 border rounded w-full" required />
         </div>
+        <div>
+          <label class="font-medium">Variant Image</label>
+          <input type="file" accept="image/*" @change="onImageChange" class="p-2 border rounded w-full" />
+          <div v-if="imageFile" class="mt-2 text-xs text-gray-600">
+            Selected: {{ imageFile.name }}
+          </div>
+        </div>
       </div>
       <button @click="createItem" :disabled="loading" class="bg-blue-600 text-white p-2 rounded mt-2">
         {{ loading ? 'Saving...' : 'Create' }}
@@ -204,6 +218,7 @@ const filteredItems = computed(() => {
           <th class="p-2 text-left">Variant</th>
           <th class="p-2 text-left">Farmer Price</th>
           <th class="p-2 text-left">Selling Price</th>
+          <th class="p-2 text-left">Image</th> <!-- NEW: Image column -->
           <th class="p-2 text-left">Actions</th>
         </tr>
       </thead>
@@ -214,13 +229,17 @@ const filteredItems = computed(() => {
           <td class="p-2">{{ it.variant }}</td>
           <td class="p-2">{{ it.farmer_price }}</td>
           <td class="p-2">{{ it.selling_price }}</td>
+          <td class="p-2">
+            <img v-if="it.variant_image_url" :src="it.variant_image_url" alt="Variant Image" class="w-12 h-12 object-cover rounded" />
+            <span v-else class="text-xs text-gray-400">No image</span>
+          </td>
           <td class="p-2 flex gap-2">
               <button @click="openEdit(it)" class="px-3 py-1 text-sm bg-yellow-500 text-white rounded hover:bg-yellow-600">Edit</button>
               <button @click="openDelete(it)" class="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700">Delete</button>
           </td>
         </tr>
         <tr v-if="filteredItems.length === 0">
-          <td colspan="6" class="p-4 text-center text-gray-500">No matches found</td>
+          <td colspan="7" class="p-4 text-center text-gray-500">No matches found</td>
         </tr>
       </tbody>
     </table>

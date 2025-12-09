@@ -122,7 +122,7 @@ const payWithGcashRequest = async () => {
 
     <!-- PRODUCT CARDS -->
     <div class="grid grid-cols-3 gap-6">
-      <div v-for="product in products" :key="product.name" class="p-4 rounded-lg shadow-md bg-white">
+      <div v-for="product in products.filter(p => p.stock >= 5)" :key="product.name" class="p-4 rounded-lg shadow-md bg-white">
         <h2 class="text-lg font-semibold">{{ product.name }}</h2>
         <p class="text-sm text-gray-600">{{ product.desc }}</p>
         <p class="mt-2 font-bold">₱{{ product.price }} <span class="text-sm text-gray-500">per kilogram</span></p>

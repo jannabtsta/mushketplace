@@ -18,7 +18,14 @@ class ItemMasterController extends Controller
 
     public function index()
     {
-        return response()->json($this->repo->index(), 200);
+        $items = $this->repo->index();
+        // Add image URL for each item
+        foreach ($items as $item) {
+            $item->variant_image_url = $item->variant_image_path
+                ? asset(str_replace('public/', 'storage/', $item->variant_image_path))
+                : null;
+        }
+        return response()->json($items, 200);
     }
 
     public function show($id)
@@ -28,30 +35,32 @@ class ItemMasterController extends Controller
     
     public function store(Request $request)
     {
-        //variable to get the data without repeating the code
         $data = $request->all();
 
         // Capitalize first letter
         if (!empty($data['name']) && is_string($data['name'])) $data['name'] = ucfirst($data['name']);
         if (!empty($data['variant']) && is_string($data['variant'])) $data['variant'] = ucfirst($data['variant']);
 
-        \Log::info('ItemMaster store request:', $data); // DEBUG
-
         //validation of the data
         $validator = Validator::make($data, [
-            'name' => 'nullable|string|max:255',            // CHANGED: now nullable
-            'variant' => 'required|string|max:255',         // CHANGED: now required
+            'name' => 'nullable|string|max:255',
+            'variant' => 'required|string|max:255',
             'farmer_price' => 'required|numeric',
             'selling_price' => 'nullable|numeric',
+            'variant_image' => 'nullable|image|max:4096', // NEW: image validation
         ]);
         if ($validator->fails()) {
-            \Log::error('Validation failed:', $validator->errors()->toArray()); // DEBUG
             return response()->json(['errors' => $validator->errors()], 422);
         }
-        //to filter what the system will get only
+
         $input = Arr::only($data, ['name', 'variant', 'farmer_price', 'selling_price']);
-        
-        \Log::info('Filtered input:', $input); // DEBUG
+
+        // Handle image upload
+        if ($request->hasFile('variant_image')) {
+            $file = $request->file('variant_image');
+            $path = $file->store('public/item_variants');
+            $input['variant_image_path'] = $path;
+        }
 
         try {
             $created = $this->repo->store($input);
@@ -60,10 +69,12 @@ class ItemMasterController extends Controller
                 $created->name = $created->variant . ' - ' . $created->id;
                 $created->save();
             }
-            \Log::info('Created item:', (array)$created); // DEBUG
+            // Add image URL to response
+            $created->variant_image_url = $created->variant_image_path
+                ? asset(str_replace('public/', 'storage/', $created->variant_image_path))
+                : null;
             return response()->json($created, 201);
         } catch (\Exception $e) {
-            \Log::error('Store failed:', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]); // DEBUG
             return response()->json(['message' => 'Failed to create item', 'error' => $e->getMessage()], 500);
         }
     }

@@ -102,6 +102,13 @@ const addStock = async () => {
     <Toast position="top-right" /> <!-- NEW: Toast target for this view -->
     <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Add Stock</h2>
 
+    <!-- LOW STOCK WARNING -->
+    <div v-if="selectedItem && Number(selectedItem.stock || 0) < 5" class="mb-4">
+      <div class="bg-red-150 border border-red-400 text-red-700 px-5 py-2 rounded">
+        Warning: Stock for <strong>{{ selectedItem.name }}</strong> is low ({{ Number(selectedItem.stock || 0).toFixed(3) }} kg left).
+      </div>
+    </div>
+
     <div class="space-y-4">
       <div>
         <label class="block text-gray-700 font-medium mb-2">Item Variant <span class="text-red-500">*</span></label>

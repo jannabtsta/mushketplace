@@ -16,6 +16,8 @@ return new class extends Migration
             $table->foreignId('order_id')->constrained('orders')->onDelete('cascade');
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
             $table->text('message');
+            $table->string('channel', 20)->nullable()->default('consumer');
+            $table->index(['order_id', 'channel'], 'chat_order_channel_idx');
             $table->timestamps();
         });
     }

@@ -22,6 +22,7 @@ return new class extends Migration
             $table->decimal('min_qty', 18, 6)->default(0);
             $table->decimal('max_qty', 18, 6)->default(0);
             $table->tinyInteger('status')->default(0);
+            $table->string('gcash_qr')->nullable(); // FIXED: removed ->after('status')
             $table->timestamps();
         });
 

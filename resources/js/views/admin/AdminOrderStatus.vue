@@ -368,6 +368,16 @@ const telHref = (num) => {
                 </button>
             </div>
 
+            <!-- NEW: Low Stock Alert for orders -->
+            <div v-if="activeTab === 'active' && (displayedOrders || []).some(o => Number(o.total_kg) < 5)" class="mb-4">
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
+                    <span class="font-bold">Low Stock Alert:</span>
+                    <span v-for="o in displayedOrders.filter(o => Number(o.total_kg) < 5)" :key="o.id">
+                        Order #{{ o.id }}: {{ Number(o.total_kg).toFixed(3) }} kg (below minimum 5kg)
+                    </span>
+                </div>
+            </div>
+
             <!-- REPLACED: DataTable -> compact cards -->
             <!-- Empty -->
             <div v-if="(displayedOrders || []).length === 0" class="text-center py-8 text-gray-500">

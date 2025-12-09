@@ -24,6 +24,9 @@ const activeChatAudience = ref('consumer'); // 'consumer' | 'rider
 const messages = ref([]);
 const newMessage = ref('');
 
+// NEW: rider role guard
+const isRider = computed(() => String(currentUserRole.value || '').toLowerCase() === 'rider');
+
 // NEW: derive login state from token or user payload
 const isLoggedIn = computed(() => {
   const hasToken = !!localStorage.getItem('token');
@@ -53,7 +56,7 @@ const isAdmin = computed(() => ['admin','superadmin'].includes((currentUserRole.
 const fetchOrdersForChat = async (channelOverride = null) => {
   try {
     setAuthHeader();
-    const ch = channelOverride || getChannelParam();
+    const ch = (isAdmin.value ? 'consumer' : (channelOverride || getChannelParam()));
     const params = { channel: ch };
     const res = await axios.get('http://127.0.0.1:8000/api/chat/conversations', { params });
     // Only keep orders that actually belong to the requested channel audience (extra safety client-side)
@@ -215,7 +218,7 @@ onUnmounted(() => {
 // NEW: resolve channel based on role/tab (hint for backend)
 const getChannelParam = () => {
   const role = (currentUserRole.value || '').toLowerCase();
-  if (role === 'admin' || role === 'superadmin') return activeChatAudience.value; // 'consumer' | 'rider'
+  if (role === 'admin' || role === 'superadmin') return 'consumer';
   if (role === 'rider') return 'rider';
   return 'consumer';
 };
@@ -223,6 +226,10 @@ const getChannelParam = () => {
 // NEW: when admin switches audience tab, refresh list and current messages
 watch(activeChatAudience, async () => {
   if (isAdmin.value) {
+    activeChatAudience.value = 'consumer';
+    await fetchOrdersForChat('consumer');
+    if (internalOrderId.value) fetchMessages();
+  } else {
     await fetchOrdersForChat(activeChatAudience.value);
     if (internalOrderId.value) fetchMessages();
   }
@@ -232,12 +239,13 @@ watch(activeChatAudience, async () => {
 watch(currentUserRole, (role) => {
   const r = String(role || '').toLowerCase();
   if (r === 'rider') activeChatAudience.value = 'rider';
+  else if (r === 'admin' || r === 'superadmin') activeChatAudience.value = 'consumer';
 }, { immediate: true });
 
-// Helper: audience label to show in badge
+// NEW: audience label fixed to Consumer for admin
 const audienceLabel = computed(() => {
   const role = (currentUserRole.value || '').toLowerCase();
-  if (role === 'admin' || role === 'superadmin') return activeChatAudience.value === 'rider' ? 'Rider' : 'Consumer';
+  if (role === 'admin' || role === 'superadmin') return 'Consumer';
   if (role === 'rider') return 'Rider';
   return 'Consumer';
 });
@@ -247,9 +255,9 @@ const showAudienceTag = ref(true);
 </script>
 
 <template>
-  <!-- Chat Window -->
+  <!-- Chat Window (hidden for riders) -->
   <div 
-    v-if="isOpen && isLoggedIn" 
+    v-if="isOpen && isLoggedIn && !isRider" 
     class="fixed bg-white shadow-2xl rounded-lg overflow-hidden flex flex-col border border-gray-200"
     style="bottom: 6rem; right: 2rem; width: 600px; height: 70vh; max-width: 90vw; max-height: 80vh; z-index: 9999;"
   >
@@ -268,25 +276,15 @@ const showAudienceTag = ref(true);
     <div class="flex flex-1 overflow-hidden bg-gray-50">
       <!-- Left: Conversations -->
       <div class="w-1/3 border-r flex flex-col bg-white">
-        <!-- NEW: Admin audience tabs -->
+        <!-- REMOVED: Admin audience tabs (only Consumer Chats remain) -->
+        <!--
         <div v-if="['admin','superadmin'].includes(currentUserRole)" class="px-3 pt-2 bg-white border-b">
           <div class="flex gap-2">
-            <button
-              class="px-2 py-1 text-xs rounded"
-              :class="activeChatAudience==='consumer' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'"
-              @click="activeChatAudience='consumer'"
-            >
-              Consumer Chats
-            </button>
-            <button
-              class="px-2 py-1 text-xs rounded"
-              :class="activeChatAudience==='rider' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'"
-              @click="activeChatAudience='rider'"
-            >
-              Rider Chats
-            </button>
+            <button ...>Consumer Chats</button>
+            <button ...>Rider Chats</button>
           </div>
         </div>
+        -->
 
         <div class="px-3 py-2 border-b text-sm font-semibold bg-gray-50 text-gray-700">
           Conversations
@@ -311,12 +309,12 @@ const showAudienceTag = ref(true);
                   {{ audienceLabel }}
                 </span>
               </div>
-              <!-- CHANGED: show rider name in Rider Chats, consumer name in Consumer Chats -->
+              <!-- CHANGED: show only consumer name for admin -->
               <div
                 v-if="['admin','superadmin'].includes(currentUserRole)"
                 class="text-xs text-gray-600 truncate"
               >
-                {{ activeChatAudience === 'rider' ? (o.rider_name || o.rider?.name || '—') : (o.consumer_name || o.consumer?.name || '—') }}
+                {{ o.consumer_name || o.consumer?.name || '—' }}
               </div>
               <div class="text-xs text-gray-500 truncate mt-1">
                 <span v-if="o.refund_status" :class="{'text-green-600': o.refund_status==='approved', 'text-red-600': o.refund_status==='denied'}">
@@ -392,9 +390,9 @@ const showAudienceTag = ref(true);
     </div>
   </div>
 
-  <!-- Toggle Button -->
+  <!-- Toggle Button (hidden for riders) -->
   <Button
-    v-if="isLoggedIn"
+    v-if="isLoggedIn && !isRider"
     icon="pi pi-comments"
     class="p-button-rounded p-button-lg shadow-lg"
     style="position: fixed; bottom: 2rem; right: 2rem; z-index: 9999;"

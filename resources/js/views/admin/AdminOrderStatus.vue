@@ -259,6 +259,13 @@ const canCarry = (rider, orderKg) => {
     const avail = parseFloat(rider?.available_capacity_kilo ?? rider?.vehicle_capacity_kilo ?? 0);
     return Number.isFinite(avail) && avail >= need;
 };
+// NEW: disallow sedan selection for orders below 10kg
+const isVehicleAllowed = (order, rider) => {
+    const need = parseFloat(order?.total_kg ?? 0);
+    const type = String(rider?.vehicle_type || '').toLowerCase();
+    if (need > 0 && need < 10 && type === 'sedan') return false;
+    return true;
+};
 const assignRider = async (order) => {
     const riderId = riderSelection.value[order.id];
     const parsed = riderId != null ? Number(riderId) : null;
@@ -274,7 +281,7 @@ const assignRider = async (order) => {
 
         await axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/assign`, { rider_id: parsed });
         toast.add({ severity: 'success', summary: 'Assigned', detail: `Order #${order.id} assigned`, life: 2500 });
-        await Promise.all([loadOrders(), loadRiders()]);
+        await Promise.all([loadOrders(), loadRiders()]); // ensures available_capacity_kilo updates
     } catch (e) {
         const msg = e.response?.data?.message || 'Failed to assign rider';
         toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 3000 });
@@ -439,9 +446,10 @@ const telHref = (num) => {
                                     v-for="r in riders"
                                     :key="r.rider_id"
                                     :value="r.rider_id"
-                                    :disabled="!canCarry(r, o.total_kg)"
+                                    :disabled="!canCarry(r, o.total_kg) || !isVehicleAllowed(o, r)"
                                 >
-                                    {{ r.name || ('Rider #' + r.rider_id) }} ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }})
+                                    {{ r.name || ('Rider #' + r.rider_id) }}
+                                    ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg
                                 </option>
                             </select>
                             <Button
@@ -464,7 +472,6 @@ const telHref = (num) => {
 
                         <div class="flex flex-wrap gap-2">
                             <Button label="Invoice" size="small" severity="secondary" @click="openInvoice(o)" class="flex-1" />
-                            <Button label="Chat Rider" size="small" severity="info" @click="openChatWith(o, 'rider')" class="flex-1" />
                             <Button label="Chat Consumer" size="small" severity="success" @click="openChatWith(o, 'consumer')" class="flex-1" />
                         </div>
                     </div>

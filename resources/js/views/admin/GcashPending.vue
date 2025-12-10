@@ -149,7 +149,7 @@ const printInvoice = () => window.print();
 </script>
 
 <template>
-  <div class="p-6 max-w-4xl mx-auto bg-white rounded-2xl shadow-md mt-10">
+  <div class="p-6 max-w-7xl mx-auto bg-white rounded-2xl shadow-md mt-10">
     <h2 class="text-2xl font-bold mb-4">Pending GCash Requests</h2>
     <div v-if="loading">Loading…</div>
 
@@ -164,14 +164,14 @@ const printInvoice = () => window.print();
     </div>
 
     <div class="overflow-x-auto">
-      <table class="min-w-[60rem] w-full table-fixed text-sm">
+      <table class="min-w-[66rem] w-full table-fixed text-sm">
         <thead>
           <tr>
             <th class="p-2 text-left w-16">ID</th>
             <th class="p-2 text-left w-56">Email / Customer</th>
             <th class="p-2 text-left w-24">Order</th>
             <th class="p-2 text-left w-32">Total</th>
-            <th class="p-2 text-left w-96">Delivery Address</th>
+          
             <th class="p-2 text-left w-48">Created</th>
             <th class="p-2 text-left w-[22rem]">Action</th>
           </tr>
@@ -190,7 +190,7 @@ const printInvoice = () => window.print();
             </td>
             <td class="p-2">{{ r.order_id || '-' }}</td>
             <td class="p-2">₱{{ (parseFloat(r.total_amount || 0) + (parseFloat(r.delivery_charge || 0))).toFixed(2) }}</td>
-            <td class="p-2 break-words">{{ r.delivery_address || '-' }}</td>
+           
             <td class="p-2">{{ new Date(r.created_at || r.order_created_at || r.created_at).toLocaleString() }}</td>
             <td class="p-2">
               <div class="flex flex-wrap items-center gap-2">
@@ -206,7 +206,6 @@ const printInvoice = () => window.print();
                 <template v-else-if="r.type === 'order'">
                   <div v-if="r.attachment" class="flex flex-col gap-2">
                     <div class="flex items-center gap-2">
-                      <a :href="r.attachment" target="_blank" class="text-sm text-blue-600 underline">View Proof</a>
                       <img v-if="r.attachment" :src="r.attachment" alt="proof" class="w-16 h-16 object-cover border rounded" />
                     </div>
                     <!-- NEW: display proof reference -->
@@ -236,8 +235,7 @@ const printInvoice = () => window.print();
           <div>
             <p class="text-gray-600">Customer</p>
             <p class="font-semibold">{{ invoiceRequest?.consumer_name || invoiceRequest?.email }}</p>
-            <p class="text-gray-600 mt-2">Delivery Address</p>
-            <p class="font-semibold">{{ invoiceRequest?.delivery_address || '-' }}</p>
+          
 
             <!-- NEW: show proof reference if present -->
             <div v-if="invoiceRequest?.proof_reference" class="mt-3 text-sm">

@@ -44,7 +44,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     
 
     Route::apiResource('item-masters', App\Http\Controllers\Api\ItemMaster\ItemMasterController::class);
-    Route::get('/farmers', [App\Http\Controllers\Api\Farmer\FarmerController::class, 'index']);
+    Route::get('/farmers', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'index']);
   Route::get('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'index']);
   Route::post('/farmer-details', [App\Http\Controllers\Api\Farmer\FarmerDetailController::class, 'store']);
     

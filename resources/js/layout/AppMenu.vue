@@ -69,7 +69,7 @@ const orderManagementSuper = ref([
 const consumerMenu = ref([
     {
         label: 'Home',
-        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/consumer/dashboard' }]
+        items: [{ label: 'Dashboard', icon: 'pi pi-fw pi-home', to: '/consumer/preorder' }]
     },
     {
         label: 'Orders',

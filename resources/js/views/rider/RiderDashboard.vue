@@ -454,7 +454,7 @@ const showStatusInfo = (status) => {
               :disabled="saving[o.id]"
               @click="openPodDialog(o)"
             >
-              {{ o.proof_of_delivery_path ? 'Re-upload Proof' : 'Upload Proof of Delivery' }}
+              {{ o.proof_of_delivery_path ? 'Upload Proof' : 'Upload Proof of Delivery' }}
             </button>
             <button
               class="w-full bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"

@@ -27,17 +27,36 @@ class StockController extends Controller
                 'stocks.item_id',
                 'item_masters.name as item_name',
                 'item_masters.variant as item_variant',
+                \DB::raw('MIN(item_masters.variant_image_path) as variant_image_path'),
                 \DB::raw('SUM(stocks.qty) as total_qty'),
                 \DB::raw('SUM(stocks.total_sales) as total_sales')
             )
             ->groupBy('stocks.item_id', 'item_masters.name', 'item_masters.variant')
             ->get();
+    $totals = $totals->map(function ($t) {
+    $path = $t->variant_image_path ?? null;
+    $t->variant_image_url = $path
+        ? asset(str_replace('public/', 'storage/public/', $path))
+        : null;
+    return $t;
+});
 
         // full history of stock entries with related item and farmer details
         $history = Stock::with(['itemMaster', 'farmer'])
             ->orderBy('created_at', 'desc')
             ->get();
+    // Add and link image URL for each item in history
+    $history = $history->map(function ($h) {
+    if ($h->relationLoaded('itemMaster') && $h->itemMaster) {
+        $path = $h->itemMaster->variant_image_path;
+        $h->itemMaster->variant_image_url = $path
+            ? asset(str_replace('public/', 'storage/public/', $path))
+            : null;
+    }
+    return $h;
 
+    
+});
         // return with no-cache headers to prevent stale responses
         return response()
             ->json([

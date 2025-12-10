@@ -960,8 +960,9 @@ class OrderController extends Controller
         $storedPaths = [];
         foreach ($files as $f) {
             if (!$f) continue;
-            $path = $f->store('public/delivery_proofs');
-            $publicPath = str_replace('public/', 'storage/', $path);
+            $path = $f->store('public/delivery_proofs', 'public');
+            // CHANGED: match ItemMasterController index logic (public -> storage/public)
+            $publicPath = str_replace('public/', 'storage/public/', $path);
             $storedPaths[] = $publicPath;
         }
 

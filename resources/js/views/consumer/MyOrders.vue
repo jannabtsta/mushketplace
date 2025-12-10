@@ -32,6 +32,10 @@ const feedbackComment = ref('');
 const feedbackFiles = ref([]); // NEW
 const submittingFeedback = ref(false);
 
+// NEW: proof viewer state
+const showProofViewerDialog = ref(false);
+const proofUrl = ref(null);
+
 const openChat = (order) => {
   // CHANGED: Pass full order object to avoid fetching details again
   window.dispatchEvent(new CustomEvent('open-chat', { detail: { order: order } }));
@@ -464,6 +468,17 @@ const telHref = (num) => {
 
 const globalLoading = () => uploading.value || requestingRefund.value || submittingFeedback.value;
 
+// NEW: view/close proof functions
+const viewProof = (url) => {
+  if (!url) return;
+  proofUrl.value = url;
+  showProofViewerDialog.value = true;
+};
+const closeProof = () => {
+  showProofViewerDialog.value = false;
+  proofUrl.value = null;
+};
+
 onMounted(() => {
   loadOrders();
   loadItemMasters();
@@ -610,8 +625,13 @@ onUnmounted(() => {
           <p class="text-sm font-semibold text-blue-800 mb-2">⏳ Proof uploaded — awaiting admin verification</p>
           <p class="text-xs text-blue-700 mb-2">Your proof of payment was uploaded and is pending verification by an admin.</p>
           <div v-if="order.proof_of_payment_path" class="mt-2">
-            <a :href="order.proof_of_payment_path" target="_blank" class="text-sm text-blue-600 underline">View uploaded proof</a>
+      
             <img v-if="order.proof_of_payment_path" :src="order.proof_of_payment_path" alt="proof" class="w-40 h-40 object-cover border rounded mt-2" />
+            <!-- NEW: open viewer -->
+            <button class="mt-2 px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
+                    @click="viewProof(order.proof_of_payment_path)">
+              View Payment Proof Image
+            </button>
           </div>
           <div v-if="order.proof_reference" class="mt-2 text-sm">
             <span class="font-semibold">Reference:</span> {{ order.proof_reference }}
@@ -1027,6 +1047,22 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- NEW: Proof Viewer Dialog -->
+    <Dialog
+      v-model:visible="showProofViewerDialog"
+      modal
+      header="Payment Proof"
+      :closable="true"
+      :dismissableMask="true"
+    >
+      <div class="p-2">
+        <img v-if="proofUrl" :src="proofUrl" alt="Payment Proof" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
+        <div class="mt-3 flex justify-end">
+          <button class="bg-gray-200 px-3 py-1 rounded" @click="closeProof">Close</button>
+        </div>
+      </div>
+    </Dialog>
 
     <Dialog :visible="globalLoading()" modal :closable="false" header="Processing">
       <div class="flex justify-center p-6">

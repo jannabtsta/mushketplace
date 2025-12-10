@@ -37,6 +37,10 @@ const assigning = ref({});
 const isPolling = ref(false);
 const pollTimer = ref(null);
 
+// NEW: proof viewer state for admin
+const showProofViewerDialog = ref(false);
+const proofUrl = ref(null);
+
 const replaceProducts = (rows) => {
     products.value.splice(0, products.value.length, ...rows);
 };
@@ -475,6 +479,18 @@ const telHref = (num) => {
                             <Button label="Chat Consumer" size="small" severity="success" @click="openChatWith(o, 'consumer')" class="flex-1" />
                         </div>
                     </div>
+
+                    <!-- NEW: View Proof of Delivery button for completed orders -->
+                    <div v-if="activeTab === 'history' && (String(o.status || '').toLowerCase() === 'delivered')" class="mt-2">
+                        <button
+                            v-if="o.proof_of_delivery_path"
+                            class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
+                            @click="proofUrl = o.proof_of_delivery_path; showProofViewerDialog = true"
+                        >
+                            View Proof of Delivery
+                        </button>
+                        <span v-else class="text-xs text-gray-500">No proof uploaded</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -581,5 +597,27 @@ const telHref = (num) => {
                 </div>
             </div>
         </div>
+
+        <!-- NEW: Proof Viewer Dialog -->
+        <Dialog
+            v-model:visible="showProofViewerDialog"
+            modal
+            header="Proof of Delivery"
+            :closable="true"
+            :dismissableMask="true"
+        >
+            <div class="p-2">
+                <!-- Image preview; fallback anchor if non-image -->
+                <template v-if="proofUrl && /\.(png|jpg|jpeg|gif|webp)$/i.test(proofUrl)">
+                    <img :src="proofUrl" alt="Proof of Delivery" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
+                </template>
+                <template v-else>
+                    <a v-if="proofUrl" :href="proofUrl" target="_blank" class="text-sm text-blue-600 underline">Open proof file</a>
+                </template>
+                <div class="mt-3 flex justify-end">
+                    <button class="bg-gray-200 px-3 py-1 rounded" @click="showProofViewerDialog = false; proofUrl = null">Close</button>
+                </div>
+            </div>
+        </Dialog>
     </div>
 </template>

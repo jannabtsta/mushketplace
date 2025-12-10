@@ -378,8 +378,10 @@ const loadTotals = async () => {
         id: idKey || `${t.item_name || t.item_variant}`,
         name: t.item_name || t.item_variant || '—',
         desc: t.item_variant ? `Variant: ${t.item_variant}` : (t.item_name ? '' : '—'),
-        price: finalPrice, // use selling price if available
-        stock: Number((total_qty || 0).toFixed(3))
+        price: finalPrice,
+        stock: Number((total_qty || 0).toFixed(3)),
+        image: t.variant_image_url || null,
+        variant_image_path: t.variant_image_path || null
       };
     });
   } catch (err) {
@@ -481,12 +483,10 @@ const router = useRouter();
   >
     <div class="flex justify-center mb-2">
       <img
-        v-if="item.variant_image_path"
-        :src="item.variant_image_path.startsWith('storage/')
-          ? '/' + item.variant_image_path
-          : item.variant_image_path"
+        v-if="item.image"
+        :src="item.image"
         alt="Variant Image"
-        class="w-16 h-16 object-cover rounded"
+        class="w-50 h-50 object-cover rounded"
       />
       <span v-else class="text-xs text-gray-400">No image</span>
     </div>

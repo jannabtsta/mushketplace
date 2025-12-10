@@ -306,6 +306,10 @@ const showStatusInfo = (status) => {
     const desc = getStatusDescription(status);
     toast.add({ severity: 'info', summary: 'Status Info', detail: desc, life: 3000 });
 };
+
+// NEW: proof viewer state (mirror MyOrders)
+const showProofViewerDialog = ref(false);
+const proofUrl = ref(null);
 </script>
 
 <template>
@@ -451,7 +455,7 @@ const showStatusInfo = (status) => {
           <div class="flex flex-col gap-2" v-else-if="o.status === 'dropped_off'">
             <button
               class="w-full bg-purple-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-              :disabled="saving[o.id]"
+              :disabled="saving[o.id] || !o.proof_of_delivery_path"
               @click="openPodDialog(o)"
             >
               {{ o.proof_of_delivery_path ? 'Upload Proof' : 'Upload Proof of Delivery' }}
@@ -469,12 +473,57 @@ const showStatusInfo = (status) => {
             <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">
               Upload proof to enable “Delivered” and “Not Delivered”.
             </p>
-            <a
-              v-else
-              :href="o.proof_of_delivery_path"
-              target="_blank"
-              class="text-xs text-blue-600 underline text-center"
-            >View current proof</a>
+
+            <!-- Proof preview section -->
+            <div v-else class="mt-2">
+              <p class="text-xs text-gray-700 mb-1">Current proof:</p>
+              <div class="flex flex-col items-center">
+                <template v-if="/\.(png|jpg|jpeg|gif|webp)$/i.test(o.proof_of_delivery_path)">
+                  <img
+                    :src="o.proof_of_delivery_path"
+                    alt="Proof of Delivery"
+                    class="w-full max-w-xs h-auto object-contain border rounded"
+                  />
+                </template>
+                <template v-else>
+                  <a
+                    :href="o.proof_of_delivery_path"
+                    target="_blank"
+                    class="text-xs text-blue-600 underline"
+                  >Open current proof</a>
+                </template>
+              </div>
+
+              <!-- Optional gallery -->
+              <div v-if="Array.isArray(o.proof_of_delivery_paths) && o.proof_of_delivery_paths.length" class="mt-3">
+                <p class="text-xs text-gray-700 mb-1">Additional proofs:</p>
+                <div class="flex flex-wrap gap-2">
+                  <div v-for="(p, i) in o.proof_of_delivery_paths" :key="i" class="flex items-center justify-center">
+                    <template v-if="/\.(png|jpg|jpeg|gif|webp)$/i.test(p)">
+                      <img
+                        :src="p"
+                        alt="Proof"
+                        class="w-20 h-20 object-cover border rounded cursor-pointer hover:opacity-80"
+                        @click="window.open(p, '_blank')"
+                      />
+                    </template>
+                    <template v-else>
+                      <a :href="p" target="_blank" class="text-xs text-blue-600 underline">Open file</a>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <!-- View Proof (Fullscreen) -->
+              <div class="mt-2">
+                <button
+                  class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
+                  @click="proofUrl = o.proof_of_delivery_path; showProofViewerDialog = true"
+                >
+                  View Proof (Fullscreen)
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -587,6 +636,22 @@ const showStatusInfo = (status) => {
       </div>
     </div>
   </div>
+
+  <!-- NEW: Proof Viewer Dialog (mirror MyOrders) -->
+  <Dialog
+    v-model:visible="showProofViewerDialog"
+    modal
+    header="Proof of Delivery"
+    :closable="true"
+    :dismissableMask="true"
+  >
+    <div class="p-2">
+      <img v-if="proofUrl" :src="proofUrl" alt="Proof of Delivery" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
+      <div class="mt-3 flex justify-end">
+        <button class="bg-gray-200 px-3 py-1 rounded" @click="showProofViewerDialog = false; proofUrl = null">Close</button>
+      </div>
+    </div>
+  </Dialog>
 </template>
 
 <style scoped>

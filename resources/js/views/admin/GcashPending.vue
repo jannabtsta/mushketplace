@@ -16,6 +16,10 @@ const itemPriceMap = ref({});
 const showInvoiceDialog = ref(false);
 const invoiceRequest = ref(null);
 
+// NEW: proof viewer state
+const showProofDialog = ref(false);
+const proofUrl = ref(null);
+
 const token = localStorage.getItem('token');
 if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 else delete axios.defaults.headers.common['Authorization'];
@@ -146,6 +150,17 @@ const closeInvoice = () => {
   invoiceRequest.value = null;
 };
 const printInvoice = () => window.print();
+
+// NEW: view proof functions
+const viewProof = (url) => {
+  if (!url) return;
+  proofUrl.value = url;
+  showProofDialog.value = true;
+};
+const closeProof = () => {
+  showProofDialog.value = false;
+  proofUrl.value = null;
+};
 </script>
 
 <template>
@@ -207,7 +222,10 @@ const printInvoice = () => window.print();
                   <div v-if="r.attachment" class="flex flex-col gap-2">
                     <div class="flex items-center gap-2">
                       <img v-if="r.attachment" :src="r.attachment" alt="proof" class="w-16 h-16 object-cover border rounded" />
+                      <!-- NEW: View Proof button -->
+                      <button class="bg-blue-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="viewProof(r.attachment)">View Proof</button>
                     </div>
+                    
                     <!-- NEW: display proof reference -->
                     <div v-if="r.proof_reference" class="text-sm text-gray-700">
                       <span class="font-semibold">Reference:</span> {{ r.proof_reference }}
@@ -297,6 +315,23 @@ const printInvoice = () => window.print();
         </div>
       </div>
     </div>
+
+    <!-- NEW: Proof Viewer Dialog (fix closing) -->
+    <Dialog
+      v-model:visible="showProofDialog"
+      modal
+      header="Payment Proof"
+      :closable="true"
+      :dismissableMask="true"
+    >
+      <div class="p-2">
+        <img v-if="proofUrl" :src="proofUrl" alt="Payment Proof" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
+        <!-- NEW: explicit close button -->
+        <div class="mt-3 flex justify-end">
+          <button class="bg-gray-200 px-3 py-1 rounded" @click="closeProof">Close</button>
+        </div>
+      </div>
+    </Dialog>
 
     <Dialog :visible="uploading" modal :closable="false" header="Processing Upload">
       <div class="flex justify-center p-6">

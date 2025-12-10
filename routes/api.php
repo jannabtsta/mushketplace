@@ -132,6 +132,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::get('/admin/delivery-rates', [DeliveryRateController::class, 'show']);
     Route::put('/admin/delivery-rates', [DeliveryRateController::class, 'update']);
+
+    // NEW: authenticated user update via UserController::update
+    Route::put('/users/{id}', [\App\Http\Controllers\Api\User\UserController::class, 'update']);
 });
 
 // Password reset routes

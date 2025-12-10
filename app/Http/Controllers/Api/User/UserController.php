@@ -217,7 +217,8 @@ class UserController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'email' => 'required|string|max:255|unique:users,email' . $id,
+            // CHANGED: email is optional, but validated if present
+            'email' => 'sometimes|required|string|email:rfc,dns|max:255|unique:users,email,' . $id,
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
         ]);
@@ -225,24 +226,45 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Rebuild full address if any address part is present in the payload
-        $hasAddressPart = array_intersect(array_keys($data), ['address','barangay','municipality','province']);
-        if (!empty($hasAddressPart)) {
-            $parts = [
-                trim($data['address'] ?? ''),
-                trim($data['barangay'] ?? ''),
-                trim($data['municipality'] ?? ''),
-                trim($data['province'] ?? ''),
-            ];
-            $fullAddress = implode(', ', array_filter($parts, fn ($p) => $p !== ''));
-            $data['address'] = $fullAddress; // save pieced full address
+        // Load current user for fallback values
+        $user = User::findOrFail($id);
+
+        // Combine street + barangay + municipality + province without duplicates
+        if (array_intersect(array_keys($data), ['address','barangay','municipality','province'])) {
+            $street = trim((string)($data['address'] ?? ''));
+            $brgy   = array_key_exists('barangay', $data) ? trim((string)$data['barangay']) : (trim((string)$user->barangay) ?: '');
+            $city   = array_key_exists('municipality', $data) ? trim((string)$data['municipality']) : (trim((string)$user->municipality) ?: '');
+            $prov   = array_key_exists('province', $data) ? trim((string)$data['province']) : (trim((string)$user->province) ?: '');
+
+            $rawParts = array_filter([$street, $brgy, $city, $prov], fn($p) => $p !== '');
+            $seen = [];
+            $parts = [];
+            foreach ($rawParts as $p) {
+                $k = mb_strtolower(preg_replace('/\s+/', ' ', $p));
+                if (!isset($seen[$k])) {
+                    $seen[$k] = true;
+                    $parts[] = $p;
+                }
+            }
+
+            $fullAddress = implode(', ', $parts);
+            $data['address'] = mb_substr($fullAddress, 0, 255);
         }
 
-        //to filter what the system will get only
-        $input = Arr::only($data, ['email', 'first_name', 'middle_name', 'last_name', 'contact_no', 'address', 'barangay', 'municipality', 'province', 'birth_day','role',
-        'status']);
+        // Filter allowed fields and sync 'name'
+        $input = Arr::only($data, [
+            'email','first_name','middle_name','last_name','contact_no','address',
+            'barangay','municipality','province','birth_day','role'
+        ]);
+        $input['name'] = trim(($input['first_name'] ?? '') . ' ' . ($input['last_name'] ?? ''));
 
-        return response()->json(['message' => $this->repo->update($input, $id)], 200);
+        // Persist
+        $user->update($input);
+
+        return response()->json([
+            'message' => 'updated',
+            'data' => $user->fresh()->makeHidden(['password','remember_token'])
+        ], 200);
     }
 
     public function destroy($id)

@@ -28,7 +28,8 @@ class ProfileController extends Controller
 
         //validation of the data
         $validator = Validator::make($data, [
-            'email' => 'required|string|max:255|unique:users,email' . $id,
+            // FIXED: proper unique rule that ignores current id
+            'email' => 'required|string|max:255|unique:users,email,' . $id,
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'role' => 'required'

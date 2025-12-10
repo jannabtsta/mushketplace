@@ -213,15 +213,7 @@ const confirmDelete = async () => {
             <td class="p-3">
               <img
                 v-if="h.item_master?.variant_image_path || h.itemMaster?.variant_image_path"
-                :src="h.item_master?.variant_image_path
-                  ? h.item_master?.variant_image_path.startsWith('storage/')
-                    ? `/${h.item_master.variant_image_path}`
-                    : h.item_master.variant_image_path
-                  : h.itemMaster?.variant_image_path
-                    ? h.itemMaster.variant_image_path.startsWith('storage/')
-                      ? `/${h.itemMaster.variant_image_path}`
-                      : h.itemMaster.variant_image_path
-                    : ''"
+                :src="h.itemMaster?.variant_image_url || h.item_master?.variant_image_url || ''"
                 alt="Variant Image"
                 class="w-12 h-12 object-cover rounded"
               />

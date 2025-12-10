@@ -152,95 +152,107 @@ onMounted(loadUser);
 </script>
 
 <template>
-  <div class="bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden">
-    <div class="flex flex-row gap-12 items-start justify-center">
-      <!-- FORM Container -->
-      <div class="flex flex-col items-center justify-center">
-        <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
-          <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
-            <div class="text-center mb-8">
+  <div class="bg-surface-50 dark:bg-surface-950 min-h-screen min-w-[100vw] flex items-center justify-center">
+    <div class="w-full max-w-6xl px-4">
+      <!-- Floating container effect -->
+      <div style="border-radius: 56px; padding: 0.35rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
+        <div class="bg-surface-0 dark:bg-surface-900 shadow-sm" style="border-radius: 53px">
+          <!-- Inner content with reduced padding -->
+          <div class="p-6 sm:p-8">
+            <!-- Header (inside the floating card for compactness) -->
+            <div class="text-center mb-6">
               <h2>🍄</h2>
-              <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">User Profile</div>
+              <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium">User Profile</div>
               <span class="text-muted-color font-medium">Update your information</span>
             </div>
 
-            <div>
-              <!-- Basic info -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">First Name</label>
-              <InputText v-model="form.first_name" class="w-full md:w-[30rem] mb-4" />
+            <!-- Two-column layout inside the floating card -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <!-- Left Column: Basic + Address -->
+              <div>
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">First Name</label>
+                <InputText v-model="form.first_name" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Middle Name</label>
-              <InputText v-model="form.middle_name" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2">Middle Name</label>
+                <InputText v-model="form.middle_name" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Last Name</label>
-              <InputText v-model="form.last_name" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2">Last Name</label>
+                <InputText v-model="form.last_name" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Email</label>
-              <InputText v-model="form.email" type="email" class="w-full md:w-[30rem] mb-4" :readonly="true" />
+                <label class="block text-xl font-medium mb-2">Email</label>
+                <InputText v-model="form.email" type="email" class="w-full mb-4" :readonly="true" />
 
-              <label class="block text-xl font-medium mb-2">Contact Number</label>
-              <InputText v-model="form.contact_no" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2">Contact Number</label>
+                <InputText v-model="form.contact_no" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Address</label>
-              <InputText v-model="form.address" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2">Address</label>
+                <InputText v-model="form.address" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Barangay</label>
-              <InputText v-model="form.barangay" class="w-full md:w-[30rem] mb-4" />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label class="block text-xl font-medium mb-2">Barangay</label>
+                    <InputText v-model="form.barangay" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-xl font-medium mb-2">Municipality</label>
+                    <InputText v-model="form.municipality" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-xl font-medium mb-2">Province</label>
+                    <InputText v-model="form.province" class="w-full" />
+                  </div>
+                </div>
 
-              <label class="block text-xl font-medium mb-2">Municipality</label>
-              <InputText v-model="form.municipality" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2 mt-4">Birth Day</label>
+                <InputText v-model="form.birth_day" type="date" class="w-full mb-6" />
 
-              <label class="block text-xl font-medium mb-2">Province</label>
-              <InputText v-model="form.province" class="w-full md:w-[30rem] mb-4" />
-
-              <label class="block text-xl font-medium mb-2">Birth Day</label>
-              <InputText v-model="form.birth_day" type="date" class="w-full md:w-[30rem] mb-4" />
-
-              <label class="block text-xl font-medium mb-2">Account Type</label>
-              <div class="mb-6">
-                <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
+                <div class="flex gap-4 mt-2">
+                  <Button label="Save Profile" class="p-button-success" @click="saveProfile" />
+                  <Button label="Cancel" class="p-button-secondary" @click="$router.push({ name: 'dashboard' })" />
+                </div>
               </div>
 
-              <!-- Business fields -->
-              <label class="block text-xl font-medium mb-2">Business Name</label>
-              <InputText v-model="form.business_name" class="w-full md:w-[30rem] mb-4" />
+              <!-- Right Column: Business + Account + Password -->
+              <div>
+                <label class="block text-xl font-medium mb-2">Account Type</label>
+                <div class="mb-4">
+                  <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
+                </div>
 
-              <label class="block text-xl font-medium mb-2">Business Address</label>
-              <InputText v-model="form.business_address" class="w-full md:w-[30rem] mb-4" />
+                <label class="block text-xl font-medium mb-2">Business Name</label>
+                <InputText v-model="form.business_name" class="w-full mb-4" />
 
-              <label class="block text-xl font-medium mb-2">Business Contact No.</label>
-              <InputText v-model="form.business_contact_no" class="w-full md:w-[30rem] mb-6" />
+                <label class="block text-xl font-medium mb-2">Business Address</label>
+                <InputText v-model="form.business_address" class="w-full mb-4" />
 
-              <div class="flex gap-4 mt-2">
-                <Button label="Save Profile" class="p-button-success" @click="saveProfile" />
-                <Button label="Cancel" class="p-button-secondary" @click="$router.push({ name: 'dashboard' })" />
+                <label class="block text-xl font-medium mb-2">Business Contact No.</label>
+                <InputText v-model="form.business_contact_no" class="w-full mb-6" />
+
+                <!-- Force password change banner -->
+                <div v-if="forcePasswordChange" class="mt-2 p-4 bg-yellow-100 border border-yellow-300 rounded">
+                  <div class="text-sm font-semibold">Password reset required</div>
+                  <div class="text-xs text-gray-700 mt-1">You are using a temporary password sent via email. Please update your password below.</div>
+                </div>
+
+                <!-- Change Password -->
+                <div class="mt-6">
+                  <h3 class="text-lg font-semibold mb-4">Change Password</h3>
+                  <label class="block mb-2">Current Password</label>
+                  <InputText v-model="current_password" type="password" class="w-full mb-3" />
+                  <label class="block mb-2">New Password</label>
+                  <InputText v-model="new_password" type="password" class="w-full mb-3" />
+                  <label class="block mb-2">Confirm New Password</label>
+                  <InputText v-model="confirm_password" type="password" class="w-full mb-4" />
+                  <div class="flex justify-start">
+                    <Button label="Change Password" class="p-button-warning" @click="changePassword" />
+                  </div>
+                </div>
               </div>
             </div>
-
-            <!-- Force password change banner -->
-            <div v-if="forcePasswordChange" class="mt-8 p-4 bg-yellow-100 border border-yellow-300 rounded">
-              <div class="text-sm font-semibold">Password reset required</div>
-              <div class="text-xs text-gray-700 mt-1">You are using a temporary password sent via email. Please update your password below.</div>
-            </div>
-
-            <!-- Change Password -->
-            <div class="mt-8">
-              <h3 class="text-lg font-semibold mb-4">Change Password</h3>
-              <label class="block mb-2">Current Password</label>
-              <InputText v-model="current_password" type="password" class="w-full md:w-[30rem] mb-3" />
-              <label class="block mb-2">New Password</label>
-              <InputText v-model="new_password" type="password" class="w-full md:w-[30rem] mb-3" />
-              <label class="block mb-2">Confirm New Password</label>
-              <InputText v-model="confirm_password" type="password" class="w-full md:w-[30rem] mb-3" />
-              <div class="flex justify-start">
-                <Button label="Change Password" class="p-button-warning" @click="changePassword" />
-              </div>
-            </div>
+            <!-- ...existing code... -->
           </div>
         </div>
       </div>
-
-      <!-- ...existing code... -->
     </div>
   </div>
 </template>

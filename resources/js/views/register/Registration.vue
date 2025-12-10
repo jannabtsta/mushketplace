@@ -364,166 +364,174 @@ const blockDigitsKeydown = (e) => {
         <Button label="Back" icon="pi pi-arrow-left" text @click="goBack" />
       </div>
 
-      <!-- FORM Container (Left) -->
+      <!-- FORM Container (Floating) -->
       <div class="flex flex-col items-center justify-center">
         <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
-          <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
-            <div class="text-center mb-8">
+          <div class="w-full bg-surface-0 dark:bg-surface-900 py-10 px-6 sm:px-12" style="border-radius: 53px">
+            <div class="text-center mb-6">
               <h2>🍄</h2>
-              <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Welcome to Mushketplace!</div>
+              <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-2">Welcome to Mushketplace!</div>
               <span class="text-muted-color font-medium">Sign up to continue</span>
             </div>
 
-            <div>
-              <!-- Names -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                First Name <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
-              </label>
-              <InputText
-                v-model="form.first_name"
-                @keydown="blockDigitsKeydown"
-                @input="formatName('first_name')"
-                @blur="trimAndValidate('first_name')"
-                class="w-full md:w-[30rem] mb-4"
-                :class="{'p-invalid': fieldErrors.first_name}"
-              />
+            <!-- Two-column grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <!-- Left Column: Names, Email, Passwords, Contact -->
+              <div>
+                <!-- Names -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  First Name <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
+                </label>
+                <InputText
+                  v-model="form.first_name"
+                  @keydown="blockDigitsKeydown"
+                  @input="formatName('first_name')"
+                  @blur="trimAndValidate('first_name')"
+                  class="w-full md:w-full mb-4"
+                  :class="{'p-invalid': fieldErrors.first_name}"
+                />
 
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Middle Name<span class="text-sm text-muted-color"> (leave as blank if not available)</span>
-                <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
-              </label>
-              <InputText
-                v-model="form.middle_name"
-                @keydown="blockDigitsKeydown"
-                @input="formatName('middle_name')"
-                @blur="trimAndValidate('middle_name')"
-                class="w-full md:w-[30rem] mb-4"
-                :class="{'p-invalid': fieldErrors.middle_name}"
-              />
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Middle Name<span class="text-sm text-muted-color"> (leave as blank if not available)</span>
+                  <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
+                </label>
+                <InputText
+                  v-model="form.middle_name"
+                  @keydown="blockDigitsKeydown"
+                  @input="formatName('middle_name')"
+                  @blur="trimAndValidate('middle_name')"
+                  class="w-full md:w-full mb-4"
+                  :class="{'p-invalid': fieldErrors.middle_name}"
+                />
 
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Last Name <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
-              </label>
-              <InputText
-                v-model="form.last_name"
-                @keydown="blockDigitsKeydown"
-                @input="formatName('last_name')"
-                @blur="trimAndValidate('last_name')"
-                class="w-full md:w-[30rem] mb-4"
-                :class="{'p-invalid': fieldErrors.last_name}"
-              />
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Last Name <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
+                </label>
+                <InputText
+                  v-model="form.last_name"
+                  @keydown="blockDigitsKeydown"
+                  @input="formatName('last_name')"
+                  @blur="trimAndValidate('last_name')"
+                  class="w-full md:w-full mb-4"
+                  :class="{'p-invalid': fieldErrors.last_name}"
+                />
 
-              <!-- Email (locked) -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Email <span class="text-red-500">*</span> <span class="text-sm text-muted-color">(locked after verification)</span>
-                <span v-if="fieldErrors.email" class="text-red-500 text-sm ml-2">- {{ fieldErrors.email }}</span>
-              </label>
-              <InputText v-model="form.email" :readonly="true" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.email}" />
+                <!-- Email (locked) -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Email <span class="text-red-500">*</span> <span class="text-sm text-muted-color">(locked after verification)</span>
+                  <span v-if="fieldErrors.email" class="text-red-500 text-sm ml-2">- {{ fieldErrors.email }}</span>
+                </label>
+                <InputText v-model="form.email" :readonly="true" class="w-full md:w-full mb-4" :class="{'p-invalid': fieldErrors.email}" />
 
-              <!-- Passwords -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Password <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.password" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password }}</span>
-              </label>
-              <InputText
-                type="password"
-                v-model="form.password"
-                class="w-full md:w-[30rem] mb-2"
-                :class="{'p-invalid': fieldErrors.password}"
-              />
-              <!-- NEW: password checklist -->
-              <ul class="mb-4 text-xs space-y-1">
-                <li :class="ruleCls(pwRules.length)"><i class="pi pi-check mr-1"></i>At least 8 characters</li>
-                <li :class="ruleCls(pwRules.upper)"><i class="pi pi-check mr-1"></i>Has uppercase letter</li>
-                <li :class="ruleCls(pwRules.lower)"><i class="pi pi-check mr-1"></i>Has lowercase letter</li>
-                <li :class="ruleCls(pwRules.number)"><i class="pi pi-check mr-1"></i>Has a number</li>
-                <li :class="ruleCls(pwRules.symbol)"><i class="pi pi-check mr-1"></i>Has a symbol (@ $ ! % * # ? & ^ . _ -)</li>
-              </ul>
+                <!-- Passwords -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Password <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.password" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password }}</span>
+                </label>
+                <InputText
+                  type="password"
+                  v-model="form.password"
+                  class="w-full md:w-full mb-2"
+                  :class="{'p-invalid': fieldErrors.password}"
+                />
+                <!-- NEW: password checklist -->
+                <ul class="mb-4 text-xs space-y-1">
+                  <li :class="ruleCls(pwRules.length)"><i class="pi pi-check mr-1"></i>At least 8 characters</li>
+                  <li :class="ruleCls(pwRules.upper)"><i class="pi pi-check mr-1"></i>Has uppercase letter</li>
+                  <li :class="ruleCls(pwRules.lower)"><i class="pi pi-check mr-1"></i>Has lowercase letter</li>
+                  <li :class="ruleCls(pwRules.number)"><i class="pi pi-check mr-1"></i>Has a number</li>
+                  <li :class="ruleCls(pwRules.symbol)"><i class="pi pi-check mr-1"></i>Has a symbol (@ $ ! % * # ? & ^ . _ -)</li>
+                </ul>
 
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Confirm Password <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.password_confirmation" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password_confirmation }}</span>
-              </label>
-              <InputText type="password" v-model="form.password_confirmation" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.password_confirmation}" />
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Confirm Password <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.password_confirmation" class="text-red-500 text-sm ml-2">- {{ fieldErrors.password_confirmation }}</span>
+                </label>
+                <InputText type="password" v-model="form.password_confirmation" class="w-full md:w-full mb-4" :class="{'p-invalid': fieldErrors.password_confirmation}" />
 
-              <!-- Contact -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
-                Contact Number <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.contact_no" class="text-red-500 text-sm ml-2">- {{ fieldErrors.contact_no }}</span>
-              </label>
-              <InputText
-                v-model="form.contact_no"
-                @input="formatContact"
-                @blur="onContactBlur"
-                maxlength="16"
-                class="w-full md:w-[30rem] mb-1"
-                :class="{'p-invalid': fieldErrors.contact_no}"
-              />
-              <!-- NEW: format hint and normalized preview -->
-              <p class="text-xs text-gray-500 mb-3">
-                Format: 09XXXXXXXXX or +639XXXXXXXXX. Will save as
-                <span class="font-mono">{{ contactPreview }}</span>.
-              </p>
-
-              <!-- PROVINCE -> CITY -> (Barangay then Street/House No.) -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-4">
-                Province <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.province" class="text-red-500 text-sm ml-2">- {{ fieldErrors.province }}</span>
-              </label>
-              <Select v-model="form.province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.province}" />
-
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                City <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.municipality" class="text-red-500 text-sm ml-2">- {{ fieldErrors.municipality }}</span>
-              </label>
-              <Select v-model="form.municipality" :options="cityOptions" optionLabel="label" optionValue="value" placeholder="Select City" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.municipality}" />
-
-              <!-- Barangay becomes Select and depends on City -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Barangay <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.barangay" class="text-red-500 text-sm ml-2">- {{ fieldErrors.barangay }}</span>
-              </label>
-              <Select v-model="form.barangay" :options="barangayOptions" optionLabel="label" optionValue="value" placeholder="Select Barangay" class="w-full md:w-[30rem] mb-4" :disabled="!form.municipality" :class="{'p-invalid': fieldErrors.barangay}" />
-
-              <!-- Street/House No. (was Address) -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Street/House No. <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
-              </label>
-              <InputText
-                v-model="form.address"
-                @blur="trimAndValidate('address')"
-                class="w-full md:w-[30rem] mb-4"
-                :class="{'p-invalid': fieldErrors.address}"
-              />
-
-              <!-- Birth Date (18+ only) -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Birth Date <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.birth_day" class="text-red-500 text-sm ml-2">- {{ fieldErrors.birth_day }}</span>
-              </label>
-              <InputText type="date" v-model="form.birth_day" :max="maxBirth" class="w-full md:w-[30rem] mb-4" :class="{'p-invalid': fieldErrors.birth_day}" />
-
-              <!-- CHANGED: Account Type (read-only, chosen in /register) -->
-              <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
-                Account Type <span class="text-red-500">*</span>
-                <span v-if="fieldErrors.role" class="text-red-500 text-sm ml-2">- {{ fieldErrors.role }}</span>
-              </label>
-              <div class="mb-8">
-                <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
+                <!-- Contact -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Contact Number <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.contact_no" class="text-red-500 text-sm ml-2">- {{ fieldErrors.contact_no }}</span>
+                </label>
+                <InputText
+                  v-model="form.contact_no"
+                  @input="formatContact"
+                  @blur="onContactBlur"
+                  maxlength="16"
+                  class="w-full md:w-full mb-1"
+                  :class="{'p-invalid': fieldErrors.contact_no}"
+                />
+                <!-- NEW: format hint and normalized preview -->
+                <p class="text-xs text-gray-500 mb-3">
+                  Format: 09XXXXXXXXX or +639XXXXXXXXX. Will save as
+                  <span class="font-mono">{{ contactPreview }}</span>.
+                </p>
               </div>
 
-              <div class="flex items-center justify-between mt-2 mb-8 gap-8">
-                <div class="flex items-center">
-                  <Checkbox v-model="checked" id="rememberme1" binary class="mr-2" />
-                  <label for="rememberme1">Remember me</label>
+              <!-- Right Column: Location, Birth Date, Role, Remember, Submit -->
+              <div>
+                <!-- Province -> City -> Barangay -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2 mt-2">
+                  Province <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.province" class="text-red-500 text-sm ml-2">- {{ fieldErrors.province }}</span>
+                </label>
+                <Select v-model="form.province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="w-full md:w-full mb-4" :class="{'p-invalid': fieldErrors.province}" />
+
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  City <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.municipality" class="text-red-500 text-sm ml-2">- {{ fieldErrors.municipality }}</span>
+                </label>
+                <Select v-model="form.municipality" :options="cityOptions" optionLabel="label" optionValue="value" placeholder="Select City" class="w-full md:w-full mb-4" :class="{'p-invalid': fieldErrors.municipality}" />
+
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  Barangay <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.barangay" class="text-red-500 text-sm ml-2">- {{ fieldErrors.barangay }}</span>
+                </label>
+                <Select v-model="form.barangay" :options="barangayOptions" optionLabel="label" optionValue="value" placeholder="Select Barangay" class="w-full md:w-full mb-4" :disabled="!form.municipality" :class="{'p-invalid': fieldErrors.barangay}" />
+
+                <!-- Street/House No. -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  Street/House No. <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.address" class="text-red-500 text-sm ml-2">- {{ fieldErrors.address }}</span>
+                </label>
+                <InputText
+                  v-model="form.address"
+                  @blur="trimAndValidate('address')"
+                  class="w-full md:w-full mb-4"
+                  :class="{'p-invalid': fieldErrors.address}"
+                />
+
+                <!-- Birth Date -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  Birth Date <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.birth_day" class="text-red-500 text-sm ml-2">- {{ fieldErrors.birth_day }}</span>
+                </label>
+                <InputText type="date" v-model="form.birth_day" :max="maxBirth" class="w-full md:w-full mb-4" :class="{'p-invalid': fieldErrors.birth_day}" />
+
+                <!-- Account Type (read-only) -->
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  Account Type <span class="text-red-500">*</span>
+                  <span v-if="fieldErrors.role" class="text-red-500 text-sm ml-2">- {{ fieldErrors.role }}</span>
+                </label>
+                <div class="mb-4">
+                  <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
                 </div>
-              </div>
 
-              <Button label="Sign Up" class="w-full" @click="registerUser" />
-              <p class="mt-4 text-center text-sm text-gray-600">{{ message }}</p>
+                <!-- Remember me -->
+                <div class="flex items-center justify-between mt-2 mb-6 gap-8">
+                  <div class="flex items-center">
+                    <Checkbox v-model="checked" id="rememberme1" binary class="mr-2" />
+                    <label for="rememberme1">Remember me</label>
+                  </div>
+                </div>
+
+                <!-- Submit -->
+                <Button label="Sign Up" class="w-full" @click="registerUser" />
+                <p class="mt-4 text-center text-sm text-gray-600">{{ message }}</p>
+              </div>
             </div>
           </div>
         </div>

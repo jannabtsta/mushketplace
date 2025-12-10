@@ -757,17 +757,7 @@ onUnmounted(() => {
               :key="item.id" 
               class="flex gap-3 bg-white p-3 rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
             >
-              <!-- Item Image Placeholder -->
-              <div class="w-16 h-16 flex-shrink-0 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
-                <img 
-                  v-if="item.image_url" 
-                  :src="item.image_url" 
-                  :alt="item.name"
-                  class="w-full h-full object-cover"
-                />
-                <i v-else class="pi pi-image text-gray-400 text-2xl"></i>
-              </div>
-              
+             
               <!-- Item Details -->
               <div class="flex-1 flex flex-col justify-between">
                 <div>

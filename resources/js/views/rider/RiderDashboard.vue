@@ -453,13 +453,16 @@ const proofUrl = ref(null);
             >{{ saving[o.id] ? 'Processing…' : 'Dropped-off' }}</button>
           </div>
           <div class="flex flex-col gap-2" v-else-if="o.status === 'dropped_off'">
+            <!-- Enable upload regardless of existing proof -->
             <button
               class="w-full bg-purple-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-              :disabled="saving[o.id] || !o.proof_of_delivery_path"
+              :disabled="saving[o.id]"
               @click="openPodDialog(o)"
             >
-              {{ o.proof_of_delivery_path ? 'Upload Proof' : 'Upload Proof of Delivery' }}
+              Upload Proof of Delivery
             </button>
+
+            <!-- Keep actions disabled until a proof is present -->
             <button
               class="w-full bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
               :disabled="saving[o.id] || !o.proof_of_delivery_path"

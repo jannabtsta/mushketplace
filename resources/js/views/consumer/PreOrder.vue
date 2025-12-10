@@ -577,7 +577,7 @@ const router = useRouter();
 
     <!-- NEW: Delivery warning for cart -->
     <div
-      v-if="cart.length && cartTotalKg > 10"
+      v-if="cart.length && cartTotalKg > 10 && cartTotalKg <= 50"
       class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
     >
       <div class="flex items-start gap-2">
@@ -586,6 +586,36 @@ const router = useRouter();
           <p class="font-semibold">Sedan Delivery Required</p>
           <p class="text-xs mt-1">
             Your order exceeds 10kg ({{ cartTotalKg.toFixed(2) }}kg total). Additional delivery fees will apply for sedan transport.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="cart.length && cartTotalKg > 50 && cartTotalKg <= 150"
+      class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
+    >
+      <div class="flex items-start gap-2">
+        <span class="text-amber-600 text-lg">🚗</span>
+        <div class="text-sm text-amber-800">
+          <p class="font-semibold">SUV Delivery Required</p>
+          <p class="text-xs mt-1">
+            Your order exceeds 50kg ({{ cartTotalKg.toFixed(2) }}kg total). Additional delivery fees will apply for SUV transport.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="cart.length && cartTotalKg > 150"
+      class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
+    >
+      <div class="flex items-start gap-2">
+        <span class="text-amber-600 text-lg">🚗</span>
+        <div class="text-sm text-amber-800">
+          <p class="font-semibold">Van Delivery Required</p>
+          <p class="text-xs mt-1">
+            Your order exceeds 150kg ({{ cartTotalKg.toFixed(2) }}kg total). Additional delivery fees will apply for van transport.
           </p>
         </div>
       </div>

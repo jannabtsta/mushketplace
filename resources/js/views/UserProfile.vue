@@ -100,11 +100,12 @@ async function saveProfile() {
     middle_name: norm(form.value.middle_name),
     last_name: norm(form.value.last_name),
     contact_no: norm(form.value.contact_no),
-    address: norm(form.value.address),        // street only; backend will combine
+    address: norm(form.value.address),
     barangay: norm(form.value.barangay),
     municipality: norm(form.value.municipality),
     province: norm(form.value.province),
-    birth_day: form.value.birth_day || ''
+    birth_day: form.value.birth_day || '',
+    business_name: norm(form.value.business_name), // ADDED: send to backend
   };
 
   try {

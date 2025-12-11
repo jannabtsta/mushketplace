@@ -191,6 +191,7 @@ public function register(Request $request)
             'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
             'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
             'role' => 'bail|required|in:consumer',
+            'business_name' => ['nullable','string','max:255'],
         ], [
             'birth_day.before_or_equal' => 'You must be at least 18 years old.'
         ]);
@@ -230,6 +231,7 @@ public function register(Request $request)
             'role' => 'consumer',
             'email_verified_at' => now(),
             'accepted_terms' => true,
+            'business_name' => $reg['business_name'] ?? null,
         ]);
 
         $consumer = Consumer::create([
@@ -336,6 +338,7 @@ public function finalRegisterRider(Request $request)
             'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
             'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
             'role' => 'bail|required|in:rider',
+            'business_name' => ['nullable','string','max:255'],
         ]);
 
         // Validate rider details
@@ -407,6 +410,7 @@ public function finalRegisterRider(Request $request)
                 'role' => 'rider',
                 'email_verified_at' => now(),
                 'accepted_terms' => true,
+                'business_name' => $reg['business_name'] ?? null,
             ]);
 
             // Create rider

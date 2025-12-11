@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import axios from 'axios';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
+import Select from 'primevue/select';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -21,9 +22,7 @@ const form = ref({
   municipality: '',
   province: '',
   birth_day: '',
-  business_name: '',
-  business_address: '',
-  business_contact_no: ''
+  business_name: ''
 });
 
 // Password change
@@ -78,9 +77,7 @@ async function loadUser() {
       municipality: u.municipality || '',
       province: u.province || '',
       birth_day: u.birth_day || '',
-      business_name: u.business_name || '',
-      business_address: u.business_address || '',
-      business_contact_no: u.business_contact_no || ''
+      business_name: u.business_name || ''
     };
 
     try {
@@ -128,7 +125,7 @@ async function changePassword() {
   }
   try {
     setAuthHeader();
-    const res = await axios.post('/api/profile/change-password', {
+    const res = await axios.post('/api/user/change-password', {
       current_password: current_password.value,
       password: new_password.value,
       password_confirmation: confirm_password.value
@@ -149,6 +146,77 @@ async function changePassword() {
 }
 
 onMounted(loadUser);
+
+// REUSE: same location lists as in Registration.vue
+const PROVINCES = [
+  { label: 'Laguna', value: 'Laguna' },
+  { label: 'Batangas', value: 'Batangas' }
+];
+
+const CITIES_BY_PROVINCE = {
+  Laguna: [
+    { label: 'San Pedro', value: 'San Pedro' },
+    { label: 'Binan', value: 'Binan' },
+    { label: 'Sta Rosa', value: 'Sta Rosa' },
+    { label: 'Cabuyao', value: 'Cabuyao' },
+    { label: 'Calamba', value: 'Calamba' },
+  ],
+  Batangas: [
+    { label: 'Sto Tomas', value: 'Sto Tomas' },
+    { label: 'Balete', value: 'Balete' },
+    { label: 'Mataas na kahoy', value: 'Mataas na kahoy' },
+    { label: 'Lipa', value: 'Lipa' },
+  ],
+};
+
+// CHANGED: get hardcoded Barangays from Registration.vue
+const BARANGAYS_BY_CITY = {
+  // Laguna
+  'San Pedro': [
+    'Bagong Silang','Calendola','Chrysanthemum','Cuyab','Estrella','Fatima','G.S.I.S.','Landayan','Langgam','Laram','Magsaysay','Maharlika','Narra','Nueva','Pacita I','Pacita II','Población','Riverside','Rosario','San Antonio','San Lorenzo','San Roque','San Vicente','Sampaguita Village','Santo Niño','United Bayanihan','United Better Living'
+  ].map(b => ({ label: b, value: b })),
+  'Binan': [
+    'Biñan','Bungahan','Canlalay','Casile','De La Paz','Ganado','Langkiwa','Loma','Malaban','Malamig','Mampalasan','Platero','Poblacion','San Antonio','San Francisco Halang ','San Jose','San Vicente','Santo Domingo','Santo Niño','Soro-soro','Santo Tomas','Timbao','Tubigan','Zapote'
+  ].map(b => ({ label: b, value: b })),
+  'Sta Rosa': [
+    'Aplaya','Balibago','Caingin','Dila','Dita','Don Jose','Ibaba','Kanluran (Poblacion Uno)','Labas','Macabling','Malitlit','Malusak (Poblacion Dos)','Market Area (Poblacion Tres)','Pooc','Pulong Santa Cruz','Santo Domingo','Sinalhan','Tagapo'
+  ].map(b => ({ label: b, value: b })),
+  'Cabuyao': [
+    'Baclaran','Banaybanay','Banlic','Bigaa','Butong','Casile','Diezmo','Gulod','Mamatid','Marinig','Niugan','Pittland','Pulo','Sala','San Isidro','Barangay Uno (Pob.)','Barangay Dos (Pob.)','Barangay Tres (Pob.)'
+  ].map(b => ({ label: b, value: b })),
+  'Calamba': [
+    'Bagong Kalsada','Bañadero','Banlic','Barandal','Batino','Bubuyan','Bucal','Bunggo','Burol','Camaligan','Canlubang','Halang','Hornalan','La Mesa','Laguerta','Lawa','Lecheria','Looc','Majada Labas','Makiling','Mapagong','Masili','Mayapa','Milagrosa','Paciano Rizal','Palingon and Lingga, Aplaya','Palo-Alto','Pansol','Parian','Poblacion','Prinza','Punta','Sampiruhan','San Cristobal','Turbina','Ulango','Uwisan'
+  ].map(b => ({ label: b, value: b })),
+
+  // Batangas
+  'Sto Tomas': [
+    'Poblacion I (Barangay I)','Poblacion II (Barangay II)','Poblacion III (Barangay III)','Poblacion IV (Barangay IV)',
+    'San Agustin','San Antonio','San Bartolome','San Felix','San Fernando','San Francisco','San Isidro Norte','San Isidro Sur','San Joaquin','San Jose','San Juan','San Luis','San Miguel','San Pablo','San Pedro','San Rafael','San Roque','San Vicente',
+    'Santa Ana','Santa Anastacia','Santa Clara','Santa Cruz','Santa Elena','Santa Maria','Santiago','Santa Teresita'
+  ].map(b => ({ label: b, value: b })),
+  'Balete': [
+    'Alangilan','Calawit','Looc','Magapi','Makina','Malabanan','Paligawan','Palsara','Poblacion','Sala','Sampalocan','Solis','San Sebastian'
+  ].map(b => ({ label: b, value: b })),
+  'Mataas na kahoy': [
+    'Barangay I (Pob.)','Barangay II (Pob.)','Barangay III (Pob.)','Barangay IV (Pob.)','Bayorbor','Bubuyan','Calingatan','Kinalaglagan'
+  ].map(b => ({ label: b, value: b })),
+  'Lipa': [
+    'Adya','Anilao','Anilao-Labac','Antipolo del Norte','Antipolo del Sur','Bagong Pook','Balintawak','Banaybanay','Barangay 12','Bolbok','Bugtong na Pulo','Bulacnin','Bulaklakan','Calamias','Cumba','Dagatan','Duhatan','Halang','Inosloban','Kayumanggi','Latag','Lodlod','Lumbang','Mabini','Malagonlong','Malitlit','Marauoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata','Pagolingin East','Pagolingin West','Pangao','Pinagkawitan','Pinagtongulan','Plaridel','Poblacion Barangay 1','Poblacion Barangay 10','Poblacion Barangay 11','Poblacion Barangay 2','Poblacion Barangay 3','Poblacion Barangay 4','Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7','Poblacion Barangay 8','Poblacion Barangay 9','Poblacion Barangay 9-A','Pusil','Quezon','Rizal','Sabang','Sampaguita','San Benito','San Carlos','San Celestino','San Francisco','San Guillermo','San Jose','San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio','Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan'
+  ].map(b => ({ label: b, value: b })),
+};
+
+// Computed options
+const cityOptions = computed(() => CITIES_BY_PROVINCE[form.value.province] || []);
+const barangayOptions = computed(() => BARANGAYS_BY_CITY[form.value.municipality] || []);
+
+// Reset dependent fields when parent changes
+watch(() => form.value.province, () => {
+  form.value.municipality = '';
+  form.value.barangay = '';
+});
+watch(() => form.value.municipality, () => {
+  form.value.barangay = '';
+});
 </script>
 
 <template>
@@ -190,16 +258,39 @@ onMounted(loadUser);
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label class="block text-xl font-medium mb-2">Barangay</label>
-                    <InputText v-model="form.barangay" class="w-full" />
+                    <label class="block text-xl font-medium mb-2">Province</label>
+                    <Select
+                      v-model="form.province"
+                      :options="PROVINCES"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="Select Province"
+                      class="w-full"
+                    />
                   </div>
                   <div>
                     <label class="block text-xl font-medium mb-2">Municipality</label>
-                    <InputText v-model="form.municipality" class="w-full" />
+                    <Select
+                      v-model="form.municipality"
+                      :options="cityOptions"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="Select Municipality/City"
+                      :disabled="!form.province"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="block text-xl font-medium mb-2">Province</label>
-                    <InputText v-model="form.province" class="w-full" />
+                    <label class="block text-xl font-medium mb-2">Barangay</label>
+                    <Select
+                      v-model="form.barangay"
+                      :options="barangayOptions"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="Select Barangay"
+                      :disabled="!form.municipality"
+                      class="w-full"
+                    />
                   </div>
                 </div>
 
@@ -221,12 +312,6 @@ onMounted(loadUser);
 
                 <label class="block text-xl font-medium mb-2">Business Name</label>
                 <InputText v-model="form.business_name" class="w-full mb-4" />
-
-                <label class="block text-xl font-medium mb-2">Business Address</label>
-                <InputText v-model="form.business_address" class="w-full mb-4" />
-
-                <label class="block text-xl font-medium mb-2">Business Contact No.</label>
-                <InputText v-model="form.business_contact_no" class="w-full mb-6" />
 
                 <!-- Force password change banner -->
                 <div v-if="forcePasswordChange" class="mt-2 p-4 bg-yellow-100 border border-yellow-300 rounded">

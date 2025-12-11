@@ -1,6 +1,6 @@
 <script setup>
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
@@ -162,6 +162,67 @@ async function onPasswordChanged() {
     router.push({ name: 'login' });
 }
 
+// REUSE: Province/City/Barangay from Registration.vue
+const PROVINCES = [
+  { label: 'Laguna', value: 'Laguna' },
+  { label: 'Batangas', value: 'Batangas' }
+];
+const CITIES_BY_PROVINCE = {
+  Laguna: [
+    { label: 'San Pedro', value: 'San Pedro' },
+    { label: 'Binan', value: 'Binan' },
+    { label: 'Sta Rosa', value: 'Sta Rosa' },
+    { label: 'Cabuyao', value: 'Cabuyao' },
+    { label: 'Calamba', value: 'Calamba' },
+  ],
+  Batangas: [
+    { label: 'Sto Tomas', value: 'Sto Tomas' },
+    { label: 'Balete', value: 'Balete' },
+    { label: 'Mataas na kahoy', value: 'Mataas na kahoy' },
+    { label: 'Lipa', value: 'Lipa' },
+  ],
+};
+const BARANGAYS_BY_CITY = {
+  // Laguna
+  'San Pedro': [
+    'Bagong Silang','Calendola','Chrysanthemum','Cuyab','Estrella','Fatima','G.S.I.S.','Landayan','Langgam','Laram','Magsaysay','Maharlika','Narra','Nueva','Pacita I','Pacita II','Población','Riverside','Rosario','San Antonio','San Lorenzo','San Roque','San Vicente','Sampaguita Village','Santo Niño','United Bayanihan','United Better Living'
+  ].map(b => ({ label: b, value: b })),
+  'Binan': [
+    'Biñan','Bungahan','Canlalay','Casile','De La Paz','Ganado','Langkiwa','Loma','Malaban','Malamig','Mampalasan','Platero','Poblacion','San Antonio','San Francisco Halang ','San Jose','San Vicente','Santo Domingo','Santo Niño','Soro-soro','Santo Tomas','Timbao','Tubigan','Zapote'
+  ].map(b => ({ label: b, value: b })),
+  'Sta Rosa': [
+    'Aplaya','Balibago','Caingin','Dila','Dita','Don Jose','Ibaba','Kanluran (Poblacion Uno)','Labas','Macabling','Malitlit','Malusak (Poblacion Dos)','Market Area (Poblacion Tres)','Pooc','Pulong Santa Cruz','Santo Domingo','Sinalhan','Tagapo'
+  ].map(b => ({ label: b, value: b })),
+  'Cabuyao': [
+    'Baclaran','Banaybanay','Banlic','Bigaa','Butong','Casile','Diezmo','Gulod','Mamatid','Marinig','Niugan','Pittland','Pulo','Sala','San Isidro','Barangay Uno (Pob.)','Barangay Dos (Pob.)','Barangay Tres (Pob.)'
+  ].map(b => ({ label: b, value: b })),
+  'Calamba': [
+    'Bagong Kalsada','Bañadero','Banlic','Barandal','Batino','Bubuyan','Bucal','Bunggo','Burol','Camaligan','Canlubang','Halang','Hornalan','La Mesa','Laguerta','Lawa','Lecheria','Looc','Majada Labas','Makiling','Mapagong','Masili','Mayapa','Milagrosa','Paciano Rizal','Palingon and Lingga, Aplaya','Palo-Alto','Pansol','Parian','Poblacion','Prinza','Punta','Sampiruhan','San Cristobal','Turbina','Ulango','Uwisan'
+  ].map(b => ({ label: b, value: b })),
+
+  // Batangas
+  'Sto Tomas': [
+    'Poblacion I (Barangay I)','Poblacion II (Barangay II)','Poblacion III (Barangay III)','Poblacion IV (Barangay IV)',
+    'San Agustin','San Antonio','San Bartolome','San Felix','San Fernando','San Francisco','San Isidro Norte','San Isidro Sur','San Joaquin','San Jose','San Juan','San Luis','San Miguel','San Pablo','San Pedro','San Rafael','San Roque','San Vicente',
+    'Santa Ana','Santa Anastacia','Santa Clara','Santa Cruz','Santa Elena','Santa Maria','Santiago','Santa Teresita'
+  ].map(b => ({ label: b, value: b })),
+  'Balete': [
+    'Alangilan','Calawit','Looc','Magapi','Makina','Malabanan','Paligawan','Palsara','Poblacion','Sala','Sampalocan','Solis','San Sebastian'
+  ].map(b => ({ label: b, value: b })),
+  'Mataas na kahoy': [
+    'Barangay I (Pob.)','Barangay II (Pob.)','Barangay III (Pob.)','Barangay IV (Pob.)','Bayorbor','Bubuyan','Calingatan','Kinalaglagan'
+  ].map(b => ({ label: b, value: b })),
+  'Lipa': [
+    'Adya','Anilao','Anilao-Labac','Antipolo del Norte','Antipolo del Sur','Bagong Pook','Balintawak','Banaybanay','Barangay 12','Bolbok','Bugtong na Pulo','Bulacnin','Bulaklakan','Calamias','Cumba','Dagatan','Duhatan','Halang','Inosloban','Kayumanggi','Latag','Lodlod','Lumbang','Mabini','Malagonlong','Malitlit','Marauoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata','Pagolingin East','Pagolingin West','Pangao','Pinagkawitan','Pinagtongulan','Plaridel','Poblacion Barangay 1','Poblacion Barangay 10','Poblacion Barangay 11','Poblacion Barangay 2','Poblacion Barangay 3','Poblacion Barangay 4','Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7','Poblacion Barangay 8','Poblacion Barangay 9','Poblacion Barangay 9-A','Pusil','Quezon','Rizal','Sabang','Sampaguita','San Benito','San Carlos','San Celestino','San Francisco','San Guillermo','San Jose','San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio','Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan'
+  ].map(b => ({ label: b, value: b })),
+};
+
+// Dependent options + resets
+const cityOptions = computed(() => CITIES_BY_PROVINCE[municipality.value ? province.value : province.value] || []);
+const barangayOptions = computed(() => BARANGAYS_BY_CITY[municipality.value] || []);
+watch(province, () => { municipality.value = ''; barangay.value = ''; });
+watch(municipality, () => { barangay.value = ''; });
+
 onMounted(() => {
     loadUser();
 });
@@ -200,14 +261,15 @@ onMounted(() => {
                         <label for="address" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Address</label>
                         <InputText id="address" type="text" placeholder="Address" class="w-full md:w-[30rem] mb-4" v-model="address" />
 
-                        <label for="barangay" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Barangay</label>
-                        <InputText id="barangay" type="text" placeholder="Barangay" class="w-full md:w-[30rem] mb-4" v-model="barangay" />
+                        <!-- CHANGED: Province/City/Barangay dropdowns -->
+                        <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Province</label>
+                        <Select v-model="province" :options="PROVINCES" optionLabel="label" optionValue="value" placeholder="Select Province" class="w-full md:w-[30rem] mb-4" />
 
-                        <label for="municipality" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Municipality</label>
-                        <InputText id="municipality" type="text" placeholder="Municipality" class="w-full md:w-[30rem] mb-4" v-model="municipality" />
+                        <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Municipality</label>
+                        <Select v-model="municipality" :options="cityOptions" optionLabel="label" optionValue="value" :disabled="!province" placeholder="Select Municipality/City" class="w-full md:w-[30rem] mb-4" />
 
-                        <label for="province" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Province</label>
-                        <InputText id="province" type="text" placeholder="Province" class="w-full md:w-[30rem] mb-4" v-model="province" />
+                        <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Barangay</label>
+                        <Select v-model="barangay" :options="barangayOptions" optionLabel="label" optionValue="value" :disabled="!municipality" placeholder="Select Barangay" class="w-full md:w-[30rem] mb-4" />
 
                         <label for="birth_day" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Birth Day</label>
                         <InputText id="birth_day" type="date" class="w-full md:w-[30rem] mb-4" v-model="birth_day" />

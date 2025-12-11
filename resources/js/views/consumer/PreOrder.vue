@@ -671,11 +671,11 @@ const router = useRouter();
       />
 
       <!-- NEW: Real-time delivery warning for single item -->
-      <div
+      <!-- <div
         v-if="orderQty > 10"
         class="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
       >
-        <!-- <div class="flex items-start gap-2">
+        <div class="flex items-start gap-2">
           <span class="text-amber-600 text-lg">🚗</span>
           <div class="text-sm text-amber-800">
             <p class="font-semibold">Sedan Delivery Required</p>
@@ -683,8 +683,8 @@ const router = useRouter();
               Orders above 10kg (you ordered {{ orderQty }}kg) require sedan delivery with additional fees.
             </p>
           </div>
-        </div> -->
-      </div>
+        </div>
+      </div> -->
 
       <p class="text-lg font-semibold text-gray-800">
         Total:

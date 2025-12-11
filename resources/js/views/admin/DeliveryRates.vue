@@ -73,7 +73,7 @@ loadRates();
     </div>
 
     <div class="mt-8 flex gap-3 justify-end">
-      <Button label="Reload" severity="secondary" :disabled="loading || saving" @click="loadRates" />
+      <Button label="Reset" severity="secondary" :disabled="loading || saving" @click="loadRates" />
       <Button label="Save Changes" :loading="saving" @click="saveRates" />
     </div>
   </div>

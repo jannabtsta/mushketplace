@@ -561,7 +561,7 @@ onUnmounted(() => {
               v-if="canRefund(order)"
               class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700"
               @click="openRefund(order)"
-            >Request Refund</button>
+            >Revert Order Request</button>
             
             <div class="flex items-center gap-2">
                 <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
@@ -698,7 +698,7 @@ onUnmounted(() => {
 
         <div class="mt-2" v-if="order.refund_status">
           <div class="text-sm font-semibold flex items-center gap-2">
-            Refund Status:
+            Request Status:
             <span :class="['px-2 py-1 rounded text-white', getStatusColor(`refund_${order.refund_status}`)]">
               {{ order.refund_status.replace('_',' ') }}
             </span>
@@ -993,7 +993,7 @@ onUnmounted(() => {
     <!-- Refund Dialog -->
     <div v-if="showRefundDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div class="bg-white rounded-lg p-6 max-w-md w-full">
-        <h3 class="text-xl font-bold mb-2">Request Refund</h3>
+        <h3 class="text-xl font-bold mb-2">Revert Order Request</h3>
         <p class="text-sm text-gray-600 mb-4">Order #{{ refundOrder?.id }}</p>
         <label class="block text-sm font-medium mb-1">Reason</label>
         <textarea v-model="refundReason" rows="4" class="w-full border rounded p-2 mb-4" placeholder="Describe the issue"></textarea>
@@ -1029,7 +1029,7 @@ onUnmounted(() => {
             @click="submitRefund"
             :disabled="requestingRefund"
             class="flex-1 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:bg-gray-400"
-          >{{ requestingRefund ? 'Submitting...' : 'Submit Refund' }}</button>
+          >{{ requestingRefund ? 'Submitting...' : 'Submit Request' }}</button>
           <button
             @click="showRefundDialog = false"
             class="flex-1 bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700"

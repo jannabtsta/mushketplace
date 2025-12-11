@@ -77,10 +77,10 @@ onUnmounted(() => {
 
 <template>
   <div class="p-6 max-w-7xl mx-auto bg-white rounded shadow">
-    <h2 class="text-2xl font-bold mb-4">Refund Requests</h2>
+    <h2 class="text-2xl font-bold mb-4">Revert Order Requests</h2>
 
     <div v-if="loading && !initialLoaded" class="py-8 text-center text-gray-500">Loading...</div>
-    <div v-else-if="initialLoaded && refunds.length === 0" class="py-8 text-center text-gray-500">No refunds found.</div>
+    <div v-else-if="initialLoaded && refunds.length === 0" class="py-8 text-center text-gray-500">No request found.</div>
 
     <div v-else class="space-y-4">
       <div v-for="r in refunds" :key="r.id" class="border rounded p-4">

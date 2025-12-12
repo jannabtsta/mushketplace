@@ -30,6 +30,17 @@ const current_password = ref('');
 const new_password = ref('');
 const confirm_password = ref('');
 
+// NEW: Suffix for contact number
+const contact_suffix = ref('');
+
+// NEW: Password visibility toggles
+const showCurrentPassword = ref(false);
+const showNewPassword = ref(false);
+const showConfirmPassword = ref(false);
+
+// NEW: Field errors
+const fieldErrors = ref({});
+
 // Force-change banner
 const forcePasswordChange = ref(localStorage.getItem('force_password_change') === 'true');
 
@@ -63,6 +74,19 @@ async function loadUser() {
     let u = data?.data || data?.message || data?.user || data;
     if (!u || !u.id) return router.push({ name: 'login' });
 
+    const rawContact = u.contact_no || u.contact_number || '';
+    // Extract suffix for input field
+    if (rawContact.startsWith('+63')) {
+        contact_suffix.value = rawContact.substring(3);
+    } else if (rawContact.startsWith('63')) {
+        contact_suffix.value = rawContact.substring(2);
+    } else if (rawContact.startsWith('0')) {
+        contact_suffix.value = rawContact.substring(1);
+    } else {
+        contact_suffix.value = rawContact;
+    }
+
+
     form.value = {
       userId: u.id,
       email: u.email || '',
@@ -70,7 +94,7 @@ async function loadUser() {
       middle_name: u.middle_name || '',
       last_name: u.last_name || '',
       role: u.role || '',
-      contact_no: u.contact_no || u.contact_number || '',
+      contact_no: rawContact,
       // CHANGED: store only street in the Address field to avoid re-appending parts
       address: cleanStreet(u.address || '', u.barangay || '', u.municipality || '', u.province || ''),
       barangay: u.barangay || '',
@@ -93,13 +117,20 @@ async function loadUser() {
 async function saveProfile() {
   if (!form.value.userId) return;
 
+  // NEW: Run validation before saving
+  validateAllFields();
+  if (Object.values(fieldErrors.value).some(err => err)) {
+    alert('Please fix the errors before saving.');
+    return;
+  }
+
   const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
   const payload = {
     first_name: norm(form.value.first_name),
     middle_name: norm(form.value.middle_name),
     last_name: norm(form.value.last_name),
-    contact_no: norm(form.value.contact_no),
+    contact_no: `+63${contact_suffix.value}`,
     address: norm(form.value.address),
     barangay: norm(form.value.barangay),
     municipality: norm(form.value.municipality),
@@ -126,7 +157,7 @@ async function changePassword() {
   }
   try {
     setAuthHeader();
-    const res = await axios.post('/api/user/change-password', {
+    const res = await axios.post('http://127.0.0.1:8000/api/user/change-password', {
       current_password: current_password.value,
       password: new_password.value,
       password_confirmation: confirm_password.value
@@ -206,6 +237,67 @@ const BARANGAYS_BY_CITY = {
   ].map(b => ({ label: b, value: b })),
 };
 
+// NEW: Reused validation and formatting from Registration.vue
+const maxBirth = computed(() => {
+  const now = new Date();
+  const adult = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+  return adult.toISOString().split('T')[0];
+});
+
+const blockDigitsKeydown = (e) => {
+  if (/^[0-9]$/.test(e.key) || (e.code && /^Numpad[0-9]$/.test(e.code))) {
+    e.preventDefault();
+  }
+};
+
+const handleContactInput = (event) => {
+    let val = event.target.value.replace(/\D/g, '');
+    if (val.length > 10) {
+        val = val.slice(0, 10);
+    }
+    contact_suffix.value = val;
+};
+
+const formatName = (field) => {
+  if (!form.value[field]) return;
+  let val = form.value[field]
+    .replace(/[0-9]/g, '')
+    .replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s\-'.]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\-+/g, '-')
+    .trim();
+  val = val.replace(/(?:^|[\s\-'])\S/g, (c) => c.toUpperCase());
+  form.value[field] = val;
+};
+
+const validateField = (name) => {
+  const v = form.value;
+  const set = (msg = '') => (fieldErrors.value[name] = msg);
+
+  switch (name) {
+    case 'first_name':
+      set(!v.first_name ? 'First name is required.' : !/^[\p{L}\s\-'.]+$/u.test(v.first_name) ? 'Invalid characters.' : '');
+      break;
+    case 'last_name':
+      set(!v.last_name ? 'Last name is required.' : !/^[\p{L}\s\-'.]+$/u.test(v.last_name) ? 'Invalid characters.' : '');
+      break;
+    case 'middle_name':
+      set(v.middle_name && !/^[\p{L}\s\-'.]+$/u.test(v.middle_name) ? 'Invalid characters.' : '');
+      break;
+    case 'birth_day':
+      if (!v.birth_day) return set('Birth date is required.');
+      set(v.birth_day > maxBirth.value ? 'You must be at least 18 years old.' : '');
+      break;
+  }
+};
+
+const validateAllFields = () => {
+  validateField('first_name');
+  validateField('last_name');
+  validateField('middle_name');
+  validateField('birth_day');
+};
+
 // Computed options
 const cityOptions = computed(() => CITIES_BY_PROVINCE[form.value.province] || []);
 const barangayOptions = computed(() => BARANGAYS_BY_CITY[form.value.municipality] || []);
@@ -239,20 +331,35 @@ watch(() => form.value.municipality, () => {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
               <!-- Left Column: Basic + Address -->
               <div>
-                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">First Name</label>
-                <InputText v-model="form.first_name" class="w-full mb-4" />
+                <label class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">
+                  First Name
+                  <span v-if="fieldErrors.first_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.first_name }}</span>
+                </label>
+                <InputText v-model="form.first_name" class="w-full mb-4" @keydown="blockDigitsKeydown" @input="formatName('first_name')" @blur="validateField('first_name')" :class="{'p-invalid': fieldErrors.first_name}" />
 
-                <label class="block text-xl font-medium mb-2">Middle Name</label>
-                <InputText v-model="form.middle_name" class="w-full mb-4" />
+                <label class="block text-xl font-medium mb-2">
+                  Middle Name
+                  <span v-if="fieldErrors.middle_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.middle_name }}</span>
+                </label>
+                <InputText v-model="form.middle_name" class="w-full mb-4" @keydown="blockDigitsKeydown" @input="formatName('middle_name')" @blur="validateField('middle_name')" :class="{'p-invalid': fieldErrors.middle_name}" />
 
-                <label class="block text-xl font-medium mb-2">Last Name</label>
-                <InputText v-model="form.last_name" class="w-full mb-4" />
+                <label class="block text-xl font-medium mb-2">
+                  Last Name
+                  <span v-if="fieldErrors.last_name" class="text-red-500 text-sm ml-2">- {{ fieldErrors.last_name }}</span>
+                </label>
+                <InputText v-model="form.last_name" class="w-full mb-4" @keydown="blockDigitsKeydown" @input="formatName('last_name')" @blur="validateField('last_name')" :class="{'p-invalid': fieldErrors.last_name}" />
 
                 <label class="block text-xl font-medium mb-2">Email</label>
-                <InputText v-model="form.email" type="email" class="w-full mb-4" :readonly="true" />
+                <div class="p-input-icon-right w-full mb-4">
+                    <i class="pi pi-lock" />
+                    <InputText v-model="form.email" type="email" class="w-full" :readonly="true" />
+                </div>
 
                 <label class="block text-xl font-medium mb-2">Contact Number</label>
-                <InputText v-model="form.contact_no" class="w-full mb-4" />
+                <div class="p-inputgroup w-full mb-4">
+                    <span class="p-inputgroup-addon">+63</span>
+                    <InputText :value="contact_suffix" @input="handleContactInput" placeholder="9xxxxxxxxx" maxlength="10" />
+                </div>
 
                 <label class="block text-xl font-medium mb-2">Address</label>
                 <InputText v-model="form.address" class="w-full mb-4" />
@@ -295,8 +402,11 @@ watch(() => form.value.municipality, () => {
                   </div>
                 </div>
 
-                <label class="block text-xl font-medium mb-2 mt-4">Birth Day</label>
-                <InputText v-model="form.birth_day" type="date" class="w-full mb-6" />
+                <label class="block text-xl font-medium mb-2 mt-4">
+                  Birth Day
+                  <span v-if="fieldErrors.birth_day" class="text-red-500 text-sm ml-2">- {{ fieldErrors.birth_day }}</span>
+                </label>
+                <InputText v-model="form.birth_day" type="date" class="w-full mb-6" :max="maxBirth" @blur="validateField('birth_day')" :class="{'p-invalid': fieldErrors.birth_day}" />
 
                 <div class="flex gap-4 mt-2">
                   <Button label="Save Profile" class="p-button-success" @click="saveProfile" />
@@ -324,11 +434,20 @@ watch(() => form.value.municipality, () => {
                 <div class="mt-6">
                   <h3 class="text-lg font-semibold mb-4">Change Password</h3>
                   <label class="block mb-2">Current Password</label>
-                  <InputText v-model="current_password" type="password" class="w-full mb-3" />
+                  <div class="p-input-icon-right w-full mb-3">
+                    <i :class="showCurrentPassword ? 'pi pi-eye' : 'pi pi-eye-slash'" @click="showCurrentPassword = !showCurrentPassword" />
+                    <InputText v-model="current_password" :type="showCurrentPassword ? 'text' : 'password'" class="w-full" />
+                  </div>
                   <label class="block mb-2">New Password</label>
-                  <InputText v-model="new_password" type="password" class="w-full mb-3" />
+                  <div class="p-input-icon-right w-full mb-3">
+                    <i :class="showNewPassword ? 'pi pi-eye' : 'pi pi-eye-slash'" @click="showNewPassword = !showNewPassword" />
+                    <InputText v-model="new_password" :type="showNewPassword ? 'text' : 'password'" class="w-full" />
+                  </div>
                   <label class="block mb-2">Confirm New Password</label>
-                  <InputText v-model="confirm_password" type="password" class="w-full mb-4" />
+                  <div class="p-input-icon-right w-full mb-4">
+                    <i :class="showConfirmPassword ? 'pi pi-eye' : 'pi pi-eye-slash'" @click="showConfirmPassword = !showConfirmPassword" />
+                    <InputText v-model="confirm_password" :type="showConfirmPassword ? 'text' : 'password'" class="w-full" />
+                  </div>
                   <div class="flex justify-start">
                     <Button label="Change Password" class="p-button-warning" @click="changePassword" />
                   </div>
@@ -344,5 +463,16 @@ watch(() => form.value.municipality, () => {
 </template>
 
 <style scoped>
-/* ...existing code... */
+.p-input-icon-right > .p-inputtext {
+  width: 100%;
+}
+.p-input-icon-right > i {
+  cursor: pointer;
+}
+.p-invalid {
+  border-color: #f87171 !important;
+}
+.text-red-500 {
+  color: #ef4444;
+}
 </style>

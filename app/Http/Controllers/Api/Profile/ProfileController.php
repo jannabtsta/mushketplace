@@ -52,7 +52,15 @@ class ProfileController extends Controller
 
         $validator = Validator::make($data, [
             'current_password' => 'required|string',
-            'password' => 'required|string|min:6|confirmed'
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'
+            ]
+        ], [
+            'password.regex' => 'Password must include upper, lower, number, and symbol.'
         ]);
 
         if ($validator->fails()) {

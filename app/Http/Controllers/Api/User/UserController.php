@@ -218,13 +218,22 @@ class UserController extends Controller
             }
         }
 
+        $adultDate = now()->subYears(18)->toDateString();
+
         //validation of the data
         $validator = Validator::make($data, [
             // CHANGED: email is optional, but validated if present
             'email' => 'sometimes|required|string|email:rfc,dns|max:255|unique:users,email,' . $id,
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
+            'first_name' => ['required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'last_name' => ['required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
+            'birth_day' => 'sometimes|required|date|before_or_equal:' . $adultDate,
             'business_name' => ['nullable','string','max:255'],
+        ], [
+            'birth_day.before_or_equal' => 'You must be at least 18 years old.',
+            'first_name.regex' => 'First name contains invalid characters.',
+            'middle_name.regex' => 'Middle name contains invalid characters.',
+            'last_name.regex' => 'Last name contains invalid characters.',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);

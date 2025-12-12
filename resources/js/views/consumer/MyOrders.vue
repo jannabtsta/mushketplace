@@ -191,9 +191,8 @@ const filteredOrders = () => {
         o => ACTIVE_STATUSES.includes(o.status) || o.refund_status === 'pending'
       );
     case 'completed':
-      return orders.value.filter(o => o.status === 'delivered');
-    case 'cancelled':
-      return orders.value.filter(o => o.status === 'cancelled');
+      // CHANGED: include both delivered and cancelled
+      return orders.value.filter(o => ['delivered', 'cancelled'].includes(o.status));
     default:
       return orders.value;
   }
@@ -522,9 +521,7 @@ onUnmounted(() => {
       <button @click="activeTab = 'completed'" :class="['px-4 py-2 font-semibold', activeTab === 'completed' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600']">
         Completed
       </button>
-      <button @click="activeTab = 'cancelled'" :class="['px-4 py-2 font-semibold', activeTab === 'cancelled' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600']">
-        Cancelled
-      </button>
+      <!-- REMOVED: Cancelled tab button -->
     </div>
     
     <div v-if="loading" class="text-center py-8">Loading...</div>

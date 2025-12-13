@@ -105,7 +105,7 @@ const addStock = async () => {
     <!-- LOW STOCK WARNING -->
     <div v-if="selectedItem && Number(selectedItem.stock || 0) < 5" class="mb-4">
       <div class="bg-red-150 border border-red-400 text-red-700 px-5 py-2 rounded">
-        Warning: Stock for <strong>{{ selectedItem.name }}</strong> is low ({{ Number(selectedItem.stock || 0).toFixed(3) }} kg left).
+        Warning: Stock for <strong>{{ selectedItem.name }}</strong> is low ({{ Number(selectedItem.stock || 0).toFixed(2) }} kg left).
       </div>
     </div>
 
@@ -116,7 +116,7 @@ const addStock = async () => {
           <option value="" disabled>Select variant</option>
           <!-- show SELLING price instead of farmer price -->
           <option v-for="item in items" :key="item.id" :value="item.id">
-            {{ item.name }} --- ₱{{ item.selling_price }}
+            {{ item.name }} --- ₱{{ Number(item.selling_price).toFixed(2) }}
           </option>
         </select>
       </div>

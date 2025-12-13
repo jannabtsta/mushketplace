@@ -184,7 +184,7 @@ const confirmDelete = async () => {
       <div v-for="t in totals" :key="t.item_id" class="p-4 bg-white rounded-lg shadow">
         <div class="text-lg font-medium">{{ t.item_name || t.item_variant || '—' }}</div>
         <div class="text-sm text-gray-600">{{ t.item_variant ? `Variant: ${t.item_variant}` : '' }}</div>
-        <div class="mt-3 text-2xl font-bold">{{ Number(t.total_qty).toFixed(3) }} kg</div>
+        <div class="mt-3 text-2xl font-bold">{{ Number(t.total_qty).toFixed(2) }} kg</div>
       <!-- <div class="text-sm text-gray-500">Total sales: ₱{{ Number(t.total_sales).toFixed(2) }}</div> --> 
       </div>
     </div>
@@ -219,7 +219,7 @@ const confirmDelete = async () => {
               />
               <span v-else class="text-xs text-gray-400">No image</span>
             </td>
-            <td class="p-3">{{ Number(h.qty).toFixed(3) }}</td>
+            <td class="p-3">{{ Number(h.qty).toFixed(2) }}</td>
             <td class="p-3">₱{{ Number(h.total_sales).toFixed(2) }}</td>
             <td class="p-3">{{ h.farmer?.business_name || h.farmer_id || '—' }}</td>
             <td class="p-3">{{ new Date(h.created_at).toLocaleString() }}</td>

@@ -221,7 +221,7 @@ onUnmounted(() => {
   clock && clearInterval(clock);
 });
 
-const fmtWeight = (n) => Number(n || 0).toFixed(3);
+const fmtWeight = (n) => Number(n || 0).toFixed(2);
 const fmtTotal = (items) =>
   (items || []).reduce((s, it) => s + (Number(it.price || 0) * Number(it.quantity || 0)), 0).toFixed(2);
 

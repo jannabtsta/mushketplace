@@ -227,8 +227,8 @@ const filteredItems = computed(() => {
           <td class="p-2">{{ it.id }}</td>
           <td class="p-2">{{ it.name }}</td>
           <td class="p-2">{{ it.variant }}</td>
-          <td class="p-2">{{ it.farmer_price }}</td>
-          <td class="p-2">{{ it.selling_price }}</td>
+          <td class="p-2">₱{{ Number(it.farmer_price).toFixed(2) }}</td>
+          <td class="p-2">₱{{ Number(it.selling_price).toFixed(2) }}</td>
           <td class="p-2">
             <img v-if="it.variant_image_url" :src="it.variant_image_url" alt="Variant Image" class="w-12 h-12 object-cover rounded" />
             <span v-else class="text-xs text-gray-400">No image</span>

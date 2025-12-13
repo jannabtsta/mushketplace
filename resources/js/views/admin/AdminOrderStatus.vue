@@ -91,7 +91,7 @@ const loadOrders = async (force = false) => {
             // compute total kg if not present
             if (!Number.isFinite(Number(o.total_kg))) {
                 const kg = (Array.isArray(o.items) ? o.items : []).reduce((s, it) => s + Number(it.quantity || 0), 0);
-                o.total_kg = Number(kg.toFixed(3));
+                o.total_kg = Number(kg.toFixed(2));
             }
             // normalize delivery charge with fallback to user's delivery_fee
             const dc = parseFloat(o.delivery_charge);
@@ -385,7 +385,7 @@ const telHref = (num) => {
                 <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
                     <span class="font-bold">Low Stock Alert:</span>
                     <span v-for="o in displayedOrders.filter(o => Number(o.total_kg) < 5)" :key="o.id">
-                        Order #{{ o.id }}: {{ Number(o.total_kg).toFixed(3) }} kg (below minimum 5kg)
+                        Order #{{ o.id }}: {{ Number(o.total_kg).toFixed(2) }} kg (below minimum 5kg)
                     </span>
                 </div>
             </div>
@@ -424,7 +424,7 @@ const telHref = (num) => {
                             <a v-if="o.consumer_contact_no" :href="telHref(o.consumer_contact_no)" class="text-blue-600 hover:underline">{{ o.consumer_contact_no }}</a>
                             <span v-else>—</span>
                         </p>
-                        <p><span class="text-gray-600">Total:</span> <span class="font-bold">₱{{ grandTotal(o).toFixed(2) }}</span> ({{ Number(o.total_kg || 0).toFixed(3) }} kg)</p>
+                        <p><span class="text-gray-600">Total:</span> <span class="font-bold">₱{{ grandTotal(o).toFixed(2) }}</span> ({{ Number(o.total_kg || 0).toFixed(2) }} kg)</p>
                         <div v-if="o.rider_id" class="text-xs bg-blue-50 p-1.5 rounded">
                             <span class="font-semibold text-blue-800">Rider:</span> {{ o.rider_name }}
                         </div>
@@ -453,7 +453,7 @@ const telHref = (num) => {
                                     :value="r.rider_id"
                                 >
                                     {{ r.name || ('Rider #' + r.rider_id) }}
-                                    ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg
+                                    ({{ Number(r.vehicle_capacity_kilo || 0).toFixed(2) }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ Number(r.available_capacity_kilo || 0).toFixed(2) }}kg
                                 </option>
                             </select>
                             <Button

@@ -30,7 +30,7 @@ const loadOrders = async () => {
     if (typeof o.items === 'string') {
       try { o.items = JSON.parse(o.items) || []; } catch { o.items = []; }
     }
-    o.total_kg = Number(o.total_kg || o.items?.reduce((s, it) => s + Number(it.quantity || 0), 0) || 0).toFixed(3);
+    o.total_kg = Number(o.total_kg || o.items?.reduce((s, it) => s + Number(it.quantity || 0), 0) || 0).toFixed(2);
     return o;
   });
   orders.value = rows;
@@ -126,7 +126,7 @@ const assign = async (order) => {
                     :key="r.rider_id"
                     :value="r.rider_id"
                   >
-                    {{ r.name || ('Rider #' + r.rider_id) }} ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg
+                    {{ r.name || ('Rider #' + r.rider_id) }} ({{ Number(r.vehicle_capacity_kilo || 0).toFixed(2) }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ Number(r.available_capacity_kilo || 0).toFixed(2) }}kg
                   </option>
                 </select>
 

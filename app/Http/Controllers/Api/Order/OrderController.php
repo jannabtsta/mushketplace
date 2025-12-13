@@ -185,6 +185,13 @@ class OrderController extends Controller
                         : asset($o->proof_of_payment_path);
                 }
 
+                // NEW: normalize qr_code_url to an absolute URL
+                if (isset($o->qr_code_url) && $o->qr_code_url) {
+                    $o->qr_code_url = str_starts_with($o->qr_code_url, 'http')
+                        ? $o->qr_code_url
+                        : asset($o->qr_code_url);
+                }
+
                 // NORMALIZE: ensure payment_expiry is ISO-8601 (browser-friendly) in PH time
                 if (isset($o->payment_expiry) && $o->payment_expiry) {
                     try {
@@ -425,11 +432,17 @@ class OrderController extends Controller
         if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
             $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
         }
-        // NEW: make proof_of_payment_path absolute for single-order response as well
+        // NEW: normalize proof_of_payment_path to an absolute URL for single order view
         if (isset($order->proof_of_payment_path) && $order->proof_of_payment_path) {
             $order->proof_of_payment_path = str_starts_with($order->proof_of_payment_path, 'http')
                 ? $order->proof_of_payment_path
                 : asset($order->proof_of_payment_path);
+        }
+        // NEW: normalize qr_code_url to an absolute URL for single order view
+        if (isset($order->qr_code_url) && $order->qr_code_url) {
+            $order->qr_code_url = str_starts_with($order->qr_code_url, 'http')
+                ? $order->qr_code_url
+                : asset($order->qr_code_url);
         }
         if (isset($order->refund_evidence) && is_string($order->refund_evidence)) {
             $decoded = json_decode($order->refund_evidence, true);

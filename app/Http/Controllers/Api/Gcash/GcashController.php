@@ -301,9 +301,14 @@ class GcashController extends Controller
         }
 
         // NEW: if this gcash_request is associated with an order, start the payment expiry countdown
+        // AND save the QR code URL to the order itself.
         $paymentExpiry = null;
         if (!empty($gr->order_id)) {
             try {
+                // Store the public URL of the QR code on the order record
+                $qrUrl = asset('storage/' . $path);
+                DB::table('orders')->where('id', $gr->order_id)->update(['qr_code_url' => $qrUrl]);
+
                 // Resolve OrderController via the container (ensures any DI is honored)
                 $orderController = app(\App\Http\Controllers\Api\Order\OrderController::class);
                 $startResp = $orderController->startPaymentExpiry($request, $gr->order_id);

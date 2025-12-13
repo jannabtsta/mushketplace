@@ -55,7 +55,9 @@ const acceptOrder = async (o) => {
 };
 
 const declineOrder = async (o, force = false) => {
-  if (!force && !confirm(`Decline Order #${o.id}?`)) return;
+  // REMOVE native confirm prompt usage; rely on our custom modal
+  // if (!force && !confirm(`Decline Order #${o.id}?`)) return;
+  if (!force && !o) return; // guard, handled by modal confirm
   if (saving.value[o.id]) return;
   saving.value[o.id] = true;
   try {
@@ -64,7 +66,7 @@ const declineOrder = async (o, force = false) => {
     autoDeclined.delete(o.id);
     await loadOrders();
   } catch (e) {
-    if (force) autoDeclined.delete(o.id);
+    if (force && o) autoDeclined.delete(o.id);
     alert(e.response?.data?.message || 'Decline failed');
   } finally {
     saving.value[o.id] = false;
@@ -353,6 +355,27 @@ const showStatusInfo = (status) => {
 // NEW: proof viewer state (mirror MyOrders)
 const showProofViewerDialog = ref(false);
 const proofUrl = ref(null);
+
+// NEW: custom decline confirmation modal state
+const showDeclineConfirm = ref(false);
+const decliningOrder = ref(null);
+const declineMessage = computed(() => decliningOrder.value ? `Decline Order #${decliningOrder.value.id}?` : '');
+
+const promptDecline = (o) => {
+  decliningOrder.value = o;
+  showDeclineConfirm.value = true;
+};
+const confirmDecline = async () => {
+  const o = decliningOrder.value;
+  showDeclineConfirm.value = false;
+  if (!o) return;
+  await declineOrder(o, true); // use force to skip any confirm branch
+  decliningOrder.value = null;
+};
+const cancelDecline = () => {
+  showDeclineConfirm.value = false;
+  decliningOrder.value = null;
+};
 </script>
 
 <template>
@@ -482,7 +505,7 @@ const proofUrl = ref(null);
             <button
               class="flex-1 bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
               :disabled="saving[o.id]"
-              @click="declineOrder(o)"
+              @click="promptDecline(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Decline' }}</button>
           </div>
           <p v-if="o.status === 'assigned'" class="mt-2 text-lg text-red-600 text-center">
@@ -774,6 +797,18 @@ const proofUrl = ref(null);
           {{ uploadingPop ? 'Uploading…' : 'Upload' }}
         </button>
         <button class="flex-1 bg-gray-400 text-white px-3 py-2 rounded" @click="showPopDialog = false">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: Decline Confirmation Modal -->
+  <div v-if="showDeclineConfirm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-lg">
+      <h3 class="text-lg font-semibold mb-3">Confirm</h3>
+      <p class="text-sm text-gray-800 mb-5">{{ declineMessage }}</p>
+      <div class="flex gap-2 justify-end">
+        <button class="px-4 py-2 rounded bg-gray-200" @click="cancelDecline">Cancel</button>
+        <button class="px-4 py-2 rounded bg-red-600 text-white" @click="confirmDecline">OK</button>
       </div>
     </div>
   </div>

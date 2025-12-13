@@ -496,20 +496,21 @@ class OrderController extends Controller
         $storedPaths = [];
         foreach ($files as $file) {
             if (!$file) continue;
+            // store on public disk under order_proofs
             $path = $file->store('public/order_proofs', 'public');
+            // keep relative storage path in DB column
             $publicPath = str_replace('public/', 'storage/public/', $path);
             $storedPaths[] = $publicPath;
         }
-
         $primary = $storedPaths[0] ?? null;
 
         $updateData = [
+            // CHANGED: ensure proof is stored in orders.proof_of_payment_path
             'proof_of_payment_path' => $primary,
             'proof_reference' => $request->input('reference'),
             'status' => 'awaiting_verification',
             'updated_at' => Carbon::now(),
         ];
-
         // Optional extra column if exists
         if (Schema::hasColumn('orders', 'proof_of_payment_paths')) {
             $updateData['proof_of_payment_paths'] = json_encode($storedPaths);
@@ -519,8 +520,8 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => 'Proof(s) uploaded successfully',
-            'path' => $primary,
-            'paths' => $storedPaths,
+            'path' => $primary ? asset($primary) : null,
+            'paths' => array_map(fn($p) => asset($p), $storedPaths),
             'reference' => $request->input('reference')
         ], 200);
     }
@@ -620,6 +621,8 @@ class OrderController extends Controller
                 'o.updated_at',
                 'o.note_to_seller', // NEW
                 'o.delivery_instructions', // NEW
+                'o.proof_of_delivery_path', // NEW
+                'o.proof_of_payment_path', // NEW
                 'uc.name as consumer_name',
                 'uc.contact_no as consumer_contact_no', // ADDED: Consumer contact number
                 'uc.address as consumer_address',
@@ -646,6 +649,17 @@ class OrderController extends Controller
                 }
                 if (isset($o->updated_at) && $o->updated_at) {
                     try { $o->updated_at = Carbon::parse($o->updated_at)->setTimezone('Asia/Manila')->toIso8601String(); } catch (\Throwable $e) {}
+                }
+                // NEW: Normalize proof paths to be absolute URLs
+                if (isset($o->proof_of_delivery_path) && $o->proof_of_delivery_path) {
+                    $o->proof_of_delivery_path = str_starts_with($o->proof_of_delivery_path, 'http')
+                        ? $o->proof_of_delivery_path
+                        : url($o->proof_of_delivery_path);
+                }
+                if (isset($o->proof_of_payment_path) && $o->proof_of_payment_path) {
+                    $o->proof_of_payment_path = str_starts_with($o->proof_of_payment_path, 'http')
+                        ? $o->proof_of_payment_path
+                        : url($o->proof_of_payment_path);
                 }
                 return $o;
             });
@@ -839,6 +853,12 @@ class OrderController extends Controller
                         ? $o->proof_of_delivery_path
                         : asset($o->proof_of_delivery_path);
                 }
+                // NEW: normalize payment proof path to absolute URL to avoid /rider/ prefix
+                if (isset($o->proof_of_payment_path) && $o->proof_of_payment_path) {
+                    $o->proof_of_payment_path = str_starts_with($o->proof_of_payment_path, 'http')
+                        ? $o->proof_of_payment_path
+                        : asset($o->proof_of_payment_path);
+                }
                 if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
                     $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
                 }
@@ -1001,7 +1021,11 @@ class OrderController extends Controller
             return response()->json(['message' => 'Mark dropped-off first'], 422);
         }
         if (empty($order->proof_of_delivery_path)) {
-            return response()->json(['message' => 'Upload proof before completing delivery'], 422);
+            return response()->json(['message' => 'Upload proof of delivery before completing'], 422);
+        }
+        // NEW: For COD, require payment proof too
+        if (strtolower((string)$order->payment_method) === 'cod' && empty($order->proof_of_payment_path)) {
+            return response()->json(['message' => 'Upload proof of payment for COD before completing'], 422);
         }
 
         DB::table('orders')->where('id', $order->id)->update([
@@ -1029,6 +1053,10 @@ class OrderController extends Controller
 
         if (strtolower((string)$order->status) !== 'dropped_off') {
             return response()->json(['message' => 'Order must be dropped off first'], 422);
+        }
+        // NEW: For COD, require payment proof too (as requested parity)
+        if (strtolower((string)$order->payment_method) === 'cod' && empty($order->proof_of_payment_path)) {
+            return response()->json(['message' => 'Upload proof of payment for COD before marking not delivered'], 422);
         }
 
         // Compute quality fee: 15% of (subtotal + delivery_charge)
@@ -1381,5 +1409,58 @@ class OrderController extends Controller
         }
         $fee = $rates['base_rate'] + ($km * $rates['per_km_rate']);
         return round(min(max($fee, 0), self::MAX_DELIVERY_FEE), 2);
+    }
+
+    // NEW: Rider uploads proof of payment for COD at delivery site
+    public function uploadRiderPaymentProof(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
+        $rider = DB::table('riders')->where('user_id', $user->id)->first();
+        if (!$rider) return response()->json(['message' => 'Rider profile not found'], 404);
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order || (int)$order->rider_id !== (int)$rider->rider_id) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        if (strtolower((string)$order->payment_method) !== 'cod') {
+            return response()->json(['message' => 'Payment proof is only required for COD orders'], 422);
+        }
+        if (!in_array(strtolower((string)$order->status), ['out_for_delivery', 'dropped_off'])) {
+            return response()->json(['message' => 'Upload allowed only during delivery'], 422);
+        }
+
+        $request->validate([
+            'proof' => 'required|array',
+            'proof.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+
+        $files = $request->file('proof') ?? [];
+        $storedPaths = [];
+        foreach ($files as $f) {
+            if (!$f) continue;
+            $path = $f->store('public/cod_payment_proofs', 'public');
+            $publicPath = str_replace('public/', 'storage/public/', $path);
+            $storedPaths[] = $publicPath;
+        }
+        $primary = $storedPaths[0] ?? null;
+
+        // Store primary path in orders.proof_of_payment_path
+        $update = [
+            'proof_of_payment_path' => $primary,
+            'updated_at' => Carbon::now(),
+        ];
+        // If multi-path column exists, store array
+        if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'proof_of_payment_paths')) {
+            $update['proof_of_payment_paths'] = json_encode($storedPaths);
+        }
+
+        DB::table('orders')->where('id', $order->id)->update($update);
+
+        return response()->json([
+            'message' => 'COD payment proof uploaded',
+            'path' => $primary ? asset($primary) : null,
+            'paths' => array_map(fn($p) => asset($p), $storedPaths),
+        ], 200);
     }
 }

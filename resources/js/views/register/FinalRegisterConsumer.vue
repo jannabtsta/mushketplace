@@ -138,6 +138,8 @@ if (route.query?.address) {
               <p>To ensure the integrity of the delivery logistics, an order may NOT be cancelled by the Customer on the day the order is scheduled for or dispatched for delivery. Any cancellation request must be submitted and confirmed prior to the designated delivery date. Attempted cancellations on the day of delivery will be rejected, and the Customer will be charged for the order.</p>
               <h4>4.4 Delivery Rider Issues and Administration Handling</h4>
               <p>If a problem arises with the delivery, including, but not limited to, the assigned delivery rider's inability to complete the delivery task, the issue will be escalated to and exclusively managed by the Platform's administration, TGFM Farm. The Customer agrees that the Admin (TGFM Farm) will determine the appropriate resolution, which may include re-assigning the task, rescheduling the delivery, or other necessary steps, and the Admin's decision is final in resolving the logistics failure.</p>
+              <h5>4.5 Failed Delivery and Quality Fee Investigation</h5>
+              <p>In the event of a failed delivery attempt, TGFM Farm (Admin) will first conduct an internal investigation to determine the cause of the failure. This process involves reviewing delivery logs and rider reports. A Quality Fee penalty will only be charged to the Customer if and after the investigation concludes that the failure was due to factors attributable to the Customer (such as unavailability at the address, refusal to accept, or incorrect details). If the investigation determines that the Customer was not at fault, no penalty will be imposed.</p>
 
               <h3>5. Returns, Refunds, and Disputes</h3>
               <h4>5.1 Refund Eligibility</h4>

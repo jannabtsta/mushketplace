@@ -165,6 +165,49 @@ const uploadPod = async () => {
   }
 };
 
+// NEW: payment proof upload state
+const popOrder = ref(null);
+const popFiles = ref([]);
+const showPopDialog = ref(false);
+const uploadingPop = ref(false);
+
+const openPopDialog = (o) => {
+  popOrder.value = o;
+  popFiles.value = [];
+  showPopDialog.value = true;
+};
+const onPopFileChange = (e) => {
+  const picked = Array.from(e?.target?.files || []);
+  picked.forEach(f => {
+    if (!popFiles.value.some(x => x.name === f.name && x.size === f.size)) {
+      popFiles.value.push(f);
+    }
+  });
+  e.target.value = '';
+};
+const removePopFile = (idx) => { popFiles.value.splice(idx, 1); };
+const uploadPop = async () => {
+  if (!popOrder.value || !popFiles.value.length) {
+    alert('Select at least one payment proof file.');
+    return;
+  }
+  uploadingPop.value = true;
+  try {
+    auth();
+    const fd = new FormData();
+    popFiles.value.forEach(f => fd.append('proof[]', f));
+    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${popOrder.value.id}/payment-proof`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    showPopDialog.value = false;
+    await loadOrders();
+  } catch (e) {
+    alert(e.response?.data?.message || 'Failed to upload payment proof');
+  } finally {
+    uploadingPop.value = false;
+  }
+};
+
 onMounted(async () => {
   await loadOrders();
   poller = setInterval(loadOrders, 5000);
@@ -462,22 +505,44 @@ const proofUrl = ref(null);
               Upload Proof of Delivery
             </button>
 
-            <!-- Keep actions disabled until a proof is present -->
+            <!-- NEW: Upload Proof of Payment (COD only) -->
+            <button
+              v-if="String(o.payment_method || '').toLowerCase() === 'cod'"
+              class="w-full bg-amber-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
+              :disabled="saving[o.id]"
+              @click="openPopDialog(o)"
+            >
+              Upload Proof of Payment (COD)
+            </button>
+
+            <!-- Keep actions disabled until required proofs are present -->
             <button
               class="w-full bg-blue-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-              :disabled="saving[o.id] || !o.proof_of_delivery_path"
+              :disabled="
+                saving[o.id] ||
+                !o.proof_of_delivery_path ||
+                (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)
+              "
               @click="markDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Delivered' }}</button>
             <button
               class="w-full bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
-              :disabled="saving[o.id] || !o.proof_of_delivery_path"
+              :disabled="
+                saving[o.id] ||
+                !o.proof_of_delivery_path ||
+                (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)
+              "
               @click="markNotDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Not Delivered' }}</button>
+
             <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">
-              Upload proof to enable “Delivered” and “Not Delivered”.
+              Upload proof of delivery to enable actions.
+            </p>
+            <p class="text-xs text-amber-700" v-else-if="String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path">
+              Upload proof of payment (COD) to enable actions.
             </p>
 
-            <!-- Proof preview section -->
+            <!-- Proof preview section (delivery) -->
             <div v-else class="mt-2">
               <p class="text-xs text-gray-700 mb-1">Current proof:</p>
               <div class="flex flex-col items-center">
@@ -522,6 +587,38 @@ const proofUrl = ref(null);
                 <button
                   class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
                   @click="proofUrl = o.proof_of_delivery_path; showProofViewerDialog = true"
+                >
+                  View Proof (Fullscreen)
+                </button>
+              </div>
+            </div>
+
+            <!-- NEW: Payment proof preview and fullscreen viewer -->
+            <div
+              v-if="String(o.payment_method || '').toLowerCase() === 'cod' && o.proof_of_payment_path"
+              class="mt-3"
+            >
+              <p class="text-xs text-gray-700 mb-1">Payment proof (COD):</p>
+              <div class="flex flex-col items-center">
+                <template v-if="/\.(png|jpg|jpeg|gif|webp)$/i.test(o.proof_of_payment_path)">
+                  <img
+                    :src="o.proof_of_payment_path"
+                    alt="Proof of Payment"
+                    class="w-full max-w-xs h-auto object-contain border rounded"
+                  />
+                </template>
+                <template v-else>
+                  <a
+                    :href="o.proof_of_payment_path"
+                    target="_blank"
+                    class="text-xs text-blue-600 underline"
+                  >Open payment proof</a>
+                </template>
+              </div>
+              <div class="mt-2">
+                <button
+                  class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
+                  @click="proofUrl = o.proof_of_payment_path; showProofViewerDialog = true"
                 >
                   View Proof (Fullscreen)
                 </button>
@@ -655,6 +752,31 @@ const proofUrl = ref(null);
       </div>
     </div>
   </Dialog>
+
+  <!-- NEW: Payment Proof Dialog -->
+  <div v-if="showPopDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-5 w-full max-w-md">
+      <h3 class="text-lg font-semibold mb-3">Upload Proof of Payment (COD)</h3>
+      <p class="text-sm text-gray-600 mb-4">Order #{{ popOrder?.id }}</p>
+      <input type="file" accept="image/*,.pdf" multiple @change="onPopFileChange" class="mb-3 w-full" />
+      <div class="text-xs text-gray-500 mb-4">{{ popFiles.length }} file(s) selected</div>
+
+      <div v-if="popFiles.length" class="flex flex-wrap gap-2 mb-4">
+        <div v-for="(f,i) in popFiles" :key="f.name + '-' + f.lastModified + '-' + i" class="border rounded p-2 text-xs flex flex-col items-center w-24">
+          <div class="truncate w-full" :title="f.name">{{ f.name }}</div>
+          <div class="text-[10px] text-gray-500">{{ (f.size/1024).toFixed(1) }} KB</div>
+          <button type="button" @click="removePopFile(i)" class="mt-1 bg-red-500 text-white rounded px-1 py-0.5 text-[10px]">x</button>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button class="flex-1 bg-amber-600 text-white px-3 py-2 rounded disabled:bg-gray-400" :disabled="uploadingPop" @click="uploadPop">
+          {{ uploadingPop ? 'Uploading…' : 'Upload' }}
+        </button>
+        <button class="flex-1 bg-gray-400 text-white px-3 py-2 rounded" @click="showPopDialog = false">Cancel</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>

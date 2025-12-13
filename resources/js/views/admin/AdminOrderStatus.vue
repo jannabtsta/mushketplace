@@ -40,6 +40,7 @@ const pollTimer = ref(null);
 // NEW: proof viewer state for admin
 const showProofViewerDialog = ref(false);
 const proofUrl = ref(null);
+const proofOrder = ref(null); // NEW
 
 const replaceProducts = (rows) => {
     products.value.splice(0, products.value.length, ...rows);
@@ -477,11 +478,20 @@ const telHref = (num) => {
                         <div class="flex flex-wrap gap-2">
                             <Button label="Invoice" size="small" severity="secondary" @click="openInvoice(o)" class="flex-1" />
                             <Button label="Chat Consumer" size="small" severity="success" @click="openChatWith(o, 'consumer')" class="flex-1" />
+                            <!-- NEW: View Proofs Button -->
+                            <Button
+                                v-if="o.proof_of_delivery_path || o.proof_of_payment_path"
+                                label="View Proofs"
+                                size="small"
+                                severity="info"
+                                @click="proofOrder = o; showProofViewerDialog = true"
+                                class="flex-1"
+                            />
                         </div>
                     </div>
 
                     <!-- NEW: View Proof of Delivery button for completed orders -->
-                    <div v-if="activeTab === 'history' && (String(o.status || '').toLowerCase() === 'delivered')" class="mt-2">
+                    <!-- <div v-if="activeTab === 'history' && (String(o.status || '').toLowerCase() === 'delivered')" class="mt-2">
                         <button
                             v-if="o.proof_of_delivery_path"
                             class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
@@ -490,7 +500,7 @@ const telHref = (num) => {
                             View Proof of Delivery
                         </button>
                         <span v-else class="text-xs text-gray-500">No proof uploaded</span>
-                    </div>
+                    </div> -->
                 </div>
             </div>
         </div>
@@ -602,20 +612,38 @@ const telHref = (num) => {
         <Dialog
             v-model:visible="showProofViewerDialog"
             modal
-            header="Proof of Delivery"
+            header="Order Proofs"
             :closable="true"
             :dismissableMask="true"
+            @after-hide="proofOrder = null"
         >
-            <div class="p-2">
-                <!-- Image preview; fallback anchor if non-image -->
-                <template v-if="proofUrl && /\.(png|jpg|jpeg|gif|webp)$/i.test(proofUrl)">
-                    <img :src="proofUrl" alt="Proof of Delivery" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
-                </template>
-                <template v-else>
-                    <a v-if="proofUrl" :href="proofUrl" target="_blank" class="text-sm text-blue-600 underline">Open proof file</a>
-                </template>
+            <div v-if="proofOrder" class="p-2 space-y-4">
+                <!-- Proof of Delivery -->
+                <div v-if="proofOrder.proof_of_delivery_path">
+                    <h4 class="font-semibold mb-2">Proof of Delivery</h4>
+                    <img :src="proofOrder.proof_of_delivery_path" alt="Proof of Delivery" class="max-h-[60vh] w-auto mx-auto object-contain border rounded" />
+                </div>
+                <div v-else>
+                    <h4 class="font-semibold mb-2">Proof of Delivery</h4>
+                    <p class="text-sm text-gray-500">No proof of delivery uploaded.</p>
+                </div>
+
+                <!-- Proof of Payment (COD) -->
+                <div v-if="String(proofOrder.payment_method || '').toLowerCase() === 'cod'">
+                    <div class="border-t pt-4 mt-4">
+                        <div v-if="proofOrder.proof_of_payment_path">
+                            <h4 class="font-semibold mb-2">Proof of Payment (COD)</h4>
+                            <img :src="proofOrder.proof_of_payment_path" alt="Proof of Payment" class="max-h-[60vh] w-auto mx-auto object-contain border rounded" />
+                        </div>
+                        <div v-else>
+                            <h4 class="font-semibold mb-2">Proof of Payment (COD)</h4>
+                            <p class="text-sm text-gray-500">No proof of payment uploaded for this COD order.</p>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="mt-3 flex justify-end">
-                    <button class="bg-gray-200 px-3 py-1 rounded" @click="showProofViewerDialog = false; proofUrl = null">Close</button>
+                    <button class="bg-gray-200 px-3 py-1 rounded" @click="showProofViewerDialog = false">Close</button>
                 </div>
             </div>
         </Dialog>

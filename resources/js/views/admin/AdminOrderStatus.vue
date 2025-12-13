@@ -402,7 +402,13 @@ const telHref = (num) => {
                     <!-- Header -->
                     <div class="flex justify-between items-start mb-2">
                         <div>
-                            <h3 class="font-bold text-lg">Order #{{ o.id }}</h3>
+                            <h3 class="font-bold text-lg">
+                                Order #{{ o.id }}
+                                <!-- NEW: Show reverted order label -->
+                                <span v-if="o.refund_status === 'reverted'" class="ml-2 text-xs font-semibold text-white bg-purple-600 px-2 py-1 rounded-full">
+                                    Reverted Order
+                                </span>
+                            </h3>
                             <p class="text-xs text-gray-500">{{ o.created_at ? new Date(o.created_at).toLocaleString() : '' }}</p>
                         </div>
                         <div class="flex items-center gap-2">

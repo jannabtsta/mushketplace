@@ -48,7 +48,7 @@ const orderManagementAdmin = ref([
         items: [
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Delivery Rates', icon: 'pi pi-fw pi-sliders-h', to: '/admin/delivery-rates' },
-            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+            { label: 'Revert Order Requests', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -60,7 +60,7 @@ const orderManagementSuper = ref([
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Delivery Rates', icon: 'pi pi-fw pi-sliders-h', to: '/admin/delivery-rates' },
-            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+            { label: 'Revert Order Requests', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -209,7 +209,7 @@ const setAuthHeader = () => {
 
 // CHANGED: updateRefundsLabel now targets Order Management menus too
 const updateRefundsLabel = (count) => {
-    const label = count > 0 ? `Refunds (${count})` : 'Refunds';
+    const label = count > 0 ? `Revert Order Requests (${count})` : 'Revert Order Requests';
     const a = adminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
     if (a) a.label = label;
     const s = superAdminMenu.value?.[0]?.items?.find(i => i.to === '/admin/refunds');

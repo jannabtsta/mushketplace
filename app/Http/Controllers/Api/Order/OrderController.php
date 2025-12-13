@@ -1254,7 +1254,9 @@ class OrderController extends Controller
                 'u.contact_no as consumer_contact_no',
                 'u.address as consumer_address'
             )
-            ->whereNotNull('o.refund_status');
+            ->whereNotNull('o.refund_status')
+            // NEW: Exclude reverted orders from this list
+            ->where('o.refund_status', '!=', 'reverted');
 
         if (in_array($status, ['pending','approved','denied'])) {
             $q->where('o.refund_status', $status);
@@ -1343,7 +1345,8 @@ class OrderController extends Controller
         }
 
         DB::table('orders')->where('id', $order->id)->update([
-            'refund_status' => null,
+            // CHANGED: Set status to 'reverted' instead of null to flag it
+            'refund_status' => 'reverted',
             'refund_reason' => null,
             'refund_evidence' => null,
             // CHANGED: also revert order status to pending and clear rider so it re-enters assignment pool

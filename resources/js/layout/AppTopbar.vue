@@ -1,12 +1,11 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
-import AppConfigurator from './AppConfigurator.vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import mushketText from '@/assets/images/mushketText (1).png';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 
-const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
+const { toggleMenu } = useLayout();
 const router = useRouter();
 
 // NEW: Add user state and computed home route
@@ -76,6 +75,11 @@ function openProfile() {
 
     router.push({ name: 'userprofile' });
 }
+
+// NEW: open floating chat
+function openChat() {
+    window.dispatchEvent(new CustomEvent('open-chat'));
+}
 </script>
 
 <template>
@@ -97,19 +101,7 @@ function openProfile() {
 
         <div class="layout-topbar-actions">
             <div class="layout-config-menu">
-                <button type="button" class="layout-topbar-action" @click="toggleDarkMode">
-                    <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]" ></i>
-                </button>
-                <div class="relative">
-                    <button
-                        v-styleclass="{ selector: '@next', enterFromClass: 'hidden', enterActiveClass: 'animate-scalein', leaveToClass: 'hidden', leaveActiveClass: 'animate-fadeout', hideOnOutsideClick: true }"
-                        type="button"
-                        class="layout-topbar-action layout-topbar-action-highlight"
-                    >
-                        <i class="pi pi-palette"></i>
-                    </button>
-                    <AppConfigurator />
-                </div>
+                <!-- REMOVED: Dark mode and theme buttons -->
             </div>
 
             <button
@@ -121,12 +113,9 @@ function openProfile() {
 
             <div class="layout-topbar-menu hidden lg:block">
                 <div class="layout-topbar-menu-content">
-                    <button type="button" class="layout-topbar-action">
-                        <i class="pi pi-calendar"></i>
-                        <span>Calendar</span>
-                    </button>
-                    <button type="button" class="layout-topbar-action">
-                        <i class="pi pi-inbox"></i>
+                    <!-- REMOVED: Calendar button -->
+                    <button type="button" class="layout-topbar-action" @click="openChat">
+                        <i class="pi pi-comments"></i>
                         <span>Messages</span>
                     </button>
                     <button type="button" class="layout-topbar-action" @click="openProfile">

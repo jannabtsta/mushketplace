@@ -222,7 +222,84 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // Rider endpoints
     Route::get('/rider/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderOrders']);
-    Route::post('/rider/orders/{id}/accept', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderAccept']);
+
+    // CHANGED: wrap rider accept to notify admins
+    Route::post('/rider/orders/{id}/accept', function (Request $request, $id) {
+        // Call existing controller logic
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'riderAccept'], ['request' => $request, 'id' => $id]);
+
+        // After successful acceptance, notify admins
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Current user is rider; fetch rider + order context
+            $user = $request->user();
+            $rider = DB::table('riders as r')
+                ->join('users as u', 'u.id', '=', 'r.user_id')
+                ->where('u.id', $user->id)
+                ->select('r.rider_id', 'u.name as rider_name', 'u.email as rider_email', 'u.contact_no as rider_contact')
+                ->first();
+
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_address',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address'
+                )
+                ->first();
+
+            // Compute total kg from items
+            $totalKg = 0;
+            if ($order && isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'Rider Accepted Order';
+                $body = "A rider has accepted an order.\n\n"
+                    . "Order ID: " . ($order->id ?? $id) . "\n"
+                    . "Rider: " . ($rider->rider_name ?? 'N/A') . "\n"
+                    . "Rider Contact: " . ($rider->rider_contact ?? 'N/A') . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n";
+
+                foreach ($emails as $email) {
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt the original response
+            // \Log::error('Admin rider-accept alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
     Route::post('/rider/orders/{id}/decline', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDecline']);
     Route::post('/rider/orders/{id}/dropped-off', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDroppedOff']);
     Route::post('/rider/orders/{id}/delivery-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadDeliveryProof']);
@@ -244,7 +321,121 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/admin/refunds', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefunds']);
     Route::get('/admin/refunds/count', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundCounts']);
     Route::get('/admin/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminAllOrders']);
-    Route::post('/admin/orders/{id}/status', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminUpdateStatus']);
+    Route::post('/admin/orders/{id}/status', function (Request $request, $id) {
+        $target = strtolower(trim((string)$request->input('status', '')));
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'adminUpdateStatus'], ['request' => $request, 'id' => $id]);
+
+        // Notify rider when 'packed' (already added)
+        try {
+            $statusCode = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($statusCode !== 200) {
+                return $response;
+            }
+
+            if ($target === 'packed') {
+                // existing packed notification block
+                // Fetch order + rider user info
+                $order = DB::table('orders as o')
+                    ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+                    ->leftJoin('users as ru', 'ru.id', '=', 'r.user_id')
+                    ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                    ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                    ->where('o.id', (int)$id)
+                    ->select(
+                        'o.id',
+                        'o.items',
+                        'o.delivery_address',
+                        'uc.name as consumer_name',
+                        'uc.contact_no as consumer_contact',
+                        'c.delivery_address as consumer_delivery_address',
+                        'ru.email as rider_email',
+                        'ru.name as rider_name'
+                    )
+                    ->first();
+
+                if (!$order || empty($order->rider_email)) {
+                    return $response;
+                }
+
+                // Compute total kg from items
+                $totalKg = 0;
+                if (isset($order->items)) {
+                    $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                    foreach ($items as $it) {
+                        $totalKg += (float) ($it['quantity'] ?? 0);
+                    }
+                }
+
+                $subject = 'Package Ready for Pickup';
+                $body = "Hello " . ($order->rider_name ?: 'Rider') . ",\n\n"
+                    . "The package for your assigned order is now packed and ready for pickup.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Pickup/Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                    . "Please proceed to pick up the package.";
+
+                Mail::raw($body, function ($m) use ($order, $subject) {
+                    $m->to($order->rider_email)->subject($subject);
+                });
+            }
+
+            // NEW: notify consumer when marked 'out_for_delivery'
+            if ($target === 'out_for_delivery') {
+                // Fetch order + consumer info
+                $order = DB::table('orders as o')
+                    ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                    ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                    ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+                    ->leftJoin('users as ru', 'ru.id', '=', 'r.user_id')
+                    ->where('o.id', (int)$id)
+                    ->select(
+                        'o.id',
+                        'o.items',
+                        'o.delivery_address',
+                        'uc.email as consumer_email',
+                        'uc.name as consumer_name',
+                        'uc.contact_no as consumer_contact',
+                        'c.delivery_address as consumer_delivery_address',
+                        'ru.name as rider_name',
+                        'ru.contact_no as rider_contact'
+                    )
+                    ->first();
+
+                if ($order && !empty($order->consumer_email)) {
+                    // Compute total kg
+                    $totalKg = 0;
+                    if (isset($order->items)) {
+                        $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                        foreach ($items as $it) {
+                            $totalKg += (float) ($it['quantity'] ?? 0);
+                        }
+                    }
+
+                    $subject = 'Your Order Is Out for Delivery';
+                    $body = "Hello " . ($order->consumer_name ?: 'Customer') . ",\n\n"
+                        . "Your order is now out for delivery.\n\n"
+                        . "Order ID: " . $order->id . "\n"
+                        . "Rider: " . ($order->rider_name ?? 'N/A') . "\n"
+                        . "Rider Contact: " . ($order->rider_contact ?? 'N/A') . "\n"
+                        . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                        . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                        . "Please keep your phone available for coordination.";
+
+                    Mail::raw($body, function ($m) use ($order, $subject) {
+                        $m->to($order->consumer_email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt status update flow
+            // \Log::error('Out-for-delivery email failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
     Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
 
     // NEW: Chat routes for orders

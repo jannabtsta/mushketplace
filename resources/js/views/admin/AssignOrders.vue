@@ -122,10 +122,9 @@ const assign = async (order) => {
                 <select v-model="selection[o.id]" class="p-2 border rounded w-full">
                   <option :value="undefined" disabled>Select rider</option>
                   <option
-                    v-for="r in riders"
+                    v-for="r in riders.filter(r => canCarry(r, o.total_kg))"
                     :key="r.rider_id"
                     :value="r.rider_id"
-                    :disabled="!canCarry(r, o.total_kg)"
                   >
                     {{ r.name || ('Rider #' + r.rider_id) }} ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg
                   </option>

@@ -448,10 +448,9 @@ const telHref = (num) => {
                             <select v-model="riderSelection[o.id]" class="p-2 border rounded text-xs w-full">
                                 <option :value="null" disabled>Select rider</option>
                                 <option
-                                    v-for="r in riders"
+                                    v-for="r in riders.filter(r => canCarry(r, o.total_kg) && isVehicleAllowed(o, r))"
                                     :key="r.rider_id"
                                     :value="r.rider_id"
-                                    :disabled="!canCarry(r, o.total_kg) || !isVehicleAllowed(o, r)"
                                 >
                                     {{ r.name || ('Rider #' + r.rider_id) }}
                                     ({{ r.vehicle_capacity_kilo || 0 }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ r.available_capacity_kilo || 0 }}kg

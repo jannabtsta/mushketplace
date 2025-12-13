@@ -193,6 +193,10 @@ const pendingRefundsCount = ref(0);
 let refundsTimer = null;
 let lastPending = 0;
 
+// NEW: GCash pending requests live count
+const pendingGcashCount = ref(0);
+let gcashTimer = null;
+
 const setAuthHeader = () => {
     const t = localStorage.getItem('token');
     if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
@@ -210,6 +214,13 @@ const updateRefundsLabel = (count) => {
     const oa = orderManagementAdmin.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
     if (oa) oa.label = label;
     const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/refunds');
+    if (os) os.label = label;
+};
+
+// NEW: update "Pending GCash Requests" label with count
+const updateGcashLabel = (count) => {
+    const label = count > 0 ? `Pending GCash Requests (${count})` : 'Pending GCash Requests';
+    const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/gcash-requests');
     if (os) os.label = label;
 };
 
@@ -235,16 +246,49 @@ const fetchRefundCount = async () => {
     } catch (e) { /* silent */ }
 };
 
+// NEW: fetch count from existing list endpoint
+const fetchGcashCount = async () => {
+    try {
+        setAuthHeader();
+        const res = await axios.get('http://127.0.0.1:8000/api/gcash/requests');
+        const count = Array.isArray(res.data) ? res.data.length : 0;
+        pendingGcashCount.value = count;
+        updateGcashLabel(count);
+    } catch (e) { /* silent */ }
+};
+
 onMounted(() => {
     // Start polling only for admin/superadmin
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) { // FIXED
         fetchRefundCount();
         refundsTimer = setInterval(fetchRefundCount, 5000);
     }
+
+    // GCash polling for superadmin
+    if (currentUser.value && currentUser.value.role === 'superadmin') {
+        fetchGcashCount();
+        gcashTimer = setInterval(fetchGcashCount, 5000);
+    }
+
+    // ensure polling starts when user switches to admin/superadmin
+    window.addEventListener('user-changed', () => {
+        readUser();
+        // start refunds polling
+        if (!refundsTimer && currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
+            fetchRefundCount();
+            refundsTimer = setInterval(fetchRefundCount, 5000);
+        }
+        // start gcash polling for superadmin
+        if (!gcashTimer && currentUser.value && currentUser.value.role === 'superadmin') {
+            fetchGcashCount();
+            gcashTimer = setInterval(fetchGcashCount, 5000);
+        }
+    });
 });
 
 onUnmounted(() => {
     if (refundsTimer) clearInterval(refundsTimer);
+    if (gcashTimer) clearInterval(gcashTimer);
 });
 </script>
 

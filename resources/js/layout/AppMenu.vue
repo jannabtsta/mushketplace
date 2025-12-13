@@ -48,7 +48,7 @@ const orderManagementAdmin = ref([
         items: [
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Delivery Rates', icon: 'pi pi-fw pi-sliders-h', to: '/admin/delivery-rates' },
-            { label: 'Revert Order Requests', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -60,7 +60,7 @@ const orderManagementSuper = ref([
             { label: 'Pending GCash Requests', icon: 'pi pi-fw pi-image', to: '/admin/gcash-requests' },
             { label: 'Order Status', icon: 'pi pi-fw pi-list', to: '/admin/order-status' },
             { label: 'Delivery Rates', icon: 'pi pi-fw pi-sliders-h', to: '/admin/delivery-rates' },
-            { label: 'Revert Order Requests', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
+            { label: 'Refunds', icon: 'pi pi-fw pi-refresh', to: '/admin/refunds' }
         ]
     }
 ]);
@@ -197,6 +197,10 @@ let lastPending = 0;
 const pendingGcashCount = ref(0);
 let gcashTimer = null;
 
+// NEW: Active Orders count
+const activeOrdersCount = ref(0);
+let ordersTimer = null;
+
 const setAuthHeader = () => {
     const t = localStorage.getItem('token');
     if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
@@ -221,6 +225,15 @@ const updateRefundsLabel = (count) => {
 const updateGcashLabel = (count) => {
     const label = count > 0 ? `Pending GCash Requests (${count})` : 'Pending GCash Requests';
     const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/gcash-requests');
+    if (os) os.label = label;
+};
+
+// NEW: update "Order Status" label with count in both admin and superadmin Order Management groups
+const updateOrderStatusLabel = (count) => {
+    const label = count > 0 ? `Order Status (${count})` : 'Order Status';
+    const oa = orderManagementAdmin.value?.[0]?.items?.find(i => i.to === '/admin/order-status');
+    if (oa) oa.label = label;
+    const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/order-status');
     if (os) os.label = label;
 };
 
@@ -257,6 +270,18 @@ const fetchGcashCount = async () => {
     } catch (e) { /* silent */ }
 };
 
+// NEW: fetch active orders count
+const fetchActiveOrdersCount = async () => {
+    try {
+        setAuthHeader();
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
+        const rows = Array.isArray(res.data) ? res.data : [];
+        const active = rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered').length;
+        activeOrdersCount.value = active;
+        updateOrderStatusLabel(active);
+    } catch (e) { /* silent */ }
+};
+
 onMounted(() => {
     // Start polling only for admin/superadmin
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) { // FIXED
@@ -268,6 +293,12 @@ onMounted(() => {
     if (currentUser.value && currentUser.value.role === 'superadmin') {
         fetchGcashCount();
         gcashTimer = setInterval(fetchGcashCount, 5000);
+    }
+
+    // Active orders polling for admin and superadmin
+    if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
+        fetchActiveOrdersCount();
+        ordersTimer = setInterval(fetchActiveOrdersCount, 5000);
     }
 
     // ensure polling starts when user switches to admin/superadmin
@@ -283,12 +314,18 @@ onMounted(() => {
             fetchGcashCount();
             gcashTimer = setInterval(fetchGcashCount, 5000);
         }
+        // start active orders polling when switching into admin/superadmin
+        if (!ordersTimer && currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'superadmin')) {
+            fetchActiveOrdersCount();
+            ordersTimer = setInterval(fetchActiveOrdersCount, 5000);
+        }
     });
 });
 
 onUnmounted(() => {
     if (refundsTimer) clearInterval(refundsTimer);
     if (gcashTimer) clearInterval(gcashTimer);
+    if (ordersTimer) clearInterval(ordersTimer);
 });
 </script>
 

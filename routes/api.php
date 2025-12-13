@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\DeliveryRateController;
 use App\Http\Controllers\Api\RiderReferralController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Api\Auth\ForgotPasswordController;
+use Illuminate\Support\Facades\Mail;
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -71,7 +72,52 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
   // Consumer orders (MyOrders / PreOrder)
   Route::get('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'index']);
-  Route::post('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'store']);
+  // CHANGED: wrap order creation to send admin alerts
+  Route::post('/consumer/orders', function (Request $request) {
+        // Create the order via existing controller
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'store'], ['request' => $request]);
+
+        // Extract order data from JSON response
+        try {
+            $data = method_exists($response, 'getData') ? $response->getData(true) : null;
+            $orderId = is_array($data) ? ($data['id'] ?? null) : null;
+            $total = is_array($data) ? ($data['total_amount'] ?? null) : null;
+            $pm = is_array($data) ? ($data['payment_method'] ?? null) : null;
+            $consumerName = is_array($data) ? ($data['consumer']['name'] ?? $data['user']['name'] ?? null) : null;
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'New Order Alert';
+                $body = "A new order has been placed.\n\n"
+                    . "Order ID: " . ($orderId ?? 'N/A') . "\n"
+                    . "Consumer: " . ($consumerName ?? 'N/A') . "\n"
+                    . "Payment Method: " . (strtoupper((string)$pm) ?: 'N/A') . "\n"
+                    . "Total Amount: ₱" . (is_null($total) ? 'N/A' : number_format((float)$total, 2)) . "\n";
+                    // . "View Orders: http://127.0.0.1:8000/admin/order-status\n"
+
+                foreach ($emails as $email) {
+                    // Send a simple text email
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt order creation response
+            // Optionally log: \Log::error('Admin order alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
   Route::get('/consumer/orders/{id}', [\App\Http\Controllers\Api\Order\OrderController::class, 'show']);
   // Upload proof of payment (used by MyOrders.vue)
   Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
@@ -94,7 +140,85 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
   Route::get('/admin/orders-to-assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminOrdersToAssign']);
   Route::get('/admin/riders', [\App\Http\Controllers\Api\Order\OrderController::class, 'listRiders']);
-  Route::post('/admin/orders/{id}/assign', [\App\Http\Controllers\Api\Order\OrderController::class, 'assignRider']);
+
+  // CHANGED: wrap rider assignment to send email to rider
+  Route::post('/admin/orders/{id}/assign', function (Request $request, $id) {
+        // Call existing controller method
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'assignRider'], ['request' => $request, 'id' => $id]);
+
+        // After successful assignment, notify rider via email
+        try {
+            // Determine if assignRider succeeded (HTTP 200)
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            $riderId = (int) ($request->input('rider_id'));
+            if ($riderId <= 0) {
+                return $response;
+            }
+
+            // Fetch rider user's email and name
+            $riderUser = DB::table('riders as r')
+                ->join('users as u', 'u.id', '=', 'r.user_id')
+                ->where('r.rider_id', $riderId)
+                ->select('u.email', 'u.name', 'u.contact_no')
+                ->first();
+
+            if (!$riderUser || empty($riderUser->email)) {
+                return $response;
+            }
+
+            // Fetch order info for context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_address',
+                    'o.total_amount',
+                    'o.delivery_charge',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address'
+                )
+                ->first();
+
+            // Compute total kg from items (if available)
+            $totalKg = 0;
+            if ($order && isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            $subject = 'New Assigned Order';
+            $body = "Hello " . ($riderUser->name ?: 'Rider') . ",\n\n"
+                . "You have been assigned a new order.\n\n"
+                . "Order ID: " . $id . "\n"
+                . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                . "Total KG: " . (number_format($totalKg, 2)) . " kg\n"
+                . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n\n"
+                . "Please prepare for delivery.\n";
+
+            Mail::raw($body, function ($m) use ($riderUser, $subject) {
+                $m->to($riderUser->email)->subject($subject);
+            });
+        } catch (\Throwable $e) {
+            // Silent fail to avoid interrupting the assignment flow
+            // \Log::error('Rider assignment email failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
 
     // Rider endpoints
     Route::get('/rider/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderOrders']);

@@ -24,7 +24,7 @@
     <h4>4.1 Order Acceptance</h4>
     <p>All orders placed through the Platform are subject to acceptance by TGFM Farm. We reserve the right to refuse or cancel any order at our discretion.</p>
     <h4>4.2 Customer Cancellation Policy and Time Limit</h4>
-    <p>A Customer may cancel an order only within a ten (10) minute window immediately following the successful placement of the order on the Platform. After this 10-minute period has elapsed, the order will be considered confirmed and processing will begin, making cancellation unavailable.</p>
+    <p>A Customer may cancel an order only within a fifteen (15) minute window immediately following the successful placement of the order on the Platform. After this 15-minute period has elapsed, the order will be considered confirmed and processing will begin, making cancellation unavailable.</p>
     <h4>4.3 Firm Cancellation Policy on Delivery Day</h4>
     <p>To ensure the integrity of the delivery logistics, an order may NOT be cancelled by the Customer on the day the order is scheduled for or dispatched for delivery. Any cancellation request must be submitted and confirmed prior to the designated delivery date. Attempted cancellations on the day of delivery will be rejected, and the Customer will be charged for the order.</p>
     <h4>4.4 Delivery Rider Issues and Administration Handling</h4>

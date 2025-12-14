@@ -104,16 +104,16 @@ onUnmounted(() => {
       <label class="block font-medium">Rider Code Name <span class="text-red-500">*</span></label>
       <input v-model="name" placeholder="Rider code name (for reference)" class="p-2 border rounded w-full" required />
       <button @click="createCode" :disabled="loading" class="bg-purple-600 text-white p-2 rounded w-full">
-        {{ loading ? 'Saving...' : 'Create Referral Code' }}
+        {{ loading ? 'Saving...' : 'Create Rider Code' }}
       </button>
     </div>
 
     <div class="mt-6">
-      <h3 class="text-lg font-semibold mb-2">Existing Referral Codes</h3>
+      <h3 class="text-lg font-semibold mb-2">Existing Rider Codes</h3>
       
       <!-- Only show loading on initial load or manual refresh -->
       <div v-if="loading && referrals.length === 0" class="text-center py-8 text-gray-500">
-        Loading referral codes...
+        Loading rider codes...
       </div>
       
       <div v-else class="overflow-auto rounded border">
@@ -158,7 +158,7 @@ onUnmounted(() => {
               <td class="p-2 text-gray-600">{{ createdAt(r) }}</td>
             </tr>
             <tr v-if="!referrals.length">
-              <td class="p-2 text-center text-gray-500" colspan="8">No referral codes found.</td>
+              <td class="p-2 text-center text-gray-500" colspan="8">No rider codes found.</td>
             </tr>
           </tbody>
         </table>

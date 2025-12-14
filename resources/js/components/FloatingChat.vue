@@ -87,8 +87,22 @@ const fetchMessages = async () => {
     setAuthHeader();
     const params = { channel: getChannelParam() };
     const res = await axios.get(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, { params });
-    messages.value = res.data || [];
+    const list = Array.isArray(res.data) ? res.data : [];
+    messages.value = list;
     scrollToBottom();
+
+    // NEW: receiver-side detection
+    const latest = list[list.length - 1];
+    const orderId = internalOrderId.value;
+    const lastSeen = Number(lastSeenByOrder.value[orderId] || 0);
+    const latestId = Number(latest?.id || 0);
+
+    if (latest && latestId > lastSeen && latest.user_id !== currentUserId.value) {
+      lastSeenByOrder.value[orderId] = latestId;
+      try { window.dispatchEvent(new CustomEvent('chat-received', { detail: { orderId } })); } catch {}
+    } else if (latestId > lastSeen) {
+      lastSeenByOrder.value[orderId] = latestId;
+    }
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load messages', life: 2500 });
   } finally {
@@ -102,11 +116,7 @@ const sendMessage = async () => {
   sending.value = true;
   try {
     setAuthHeader();
-    const body = {
-      message: newMessage.value.trim(),
-      // NEW: include channel so backend stores under correct audience when applicable
-      channel: getChannelParam()
-    };
+    const body = { message: newMessage.value.trim(), channel: getChannelParam() };
     const res = await axios.post(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, body);
     const msg = res.data;
     messages.value.push({
@@ -119,9 +129,13 @@ const sendMessage = async () => {
     });
     newMessage.value = '';
     scrollToBottom();
-    
+
+    // CHANGED: do not emit sender-side badge increment
+    const latestId = Number(msg?.id || 0);
+    if (latestId) lastSeenByOrder.value[internalOrderId.value] = latestId;
+
     if (!ordersForChat.value.find(o => o.id == internalOrderId.value)) {
-        fetchOrdersForChat();
+      fetchOrdersForChat();
     }
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Failed to send', life: 2500 });
@@ -252,6 +266,9 @@ const audienceLabel = computed(() => {
 
 // Optional: central toggle to hide tags completely (set to false to remove all tags)
 const showAudienceTag = ref(true);
+
+// NEW: track last seen message per order
+const lastSeenByOrder = ref({});
 </script>
 
 <template>

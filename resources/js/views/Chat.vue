@@ -63,17 +63,35 @@ const fetchConsumerOrdersForChat = async () => {
   }
 };
 
+// NEW: track last seen message per order
+const lastSeenByOrder = ref({});
+
 const fetchMessages = async () => {
   if (!internalOrderId.value) return;
   loading.value = true;
   try {
     setAuthHeader();
-    // CHANGED: include channel
     const res = await axios.get(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, {
       params: { channel: getChannelParam() }
     });
-    messages.value = res.data;
+    const list = Array.isArray(res.data) ? res.data : [];
+    messages.value = list;
     scrollToBottom();
+
+    // NEW: receiver-side detection
+    const latest = list[list.length - 1];
+    const orderId = internalOrderId.value;
+    const lastSeen = Number(lastSeenByOrder.value[orderId] || 0);
+    const latestId = Number(latest?.id || 0);
+
+    if (latest && latestId > lastSeen && latest.user_id !== currentUserId.value) {
+      // update last seen, then notify receiver event
+      lastSeenByOrder.value[orderId] = latestId;
+      try { window.dispatchEvent(new CustomEvent('chat-received', { detail: { orderId } })); } catch {}
+    } else if (latestId > lastSeen) {
+      // update last seen even if it's our own message (no badge)
+      lastSeenByOrder.value[orderId] = latestId;
+    }
   } catch (err) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load messages.', life: 3000 });
   } finally {
@@ -86,7 +104,6 @@ const sendMessage = async () => {
   sending.value = true;
   try {
     setAuthHeader();
-    // CHANGED: include channel
     const res = await axios.post(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, {
       message: newMessage.value,
       channel: getChannelParam()
@@ -94,6 +111,12 @@ const sendMessage = async () => {
     messages.value.push(res.data);
     newMessage.value = '';
     scrollToBottom();
+
+    // CHANGED: do not emit sender-side badge increment
+    // (receiver increments via fetchMessages)
+    // ensure last seen moves forward for our own message to avoid false positives later
+    const latestId = Number(res.data?.id || 0);
+    if (latestId) lastSeenByOrder.value[internalOrderId.value] = latestId;
   } catch (err) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to send message.', life: 3000 });
   } finally {
@@ -143,6 +166,8 @@ onMounted(() => {
   if (internalOrderId.value) {
     fetchMessages();
   }
+  // NEW: mark chat opened to reset badge
+  try { window.dispatchEvent(new CustomEvent('chat-opened')); } catch {}
 });
 </script>
 

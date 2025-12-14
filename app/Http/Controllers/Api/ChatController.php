@@ -71,24 +71,49 @@ class ChatController extends Controller
         return response()->json($newMessage, 201);
     }
 
-    // NEW: Get orders that have chat messages
+    // NEW: Get orders that have chat messages + latest message metadata
     public function getConversations(Request $request)
     {
         $user = $request->user();
-        
-        // Join orders with chat_messages to find active conversations
-        $query = DB::table('orders')
-            ->join('chat_messages', 'orders.id', '=', 'chat_messages.order_id')
-            ->join('users', 'orders.consumer_id', '=', 'users.id')
-            ->select('orders.*', 'users.name as consumer_name')
+
+        // latest message per order subquery
+        $latestSub = DB::table('chat_messages as lm')
+            ->select('lm.order_id', DB::raw('MAX(lm.id) as latest_message_id'))
+            ->groupBy('lm.order_id');
+
+        $query = DB::table('orders as o')
+            ->join('chat_messages as cm', 'o.id', '=', 'cm.order_id')
+            ->join('users as u', 'o.consumer_id', '=', 'u.id')
+            ->leftJoinSub($latestSub, 'latest', function ($join) {
+                $join->on('latest.order_id', '=', 'o.id');
+            })
+            ->leftJoin('chat_messages as lmsg', function ($join) {
+                $join->on('lmsg.id', '=', 'latest.latest_message_id');
+            })
+            ->leftJoin('users as lu', 'lu.id', '=', 'lmsg.user_id')
+            ->select(
+                'o.*',
+                'u.name as consumer_name',
+                // NEW fields
+                DB::raw('COALESCE(latest.latest_message_id, 0) as latest_message_id'),
+                'lmsg.user_id as latest_user_id',
+                'lu.role as latest_user_role',
+                'lmsg.created_at as latest_created_at'
+            )
             ->distinct();
 
         if ($user->role === 'consumer') {
-            $query->where('orders.consumer_id', $user->id);
+            $query->where('o.consumer_id', $user->id);
         }
 
-        $orders = $query->get();
-        
+        $orders = $query->get()->map(function ($row) {
+            // normalize latest_created_at to ISO8601 for client
+            if (!empty($row->latest_created_at)) {
+                $row->latest_created_at = Carbon::parse($row->latest_created_at)->toIso8601String();
+            }
+            return $row;
+        });
+
         return response()->json($orders);
     }
 

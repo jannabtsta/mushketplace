@@ -139,6 +139,13 @@ const router = createRouter({
                     name: 'userprofile',
                     component: () => import('@/views/UserProfile.vue'),
                   
+                },
+                // NEW: full-page chat
+                {
+                    path: '/chat',
+                    name: 'chat',
+                    component: () => import('@/views/Chat.vue'),
+                    meta: { requiresAuth: true }
                 }
             ]
         },
@@ -191,6 +198,12 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
     const raw = localStorage.getItem('user');
     const user = raw ? JSON.parse(raw) : null;
+
+    // NEW: simple auth gate
+    if (to.meta?.requiresAuth) {
+        const hasToken = !!localStorage.getItem('token');
+        if (!user && !hasToken) return next({ name: 'login' });
+    }
 
     // NEW: Redirect Dashboard to role-specific home
     if ((to.name === 'dashboard' || to.path === '/') && user) {

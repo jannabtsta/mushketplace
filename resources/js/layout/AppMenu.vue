@@ -201,11 +201,35 @@ let gcashTimer = null;
 const activeOrdersCount = ref(0);
 let ordersTimer = null;
 
+// NEW: chat count state
+const chatCount = ref(0);
+
 const setAuthHeader = () => {
     const t = localStorage.getItem('token');
     if (t) axios.defaults.headers.common['Authorization'] = `Bearer ${t}`;
     else delete axios.defaults.headers.common['Authorization'];
 };
+
+// NEW: shared Chat item (opens Chat.vue)
+const chatMenu = ref([
+    {
+        label: 'Chat',
+        items: [
+            {
+                label: 'Chat',
+                icon: 'pi pi-fw pi-comments',
+                to: '/chat',
+                command: () => {
+                    setAuthHeader();
+                    // reset on open
+                    chatCount.value = 0;
+                    updateChatLabel();
+                    try { window.dispatchEvent(new CustomEvent('chat-opened')); } catch {}
+                }
+            }
+        ]
+    }
+]);
 
 // CHANGED: updateRefundsLabel now targets Order Management menus too
 const updateRefundsLabel = (count) => {
@@ -235,6 +259,13 @@ const updateOrderStatusLabel = (count) => {
     if (oa) oa.label = label;
     const os = orderManagementSuper.value?.[0]?.items?.find(i => i.to === '/admin/order-status');
     if (os) os.label = label;
+};
+
+// NEW: update Chat label with count
+const updateChatLabel = () => {
+    const item = chatMenu.value?.[0]?.items?.find(i => i.to === '/chat');
+    if (!item) return;
+    item.label = chatCount.value > 0 ? `Chat (${chatCount.value})` : 'Chat';
 };
 
 const fetchRefundCount = async () => {
@@ -320,6 +351,29 @@ onMounted(() => {
             ordersTimer = setInterval(fetchActiveOrdersCount, 5000);
         }
     });
+
+    // NEW: listen for chat events
+    const onMessageReceived = (e) => {
+        // increment only on receiver notification
+        chatCount.value = Math.max(0, Number(chatCount.value) + 1);
+        updateChatLabel();
+    };
+    const onOpened = () => {
+        chatCount.value = 0;
+        updateChatLabel();
+    };
+
+    // CHANGED: listen to 'chat-received' instead of 'chat-new-message'
+    window.addEventListener('chat-received', onMessageReceived);
+    window.addEventListener('chat-opened', onOpened);
+
+    updateChatLabel();
+
+    // cleanup
+    onUnmounted(() => {
+        window.removeEventListener('chat-received', onMessageReceived);
+        window.removeEventListener('chat-opened', onOpened);
+    });
 });
 
 onUnmounted(() => {
@@ -375,6 +429,13 @@ onUnmounted(() => {
         <!-- CHANGED: consumer menu rendered only when user is consumer -->
         <template v-if="currentUser && currentUser.role === 'consumer'">
             <template v-for="(item, i) in consumerMenu" :key="item">
+                <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
+            </template>
+        </template>
+
+        <!-- NEW: Chat tab for any logged-in user -->
+        <template v-if="currentUser">
+            <template v-for="(item, i) in chatMenu" :key="'chat-'+i">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>
         </template>

@@ -694,9 +694,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
     });
 
     // Consumer refund request
-    // Route::post('/consumer/orders/{id}/refund', [\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
     Route::post('/consumer/orders/{id}/refund', function (Request $request, $id) {
-        $controller = app()->make(\Http\Controllers\Api\Order\OrderController::class);
+        // FIXED: correct namespace so refund_status='pending' is actually saved
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
         $response = app()->call([$controller, 'consumerRefundRequest'], ['request' => $request, 'id' => $id]);
 
         // Notify admins on successful refund creation (201)
@@ -775,6 +775,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
         return $response;
     });
+
+    // NEW: Admin refund revert endpoint (AdminRefunds.vue calls this after approve)
+    Route::post('/admin/orders/{id}/refund-revert', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundRevert']);
 
     // NEW: Feedback route (added to existing OrderController)
     Route::post('/consumer/orders/{id}/feedback', [\App\Http\Controllers\Api\Order\OrderController::class, 'submitFeedback']);

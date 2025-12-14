@@ -166,6 +166,92 @@ function toggleStatus(order) {
 const showInvoiceDialog = ref(false);
 const invoiceOrder = ref(null);
 
+// NEW: remove fee / delivery charge state + helpers (uses existing routes/api.php closures)
+const removing = ref({});
+
+// NEW: normalize possible ref/proxy passed from template
+const unwrapOrder = (maybe) => {
+    return (maybe && typeof maybe === 'object' && 'value' in maybe) ? maybe.value : maybe;
+};
+
+// NEW: consistent auth header setter
+const setAuthHeader = () => {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    else delete axios.defaults.headers.common['Authorization'];
+};
+
+// NEW: better axios error message
+const axiosErrorMessage = (e) => {
+    const msg =
+        e?.response?.data?.message ||
+        (typeof e?.response?.data === 'string' ? e.response.data : null) ||
+        e?.message ||
+        'Request failed';
+    const code = e?.response?.status ? ` (HTTP ${e.response.status})` : '';
+    return `${msg}${code}`;
+};
+
+const removeQualityFee = async (orderLike) => {
+    const order = unwrapOrder(orderLike);
+    const orderId = order?.id;
+    if (!orderId) {
+        toast.add({ severity: 'warn', summary: 'Missing order', detail: 'Order ID not found', life: 2500 });
+        return;
+    }
+    if (removing.value[orderId]) return;
+    removing.value[orderId] = true;
+
+    try {
+        setAuthHeader();
+        const res = await axios.post(`/api/admin/orders/${orderId}/remove-quality-fee`);
+        toast.add({ severity: 'success', summary: 'Updated', detail: res?.data?.message || 'Quality fee removed', life: 2500 });
+
+        // keep invoice dialog in-sync immediately
+        if (invoiceOrder.value?.id === orderId) {
+            invoiceOrder.value.quality_fee = 0;
+            invoiceOrder.value.quality_fee_applies = false;
+        }
+
+        await loadOrders(true); // force refresh so UI matches DB
+    } catch (e) {
+        console.error('removeQualityFee failed:', e);
+        toast.add({ severity: 'error', summary: 'Error', detail: axiosErrorMessage(e), life: 3500 });
+    } finally {
+        removing.value[orderId] = false;
+    }
+};
+
+const removeDeliveryCharge = async (orderLike) => {
+    const order = unwrapOrder(orderLike);
+    const orderId = order?.id;
+    if (!orderId) {
+        toast.add({ severity: 'warn', summary: 'Missing order', detail: 'Order ID not found', life: 2500 });
+        return;
+    }
+    if (removing.value[orderId]) return;
+    removing.value[orderId] = true;
+
+    try {
+        setAuthHeader();
+        const res = await axios.post(`/api/admin/orders/${orderId}/remove-delivery-charge`);
+        toast.add({ severity: 'success', summary: 'Updated', detail: res?.data?.message || 'Delivery charge removed', life: 2500 });
+
+        // keep invoice dialog in-sync immediately
+        if (invoiceOrder.value?.id === orderId) {
+            invoiceOrder.value.delivery_charge = 0;
+            invoiceOrder.value._delivery_charge = 0;
+        }
+
+        await loadOrders(true);
+    } catch (e) {
+        console.error('removeDeliveryCharge failed:', e);
+        toast.add({ severity: 'error', summary: 'Error', detail: axiosErrorMessage(e), life: 3500 });
+    } finally {
+        removing.value[orderId] = false;
+    }
+};
+
 const openInvoice = async (order) => {
     invoiceOrder.value = order;
     showInvoiceDialog.value = true;
@@ -602,23 +688,38 @@ const telHref = (num) => {
                             <span>Subtotal</span>
                             <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
                         </div>
+
+                        <!-- CHANGED: Delivery Charge with Remove button -->
                         <div class="flex justify-between text-sm mt-1">
-                            <span>Delivery Charge</span>
+                            <span class="flex items-center gap-2">
+                                Delivery Charge
+                                <button
+                                    v-if="(invoiceOrder?.status || '').toLowerCase() === 'delivery_failed' && getDeliveryCharge(invoiceOrder) > 0"
+                                    class="text-xs text-red-600 underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                    :disabled="removing[invoiceOrder?.id]"
+                                    @click="removeDeliveryCharge(invoiceOrder)"
+                                >Remove</button>
+                            </span>
                             <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>
                         </div>
-                        <!-- CHANGED: show quality fee permanently when flag applies -->
+
+                        <!-- CHANGED: show quality fee permanently when flag applies + Remove button -->
                         <div
                             v-if="(invoiceOrder?.quality_fee_applies || ((invoiceOrder?.status||'').toLowerCase()==='delivery_failed')) && invoiceOrder?.quality_fee"
                             class="flex justify-between text-sm mt-1 text-red-600"
                         >
-                            <span>Quality Fee (15%)</span>
+                            <span class="flex items-center gap-2">
+                                Quality Fee (15%)
+                                <button
+                                    v-if="(invoiceOrder?.status || '').toLowerCase() === 'delivery_failed' && parseFloat(invoiceOrder.quality_fee) > 0"
+                                    class="text-xs text-red-600 underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                    :disabled="removing[invoiceOrder?.id]"
+                                    @click="removeQualityFee(invoiceOrder)"
+                                >Remove</button>
+                            </span>
                             <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
                         </div>
-                        <!-- NEW: Overweight Fee -->
-                        <div v-if="getOverweightFee(invoiceOrder) > 0" class="flex justify-between text-sm mt-1 text-amber-700">
-                            <span>Overweight Fee (₱10/kg over 10kg)</span>
-                            <span>₱{{ getOverweightFee(invoiceOrder).toFixed(2) }}</span>
-                        </div>
+
                         <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">
                             <span>Grand Total</span>
                             <span>₱{{ grandTotal(invoiceOrder).toFixed(2) }}</span>

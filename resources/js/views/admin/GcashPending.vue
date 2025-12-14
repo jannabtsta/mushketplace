@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
@@ -19,6 +19,15 @@ const invoiceRequest = ref(null);
 // NEW: proof viewer state
 const showProofDialog = ref(false);
 const proofUrl = ref(null);
+
+// NEW: custom verify confirmation modal state
+const showVerifyConfirm = ref(false);
+const verifyingOrderId = ref(null);
+const verifyMessage = computed(() => verifyingOrderId.value ? `Verify proof for Order #${verifyingOrderId.value}?` : '');
+// NEW: reject confirm state
+const showRejectConfirm = ref(false);
+const rejectingOrderId = ref(null);
+const rejectMessage = computed(() => rejectingOrderId.value ? `Reject proof for Order #${rejectingOrderId.value}?` : '');
 
 const token = localStorage.getItem('token');
 if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -84,8 +93,14 @@ const upload = async (id) => {
 };
 
 // NEW: verify an order's uploaded proof (admin confirms proof)
-const verifyOrder = async (orderId) => {
-  if (!confirm('Verify this proof and mark order as paid?')) return;
+const promptVerify = (orderId) => {
+  verifyingOrderId.value = orderId;
+  showVerifyConfirm.value = true;
+};
+const confirmVerify = async () => {
+  const orderId = verifyingOrderId.value;
+  showVerifyConfirm.value = false;
+  if (!orderId) return;
   try {
     const res = await axios.post(`/api/gcash/orders/${orderId}/verify`);
     toast.add({ severity: 'success', summary: 'Verified', detail: res.data.message || 'Order marked as paid' });
@@ -93,7 +108,38 @@ const verifyOrder = async (orderId) => {
   } catch (e) {
     console.error(e);
     toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Verification failed' });
+  } finally {
+    verifyingOrderId.value = null;
   }
+};
+const cancelVerify = () => {
+  showVerifyConfirm.value = false;
+  verifyingOrderId.value = null;
+};
+
+// NEW: reject flow
+const promptReject = (orderId) => {
+  rejectingOrderId.value = orderId;
+  showRejectConfirm.value = true;
+};
+const confirmReject = async () => {
+  const orderId = rejectingOrderId.value;
+  showRejectConfirm.value = false;
+  if (!orderId) return;
+  try {
+    const res = await axios.post(`/api/gcash/orders/${orderId}/reject`);
+    toast.add({ severity: 'warn', summary: 'Rejected', detail: res.data.message || 'Payment proof rejected. Consumer will re-upload.', life: 3000 });
+    await load();
+  } catch (e) {
+    console.error(e);
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'Rejection failed', life: 3000 });
+  } finally {
+    rejectingOrderId.value = null;
+  }
+};
+const cancelReject = () => {
+  showRejectConfirm.value = false;
+  rejectingOrderId.value = null;
 };
 
 // helpers for invoice using selling price
@@ -231,7 +277,10 @@ const closeProof = () => {
                       <span class="font-semibold">Reference:</span> {{ r.proof_reference }}
                     </div>
                   </div>
-                  <button class="bg-amber-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="verifyOrder(r.order_id)">Verify Proof</button>
+                  <!-- CHANGED: open custom confirm instead of native confirm -->
+                  <button class="bg-amber-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="promptVerify(r.order_id)">Verify Proof</button>
+                  <!-- NEW: Reject Proof -->
+                  <button class="bg-red-600 text-white px-3 py-1 rounded whitespace-nowrap" @click="promptReject(r.order_id)">Reject Proof</button>
                 </template>
               </div>
             </td>
@@ -332,6 +381,30 @@ const closeProof = () => {
         </div>
       </div>
     </Dialog>
+
+    <!-- NEW: Verify Confirmation Modal -->
+    <div v-if="showVerifyConfirm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-lg">
+        <h3 class="text-lg font-semibold mb-3">Confirm</h3>
+        <p class="text-sm text-gray-800 mb-5">{{ verifyMessage }}</p>
+        <div class="flex gap-2 justify-end">
+          <button class="px-4 py-2 rounded bg-gray-200" @click="cancelVerify">Cancel</button>
+          <button class="px-4 py-2 rounded bg-amber-600 text-white" @click="confirmVerify">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW: Reject Confirmation Modal -->
+    <div v-if="showRejectConfirm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-lg">
+        <h3 class="text-lg font-semibold mb-3">Confirm</h3>
+        <p class="text-sm text-gray-800 mb-5">{{ rejectMessage }}</p>
+        <div class="flex gap-2 justify-end">
+          <button class="px-4 py-2 rounded bg-gray-200" @click="cancelReject">Cancel</button>
+          <button class="px-4 py-2 rounded bg-red-600 text-white" @click="confirmReject">OK</button>
+        </div>
+      </div>
+    </div>
 
     <Dialog :visible="uploading" modal :closable="false" header="Processing Upload">
       <div class="flex justify-center p-6">

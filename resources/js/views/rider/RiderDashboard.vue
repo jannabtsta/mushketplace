@@ -87,13 +87,14 @@ const markDelivered = async (o) => {
   }
 };
 
+// CHANGED: markNotDelivered uses custom modal; remove native confirm
 const markNotDelivered = async (o) => {
   // NEW: require proof first
   if (!o.proof_of_delivery_path) {
     alert('Upload proof before marking not delivered.');
     return;
   }
-  if (!confirm(`Mark Order #${o.id} as NOT delivered?`)) return;
+  // removed window.confirm
   if (saving.value[o.id]) return;
   saving.value[o.id] = true;
   try {
@@ -376,6 +377,64 @@ const cancelDecline = () => {
   showDeclineConfirm.value = false;
   decliningOrder.value = null;
 };
+
+// NEW: custom "Not Delivered" confirmation modal state
+const showNotDeliveredConfirm = ref(false);
+const notDeliveredOrder = ref(null);
+const notDeliveredMessage = computed(() =>
+  notDeliveredOrder.value ? `Mark Order #${notDeliveredOrder.value.id} as NOT delivered?` : ''
+);
+
+const promptNotDelivered = (o) => {
+  // guard: require proof first, matches action’s guard
+  if (!o.proof_of_delivery_path ||
+      (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)) {
+    // keep existing hints rendered below buttons; no alert needed here
+    return;
+  }
+  notDeliveredOrder.value = o;
+  showNotDeliveredConfirm.value = true;
+};
+const confirmNotDelivered = async () => {
+  const o = notDeliveredOrder.value;
+  showNotDeliveredConfirm.value = false;
+  if (!o) return;
+  await markNotDelivered(o);
+  notDeliveredOrder.value = null;
+};
+const cancelNotDelivered = () => {
+  showNotDeliveredConfirm.value = false;
+  notDeliveredOrder.value = null;
+};
+
+// NEW: custom "Delivered" confirmation modal state
+const showDeliveredConfirm = ref(false);
+const deliveredOrder = ref(null);
+const deliveredMessage = computed(() =>
+  deliveredOrder.value ? `Mark Order #${deliveredOrder.value.id} as delivered?` : ''
+);
+
+const promptDelivered = (o) => {
+  // guard: match existing button disable conditions
+  if (!o.proof_of_delivery_path ||
+      (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)) {
+    return;
+  }
+  deliveredOrder.value = o;
+  showDeliveredConfirm.value = true;
+};
+const confirmDelivered = async () => {
+  const o = deliveredOrder.value;
+  showDeliveredConfirm.value = false;
+  if (!o) return;
+  await markDelivered(o);
+  deliveredOrder.value = null;
+};
+const cancelDelivered = () => {
+  showDeliveredConfirm.value = false;
+  deliveredOrder.value = null;
+};
+
 </script>
 
 <template>
@@ -546,7 +605,7 @@ const cancelDecline = () => {
                 !o.proof_of_delivery_path ||
                 (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)
               "
-              @click="markDelivered(o)"
+              @click="promptDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Delivered' }}</button>
             <button
               class="w-full bg-red-600 text-white px-3 py-2 rounded disabled:bg-gray-400"
@@ -555,7 +614,7 @@ const cancelDecline = () => {
                 !o.proof_of_delivery_path ||
                 (String(o.payment_method || '').toLowerCase() === 'cod' && !o.proof_of_payment_path)
               "
-              @click="markNotDelivered(o)"
+              @click="promptNotDelivered(o)"
             >{{ saving[o.id] ? 'Processing…' : 'Mark Not Delivered' }}</button>
 
             <p class="text-xs text-gray-600" v-if="!o.proof_of_delivery_path">
@@ -809,6 +868,30 @@ const cancelDecline = () => {
       <div class="flex gap-2 justify-end">
         <button class="px-4 py-2 rounded bg-gray-200" @click="cancelDecline">Cancel</button>
         <button class="px-4 py-2 rounded bg-red-600 text-white" @click="confirmDecline">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: Not Delivered Confirmation Modal -->
+  <div v-if="showNotDeliveredConfirm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-lg">
+      <h3 class="text-lg font-semibold mb-3">Confirm</h3>
+      <p class="text-sm text-gray-800 mb-5">{{ notDeliveredMessage }}</p>
+      <div class="flex gap-2 justify-end">
+        <button class="px-4 py-2 rounded bg-gray-200" @click="cancelNotDelivered">Cancel</button>
+        <button class="px-4 py-2 rounded bg-red-600 text-white" @click="confirmNotDelivered">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: Delivered Confirmation Modal -->
+  <div v-if="showDeliveredConfirm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-5 w-full max-w-sm shadow-lg">
+      <h3 class="text-lg font-semibold mb-3">Confirm</h3>
+      <p class="text-sm text-gray-800 mb-5">{{ deliveredMessage }}</p>
+      <div class="flex gap-2 justify-end">
+        <button class="px-4 py-2 rounded bg-gray-200" @click="cancelDelivered">Cancel</button>
+        <button class="px-4 py-2 rounded bg-blue-600 text-white" @click="confirmDelivered">OK</button>
       </div>
     </div>
   </div>

@@ -259,16 +259,34 @@ const needsAssignment = (order) => {
     if (status === 'delivery_failed') return true; // re-assign unlimited times
     return ['pending', 'paid'].includes(status) && !order?.rider_id;
 };
+// NEW: normalize vehicle type
+const normalizeVehicleType = (rider) => {
+    const s = String(rider?.vehicle_type || '').trim().toLowerCase();
+    if (['motor', 'motorcycle', 'mc', 'bike'].includes(s)) return 'motorcycle';
+    if (['sedan', 'car'].includes(s)) return 'sedan';
+    if (['van', 'mpv'].includes(s)) return 'van';
+    return s || 'unknown';
+};
+// NEW: robust capacity getter (prefer available, fallback to vehicle)
+const getRiderCapacityKg = (rider) => {
+    const avail = parseFloat(rider?.available_capacity_kilo);
+    const cap = parseFloat(rider?.vehicle_capacity_kilo);
+    const a = Number.isFinite(avail) && avail > 0 ? avail : 0;
+    const c = Number.isFinite(cap) && cap > 0 ? cap : 0;
+    return Math.max(a, c);
+};
+// CHANGED: canCarry uses normalized capacity
 const canCarry = (rider, orderKg) => {
     const need = parseFloat(orderKg ?? 0);
-    const avail = parseFloat(rider?.available_capacity_kilo ?? rider?.vehicle_capacity_kilo ?? 0);
-    return Number.isFinite(avail) && avail >= need;
+    const capacity = getRiderCapacityKg(rider);
+    return Number.isFinite(need) && Number.isFinite(capacity) && capacity >= need;
 };
-// NEW: disallow sedan selection for orders below 10kg
+// CHANGED: isVehicleAllowed uses normalized type
 const isVehicleAllowed = (order, rider) => {
     const need = parseFloat(order?.total_kg ?? 0);
-    const type = String(rider?.vehicle_type || '').toLowerCase();
-    if (need > 0 && need < 10 && type === 'sedan') return false;
+    const type = normalizeVehicleType(rider);
+    // Disallow sedan for very small loads; motorcycles are allowed
+    if (Number.isFinite(need) && need > 0 && need < 10 && type === 'sedan') return false;
     return true;
 };
 const assignRider = async (order) => {
@@ -453,13 +471,15 @@ const telHref = (num) => {
                         <div v-if="needsAssignment(o)" class="grid grid-cols-[1fr_auto] gap-2">
                             <select v-model="riderSelection[o.id]" class="p-2 border rounded text-xs w-full">
                                 <option :value="null" disabled>Select rider</option>
+                                <!-- CHANGED: filter uses normalized helpers -->
                                 <option
                                     v-for="r in riders.filter(r => canCarry(r, o.total_kg) && isVehicleAllowed(o, r))"
                                     :key="r.rider_id"
                                     :value="r.rider_id"
                                 >
                                     {{ r.name || ('Rider #' + r.rider_id) }}
-                                    ({{ Number(r.vehicle_capacity_kilo || 0).toFixed(2) }}kg: {{ r.vehicle_type || '—' }}) • avail: {{ Number(r.available_capacity_kilo || 0).toFixed(2) }}kg
+                                    ({{ Number(getRiderCapacityKg(r) || 0).toFixed(2) }}kg: {{ normalizeVehicleType(r) || '—' }})
+                                    • avail: {{ Number(r.available_capacity_kilo || 0).toFixed(2) }}kg
                                 </option>
                             </select>
                             <Button

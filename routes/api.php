@@ -66,12 +66,64 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
   Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
 
-  Route::post('/gcash/request', [App\Http\Controllers\Api\Gcash\GcashController::class, 'createRequest']);
+  Route::post('/gcash/request', function (Request $request) {
+        $controller = app()->make(\App\Http\Controllers\Api\Gcash\GcashController::class);
+        $response = app()->call([$controller, 'createRequest'], ['request' => $request]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Gather minimal context if order_id provided
+            $orderId = (int) $request->input('order_id');
+            $order = null;
+            if ($orderId > 0) {
+                $order = DB::table('orders as o')
+                    ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                    ->select('o.id', 'o.total_amount', 'o.delivery_charge', 'uc.name as consumer_name', 'uc.contact_no as consumer_contact')
+                    ->where('o.id', $orderId)
+                    ->first();
+            }
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'New Pending GCash Request';
+                $body = "A consumer has requested a GCash QR.\n\n"
+                    . "Order ID: " . ($order->id ?? ($orderId ?: 'N/A')) . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Total Amount: ₱" . (isset($order->total_amount) ? number_format((float)$order->total_amount, 2) : 'N/A') . "\n"
+                    . "Delivery Charge: ₱" . (isset($order->delivery_charge) ? number_format((float)$order->delivery_charge, 2) : 'N/A') . "\n";
+
+                foreach ($emails as $email) {
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt the original response
+            // \Log::error('Admin gcash-request alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
+
   Route::get('/gcash/requests', [App\Http\Controllers\Api\Gcash\GcashController::class, 'listRequests']);
   Route::post('/gcash/requests/{id}/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadRequestQr']);
 
-  // Consumer orders (MyOrders / PreOrder)
-  Route::get('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'index']);
+    // Consumer orders (MyOrders / PreOrder)
+    Route::get('/consumer/orders', [\App\Http\Controllers\Api\Order\OrderController::class, 'index']);
   // CHANGED: wrap order creation to send admin alerts
   Route::post('/consumer/orders', function (Request $request) {
         // Create the order via existing controller
@@ -120,7 +172,88 @@ Route::middleware(['auth:sanctum'])->group(function () {
     });
   Route::get('/consumer/orders/{id}', [\App\Http\Controllers\Api\Order\OrderController::class, 'show']);
   // Upload proof of payment (used by MyOrders.vue)
-  Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
+  // Route::post('/consumer/upload-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadProof']);
+  Route::post('/consumer/upload-proof', function (Request $request) {
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'uploadProof'], ['request' => $request]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            $orderId = (int) $request->input('order_id');
+            if ($orderId <= 0) {
+                return $response;
+            }
+
+            // Fetch order + consumer context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', $orderId)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.total_amount',
+                    'o.delivery_charge',
+                    'o.proof_reference',
+                    'o.payment_method',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address'
+                )
+                ->first();
+
+            if (!$order) {
+                return $response;
+            }
+
+            // Compute total kg from items for context
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'Proof of Payment Uploaded - Review Required';
+                $body = "A customer uploaded a proof of payment and is awaiting admin verification.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Payment Method: " . strtoupper((string)$order->payment_method) . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n"
+                    . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                    . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n"
+                    . "Reference: " . ($order->proof_reference ?? 'N/A') . "\n";
+
+                foreach ($emails as $email) {
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt the original response
+            // \Log::error('Admin proof-upload alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
 
   // NEW: Consumer orders enriched with rider name and contact
   Route::get('/consumer/orders/enriched', function (Request $request) {
@@ -300,22 +433,426 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
         return $response;
     });
-    Route::post('/rider/orders/{id}/decline', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDecline']);
+    Route::post('/rider/orders/{id}/decline', function (Request $request, $id) {
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'riderDecline'], ['request' => $request, 'id' => $id]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Current user is rider; fetch rider + order context
+            $user = $request->user();
+            $rider = DB::table('riders as r')
+                ->join('users as u', 'u.id', '=', 'r.user_id')
+                ->where('u.id', $user->id)
+                ->select('r.rider_id', 'u.name as rider_name', 'u.contact_no as rider_contact')
+                ->first();
+
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_address',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address'
+                )
+                ->first();
+
+            if (!$order) {
+                return $response;
+            }
+
+            // Compute total kg from items for context
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'Rider Declined Order — Reassignment Needed';
+                $body = "A rider has declined an order and it has been returned to the pool.\n\n"
+                    . "Order ID: " . ($order->id ?? $id) . "\n"
+                    . "Rider: " . ($rider->rider_name ?? 'N/A') . "\n"
+                    . "Rider Contact: " . ($rider->rider_contact ?? 'N/A') . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                    . "Please review and assign a rider again.";
+
+                foreach ($emails as $email) {
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt the original response
+            // \Log::error('Admin rider-decline alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
     Route::post('/rider/orders/{id}/dropped-off', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDroppedOff']);
     Route::post('/rider/orders/{id}/delivery-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadDeliveryProof']);
     // NEW: Rider upload proof of payment (COD at delivery)
     Route::post('/rider/orders/{id}/payment-proof', [\App\Http\Controllers\Api\Order\OrderController::class, 'uploadRiderPaymentProof']);
-    Route::post('/rider/orders/{id}/delivered', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderDelivered']);
-    Route::post('/rider/orders/{id}/not-delivered', [\App\Http\Controllers\Api\Order\OrderController::class, 'riderNotDelivered']);
+    Route::post('/rider/orders/{id}/delivered', function (Request $request, $id) {
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'riderDelivered'], ['request' => $request, 'id' => $id]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Fetch order + consumer + rider context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+                ->leftJoin('users as ru', 'ru.id', '=', 'r.user_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_address',
+                    'uc.email as consumer_email',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address',
+                    'ru.name as rider_name',
+                    'ru.contact_no as rider_contact'
+                )
+                ->first();
+
+            if (!$order) {
+                return $response;
+            }
+
+            // Compute total kg for context
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            $subject = 'Order Delivered';
+            $body = "Good day,\n\n"
+                . "Your order has been delivered.\n\n"
+                . "Order ID: " . $order->id . "\n"
+                . "Rider: " . ($order->rider_name ?? 'N/A') . "\n"
+                . "Rider Contact: " . ($order->rider_contact ?? 'N/A') . "\n"
+                . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                . "Thank you for ordering with Mushketplace.";
+
+            // Send to consumer (if email exists)
+            if (!empty($order->consumer_email)) {
+                Mail::raw($body, function ($m) use ($order, $subject) {
+                    $m->to($order->consumer_email)->subject($subject);
+                });
+            }
+
+            // Fetch admin emails and send the same message
+            $adminEmails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            foreach ($adminEmails as $email) {
+                Mail::raw($body, function ($m) use ($email, $subject) {
+                    $m->to($email)->subject($subject);
+                });
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt original response
+            // \Log::error('Delivery email failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
+    Route::post('/rider/orders/{id}/not-delivered', function (Request $request, $id) {
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'riderNotDelivered'], ['request' => $request, 'id' => $id]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Fetch order + consumer + rider context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+                ->leftJoin('users as ru', 'ru.id', '=', 'r.user_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_address',
+                    'o.delivery_charge',
+                    'o.total_amount',
+                    'uc.email as consumer_email',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address',
+                    'ru.name as rider_name',
+                    'ru.contact_no as rider_contact'
+                )
+                ->first();
+
+            if (!$order) {
+                return $response;
+            }
+
+            // Compute total kg
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            // Email consumer
+            if (!empty($order->consumer_email)) {
+                $subjectC = 'Delivery Failed — Please Check My Orders';
+                $bodyC = "Hello " . ($order->consumer_name ?: 'Customer') . ",\n\n"
+                    . "Unfortunately, your delivery attempt has failed.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n"
+                    . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                    . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n\n"
+                    . "Please check the status of your order in My Orders. You can also communicate with the seller by pressing the Chat button.";
+                Mail::raw($bodyC, function ($m) use ($order, $subjectC) {
+                    $m->to($order->consumer_email)->subject($subjectC);
+                });
+            }
+
+            // Email admins
+            $adminEmails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($adminEmails)) {
+                $subjectA = 'Delivery Failed — Action Required';
+                $bodyA = "A rider has marked an order as delivery failed.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Rider: " . ($order->rider_name ?? 'N/A') . "\n"
+                    . "Rider Contact: " . ($order->rider_contact ?? 'N/A') . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? $order->delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n"
+                    . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                    . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n\n"
+                    . "Please check Order #" . $order->id . " and reach out to the customer via clicking the Chat button.";
+                foreach ($adminEmails as $email) {
+                    Mail::raw($bodyA, function ($m) use ($email, $subjectA) {
+                        $m->to($email)->subject($subjectA);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt original response
+            // \Log::error('Delivery failed email notifications error: '.$e->getMessage());
+        }
+
+        return $response;
+    });
+
     // Consumer refund request
-    Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
-    
+    // Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
+    Route::post('/consumer/orders/{id}/refund', function (Request $request, $id) {
+        $controller = app()->make(\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'consumerRefundRequest'], ['request' => $request, 'id' => $id]);
+
+        // Notify admins on successful refund creation (201)
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 201) {
+                return $response;
+            }
+
+            // Fetch order + consumer context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->leftJoin('riders as r', 'r.rider_id', '=', 'o.rider_id')
+                ->leftJoin('users as ru', 'ru.id', '=', 'r.user_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.total_amount',
+                    'o.delivery_charge',
+                    'o.refund_reason',
+                    'uc.name as consumer_name',
+                    'uc.email as consumer_email',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address',
+                    'ru.name as rider_name',
+                    'ru.contact_no as rider_contact'
+                )
+                ->first();
+
+            if (!$order) {
+                return $response;
+            }
+
+            // Compute total kg from items
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            // Fetch admin emails
+            $emails = DB::table('users')
+                ->whereIn('role', ['admin', 'superadmin'])
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if (!empty($emails)) {
+                $subject = 'Revert Order Request';
+                $body = "A consumer has requested to revert an order.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Consumer: " . ($order->consumer_name ?? 'N/A') . "\n"
+                    . "Consumer Contact: " . ($order->consumer_contact ?? 'N/A') . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n"
+                    . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                    . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n"
+                    . "Reason: " . ($order->refund_reason ?? 'N/A') . "\n";
+
+                foreach ($emails as $email) {
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject);
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt the original response
+            // \Log::error('Admin revert-order alert failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
+
     // NEW: Feedback route (added to existing OrderController)
     Route::post('/consumer/orders/{id}/feedback', [\App\Http\Controllers\Api\Order\OrderController::class, 'submitFeedback']);
 
     // Admin refund decision
-    Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
-    Route::post('/admin/orders/{id}/refund-revert', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundRevert']);
+    // Route::post('/admin/orders/{id}/refund-decision', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefundDecision']);
+    Route::post('/admin/orders/{id}/refund-decision', function (Request $request, $id) {
+        $controller = app()->make(\App\Http\Controllers\Api\Order\OrderController::class);
+        $response = app()->call([$controller, 'adminRefundDecision'], ['request' => $request, 'id' => $id]);
+
+        try {
+            $statusCode = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($statusCode !== 200) {
+                return $response;
+            }
+
+            $decision = strtolower((string)$request->input('decision', ''));
+            if (!in_array($decision, ['approve', 'deny'], true)) {
+                return $response;
+            }
+
+            // Fetch order + consumer info
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.status',
+                    'uc.email as consumer_email',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address'
+                )
+                ->first();
+
+            if (!$order || empty($order->consumer_email)) {
+                return $response;
+            }
+
+            // Compute total kg (optional context)
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            if ($decision === 'approve') {
+                $subject = 'Your Order Will Be Reverted to Pending';
+                $body = "Hello " . ($order->consumer_name ?: 'Customer') . ",\n\n"
+                    . "Your Revert Order Request has been approved. The order will return to Pending status and re-enter processing.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                    . "You will be notified of further updates.";
+            } else {
+                $subject = 'Revert Order Request Denied';
+                $body = "Hello " . ($order->consumer_name ?: 'Customer') . ",\n\n"
+                    . "Your Revert Order Request has been denied. The order will still go through.\n\n"
+                    . "Order ID: " . $order->id . "\n"
+                    . "Delivery Address: " . ($order->consumer_delivery_address ?? 'N/A') . "\n"
+                    . "Total KG: " . number_format($totalKg, 2) . " kg\n\n"
+                    . "Thank you for your understanding.";
+            }
+
+            Mail::raw($body, function ($m) use ($order, $subject) {
+                $m->to($order->consumer_email)->subject($subject);
+            });
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt admin flow
+            // \Log::error('Refund decision email failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
 
     // NEW: Admin refunds endpoints (list + counts)
     Route::get('/admin/refunds', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRefunds']);
@@ -436,7 +973,69 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
         return $response;
     });
-    Route::post('/gcash/orders/{id}/verify', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'verifyOrderProof']);
+    Route::post('/gcash/orders/{id}/verify', function (Request $request, $id) {
+        $controller = app()->make(\App\Http\Controllers\Api\Gcash\GcashController::class);
+        $response = app()->call([$controller, 'verifyOrderProof'], ['request' => $request, 'id' => $id]);
+
+        try {
+            $status = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            if ($status !== 200) {
+                return $response;
+            }
+
+            // Fetch order + consumer context
+            $order = DB::table('orders as o')
+                ->leftJoin('users as uc', 'uc.id', '=', 'o.consumer_id')
+                ->leftJoin('consumers as c', 'c.user_id', '=', 'o.consumer_id')
+                ->where('o.id', (int)$id)
+                ->select(
+                    'o.id',
+                    'o.items',
+                    'o.delivery_charge',
+                    'uc.email as consumer_email',
+                    'uc.name as consumer_name',
+                    'uc.contact_no as consumer_contact',
+                    'c.delivery_address as consumer_delivery_address',
+                    'o.total_amount'
+                )
+                ->first();
+
+            if (!$order || empty($order->consumer_email)) {
+                return $response;
+            }
+
+            // Compute total kg (optional context)
+            $totalKg = 0;
+            if (isset($order->items)) {
+                $items = is_string($order->items) ? (json_decode($order->items, true) ?: []) : ($order->items ?: []);
+                foreach ($items as $it) {
+                    $totalKg += (float) ($it['quantity'] ?? 0);
+                }
+            }
+
+            $subject = 'Payment Verified — Order Processing';
+            $body = "Hello " . ($order->consumer_name ?: 'Customer') . ",\n\n"
+                . "We have verified your GCash payment. Your order is now processing.\n\n"
+                . "Order ID: " . $order->id . "\n"
+                . "Delivery Address: " . ($order->consumer_delivery_address ?? 'N/A') . "\n"
+                . "Total KG: " . number_format($totalKg, 2) . " kg\n"
+                . "Total Amount: ₱" . (is_null($order->total_amount) ? 'N/A' : number_format((float)$order->total_amount, 2)) . "\n"
+                . "Delivery Charge: ₱" . (is_null($order->delivery_charge) ? 'N/A' : number_format((float)$order->delivery_charge, 2)) . "\n\n"
+                . "We will update you once a rider is assigned.";
+
+            Mail::raw($body, function ($m) use ($order, $subject) {
+                $m->to($order->consumer_email)->subject($subject);
+            });
+        } catch (\Throwable $e) {
+            // Silent fail — do not interrupt admin flow
+            // \Log::error('Verify proof consumer email failed: '.$e->getMessage());
+        }
+
+        return $response;
+    });
+
+    // NEW: Register missing reject route to fix 404
+    Route::post('/gcash/orders/{id}/reject', [\App\Http\Controllers\Api\Gcash\GcashController::class, 'rejectOrderProof']);
 
     // NEW: Chat routes for orders
     Route::get('/orders/{id}/chat', [\App\Http\Controllers\Api\ChatController::class, 'getMessages']);

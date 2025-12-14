@@ -243,6 +243,61 @@ class GcashController extends Controller
     }
 
     /**
+     * Superadmin: reject an order's uploaded proof (request consumer to re-upload).
+     * POST /api/gcash/orders/{id}/reject
+     */
+    public function rejectOrderProof(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$this->assertSuperAdmin($user)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = \App\Models\Order::find($id);
+        if (!$order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
+        if ($order->payment_method !== 'gcash') {
+            return response()->json(['message' => 'Only GCash orders can be rejected'], 422);
+        }
+        if ($order->status !== 'awaiting_verification') {
+            return response()->json(['message' => 'Order is not awaiting verification'], 422);
+        }
+
+        // Clear existing proof and mark as rejected (sentinel in proof_reference)
+        $order->proof_of_payment_path = null;
+        $order->proof_reference = 'REJECTED'; // sentinel for frontend message
+        $order->status = 'awaiting_payment';
+        $order->updated_at = Carbon::now();
+        $order->save();
+
+        // Restart the 15-minute expiry window
+        try {
+            $orderController = app(\App\Http\Controllers\Api\Order\OrderController::class);
+            $orderController->startPaymentExpiry($request, $order->id);
+        } catch (\Throwable $e) {
+            // Silent fail; expiry will be handled later if needed
+        }
+
+        // Notify consumer via email (minimal)
+        try {
+            $consumer = \App\Models\User::find($order->consumer_id);
+            if ($consumer && $consumer->email) {
+                Mail::raw(
+                    "Your GCash payment proof was rejected. Please upload another proof and include the correct reference number within 15 minutes.",
+                    function ($m) use ($consumer) {
+                        $m->to($consumer->email)->subject('GCash Payment Proof Rejected');
+                    }
+                );
+            }
+        } catch (\Throwable $e) {
+            // Silent fail
+        }
+
+        return response()->json(['success' => true, 'message' => 'Payment proof rejected; consumer may re-upload within 15 minutes'], 200);
+    }
+
+    /**
      * Superadmin: upload QR for a pending request, attach it, send email to requester and mark sent.
      * POST /api/gcash/requests/{id}/upload
      */
@@ -295,6 +350,22 @@ class GcashController extends Controller
                     'mime' => mime_content_type($fullpath)
                 ]);
             });
+
+            // NEW: Send a simple instruction email (scan QR and upload reference)
+            try {
+                $subject2 = 'GCash QR Received - Next Steps';
+                $body2 = "Hello,\n\n"
+                    . "We have sent your GCash QR code. Please scan it using the GCash app to complete your payment.\n\n"
+                    . "Order ID: " . ($gr->order_id ?? 'N/A') . "\n"
+                    . "After payment, upload your proof of payment and the reference number in My Orders within 15 minutes.\n\n"
+                    . "Thank you.";
+                Mail::raw($body2, function ($m) use ($email, $subject2) {
+                    $m->to($email)->subject($subject2);
+                });
+            } catch (\Throwable $e) {
+                // Silent fail — do not interrupt flow
+                // logger()->warning('Instruction email failed: ' . $e->getMessage());
+            }
         } catch (\Exception $e) {
             logger()->error('Failed to send GCash QR for request ' . $gr->id . ': ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Failed to send email', 'error' => $e->getMessage()], 500);

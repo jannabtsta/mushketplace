@@ -802,7 +802,7 @@ const router = useRouter();
         :disabled="sending"
         @click="payWithGcashRequest"
       >
-        {{ sending ? 'Requesting…' : 'Send QR to My Email' }}
+        {{ sending ? 'Requesting…' : 'Receive GCash QR Code' }}
       </button>
     </div>
   </div>

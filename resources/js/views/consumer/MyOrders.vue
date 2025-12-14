@@ -594,6 +594,11 @@ onUnmounted(() => {
         </div>
         
         <div v-if="order.status === 'awaiting_payment' && order.payment_method === 'gcash'" class="bg-orange-50 p-3 rounded mb-3">
+          <!-- NEW: rejection banner -->
+          <div v-if="order.proof_reference === 'REJECTED'" class="mb-2 p-2 rounded bg-red-100 border border-red-300 text-red-800 text-sm">
+            The payment proof was rejected, please upload another payment proof.
+          </div>
+
           <p class="text-sm font-semibold text-orange-800 mb-2">
             ⏰ Time remaining: {{ getRemainingTime(order) }}
           </p>
@@ -604,7 +609,6 @@ onUnmounted(() => {
             <img :src="order.qr_code_url" alt="GCash QR Code" class="w-48 h-48 border rounded" />
           </div>
           
-          <!-- CHANGED: Disable button if no payment_expiry (QR sent by admin) -->
           <button 
             @click="openProofDialog(order)" 
             :disabled="!order.payment_expiry"

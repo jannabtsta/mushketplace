@@ -125,7 +125,7 @@ const load = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('http://127.0.0.1:8000/api/admin/people');
+    const res = await axios.get('https://mushroom.on-forge.com/api/admin/people');
     data.value = res.data;
   } catch (e) {
     console.error(e);

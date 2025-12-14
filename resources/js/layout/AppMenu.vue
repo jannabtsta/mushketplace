@@ -272,7 +272,7 @@ const updateChatLabel = () => {
 const fetchRefundCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('http://127.0.0.1:8000/api/admin/refunds/count');
+        const res = await axios.get('https://mushroom.on-forge.com/api/admin/refunds/count');
         const pending = Number(res.data?.pending || 0);
         pendingRefundsCount.value = pending;
         updateRefundsLabel(pending);
@@ -295,7 +295,7 @@ const fetchRefundCount = async () => {
 const fetchGcashCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('http://127.0.0.1:8000/api/gcash/requests');
+        const res = await axios.get('https://mushroom.on-forge.com/api/gcash/requests');
         const count = Array.isArray(res.data) ? res.data.length : 0;
         pendingGcashCount.value = count;
         updateGcashLabel(count);
@@ -306,7 +306,7 @@ const fetchGcashCount = async () => {
 const fetchActiveOrdersCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
+        const res = await axios.get('https://mushroom.on-forge.com/api/admin/orders');
         const rows = Array.isArray(res.data) ? res.data : [];
         const active = rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered').length;
         activeOrdersCount.value = active;

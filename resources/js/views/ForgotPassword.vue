@@ -30,7 +30,7 @@ export default {
       this.loading = true;
       try {
         // Replace with your actual API endpoint
-        const response = await axios.post("http://127.0.0.1:8000/api/forgot-password/send-otp", {
+        const response = await axios.post("https://mushroom.on-forge.com/api/forgot-password/send-otp", {
           email: this.email
         });
         if (response.data.status === "success") {
@@ -55,7 +55,7 @@ export default {
       this.loading = true;
       try {
         // Replace with your actual API endpoint
-        const response = await axios.post("http://127.0.0.1:8000/api/forgot-password/verify-otp", {
+        const response = await axios.post("https://mushroom.on-forge.com/api/forgot-password/verify-otp", {
           email: this.email,
           otp: this.otp
         });
@@ -84,7 +84,7 @@ export default {
       this.loading = true;
       try {
         // Replace with your actual API endpoint
-        const response = await axios.post("http://127.0.0.1:8000/api/forgot-password/reset", {
+        const response = await axios.post("https://mushroom.on-forge.com/api/forgot-password/reset", {
           email: this.email,
           otp: this.otp,
           password: this.password,

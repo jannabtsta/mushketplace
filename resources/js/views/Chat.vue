@@ -45,7 +45,7 @@ const fetchOrdersForChat = async () => {
   try {
     setAuthHeader();
     // Fetch all orders that have a refund status to populate the chat list for admin
-    const res = await axios.get(`http://127.0.0.1:8000/api/admin/refunds?status=all`);
+    const res = await axios.get(`https://mushroom.on-forge.com/api/admin/refunds?status=all`);
     ordersForChat.value = res.data;
   } catch (err) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load chat list.', life: 3000 });
@@ -55,7 +55,7 @@ const fetchOrdersForChat = async () => {
 const fetchConsumerOrdersForChat = async () => {
   try {
     setAuthHeader();
-    const res = await axios.get(`http://127.0.0.1:8000/api/consumer/orders`);
+    const res = await axios.get(`https://mushroom.on-forge.com/api/consumer/orders`);
     // Filter for orders that have a refund request
     ordersForChat.value = res.data.filter(order => order.refund_status);
   } catch (err) {
@@ -71,7 +71,7 @@ const fetchMessages = async () => {
   loading.value = true;
   try {
     setAuthHeader();
-    const res = await axios.get(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, {
+    const res = await axios.get(`https://mushroom.on-forge.com/api/orders/${internalOrderId.value}/chat`, {
       params: { channel: getChannelParam() }
     });
     const list = Array.isArray(res.data) ? res.data : [];
@@ -104,7 +104,7 @@ const sendMessage = async () => {
   sending.value = true;
   try {
     setAuthHeader();
-    const res = await axios.post(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, {
+    const res = await axios.post(`https://mushroom.on-forge.com/api/orders/${internalOrderId.value}/chat`, {
       message: newMessage.value,
       channel: getChannelParam()
     });

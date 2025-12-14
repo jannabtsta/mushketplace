@@ -42,7 +42,7 @@ const loadItemMasters = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+    const res = await axios.get('https://mushroom.on-forge.com/api/item-masters');
     const map = {};
     (res.data || []).forEach(im => {
       map[Number(im.id)] = Number(im.selling_price);
@@ -174,7 +174,7 @@ const payWithGcashRequest = async () => {
       delivery_instructions: deliveryInstructions.value,
     };
 
-    const orderRes = await window.axios.post('http://127.0.0.1:8000/api/consumer/orders', orderPayload);
+    const orderRes = await window.axios.post('https://mushroom.on-forge.com/api/consumer/orders', orderPayload);
     const orderId = orderRes.data?.id;
 
     // Link QR request to the order
@@ -252,7 +252,7 @@ const confirmCodOrder = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    await axios.post('http://127.0.0.1:8000/api/consumer/orders', payload);
+    await axios.post('https://mushroom.on-forge.com/api/consumer/orders', payload);
 
     // remove ordered items from cart
     if (selectedCartItems.value?.length) {
@@ -358,7 +358,7 @@ const loadTotals = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('http://127.0.0.1:8000/api/stocks');
+    const res = await axios.get('https://mushroom.on-forge.com/api/stocks');
     totals.value = res.data.totals || [];
 
     // map totals to items using SELLING PRICE

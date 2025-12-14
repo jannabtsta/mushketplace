@@ -154,7 +154,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
                     . "Consumer: " . ($consumerName ?? 'N/A') . "\n"
                     . "Payment Method: " . (strtoupper((string)$pm) ?: 'N/A') . "\n"
                     . "Total Amount: ₱" . (is_null($total) ? 'N/A' : number_format((float)$total, 2)) . "\n";
-                    // . "View Orders: http://127.0.0.1:8000/admin/order-status\n"
+                    // . "View Orders: https://mushroom.on-forge.com/admin/order-status\n"
 
                 foreach ($emails as $email) {
                     // Send a simple text email

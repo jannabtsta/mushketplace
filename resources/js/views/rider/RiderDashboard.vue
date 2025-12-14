@@ -26,7 +26,7 @@ const loadOrders = async () => {
   try {
     if (!initialLoaded.value) loading.value = true;
     auth();
-    const res = await axios.get('http://127.0.0.1:8000/api/rider/orders');
+    const res = await axios.get('https://mushroom.on-forge.com/api/rider/orders');
     const newData = Array.isArray(res.data) ? res.data : [];
     orders.value = newData;
     checkAutoDecline();
@@ -45,7 +45,7 @@ const acceptOrder = async (o) => {
   saving.value[o.id] = true;
   try {
     auth();
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/accept`);
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${o.id}/accept`);
     await loadOrders();
   } catch (e) {
     alert(e.response?.data?.message || 'Accept failed');
@@ -62,7 +62,7 @@ const declineOrder = async (o, force = false) => {
   saving.value[o.id] = true;
   try {
     auth();
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/decline`);
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${o.id}/decline`);
     autoDeclined.delete(o.id);
     await loadOrders();
   } catch (e) {
@@ -78,7 +78,7 @@ const markDelivered = async (o) => {
   saving.value[o.id] = true;
   try {
     auth();
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/delivered`);
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${o.id}/delivered`);
     await loadOrders();
   } catch (e) {
     alert(e.response?.data?.message || 'Failed to mark delivered');
@@ -99,7 +99,7 @@ const markNotDelivered = async (o) => {
   saving.value[o.id] = true;
   try {
     auth();
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/not-delivered`);
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${o.id}/not-delivered`);
     await loadOrders();
   } catch (e) {
     alert(e.response?.data?.message || 'Failed to mark not delivered');
@@ -113,7 +113,7 @@ const markDroppedOff = async (o) => {
   saving.value[o.id] = true;
   try {
     auth();
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${o.id}/dropped-off`);
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${o.id}/dropped-off`);
     await loadOrders();
   } catch (e) {
     alert(e.response?.data?.message || 'Failed to mark dropped off');
@@ -156,7 +156,7 @@ const uploadPod = async () => {
     auth();
     const fd = new FormData();
     podFiles.value.forEach(f => fd.append('proof[]', f));
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${podOrder.value.id}/delivery-proof`, fd, {
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${podOrder.value.id}/delivery-proof`, fd, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
     showPodDialog.value = false;
@@ -199,7 +199,7 @@ const uploadPop = async () => {
     auth();
     const fd = new FormData();
     popFiles.value.forEach(f => fd.append('proof[]', f));
-    await axios.post(`http://127.0.0.1:8000/api/rider/orders/${popOrder.value.id}/payment-proof`, fd, {
+    await axios.post(`https://mushroom.on-forge.com/api/rider/orders/${popOrder.value.id}/payment-proof`, fd, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
     showPopDialog.value = false;

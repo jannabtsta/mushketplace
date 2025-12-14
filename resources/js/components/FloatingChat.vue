@@ -58,7 +58,7 @@ const fetchOrdersForChat = async (channelOverride = null) => {
     setAuthHeader();
     const ch = (isAdmin.value ? 'consumer' : (channelOverride || getChannelParam()));
     const params = { channel: ch };
-    const res = await axios.get('http://127.0.0.1:8000/api/chat/conversations', { params });
+    const res = await axios.get('https://mushroom.on-forge.com/api/chat/conversations', { params });
     // Only keep orders that actually belong to the requested channel audience (extra safety client-side)
     let list = Array.isArray(res.data) ? res.data : [];
     if (ch === 'rider') {
@@ -86,7 +86,7 @@ const fetchMessages = async () => {
   try {
     setAuthHeader();
     const params = { channel: getChannelParam() };
-    const res = await axios.get(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, { params });
+    const res = await axios.get(`https://mushroom.on-forge.com/api/orders/${internalOrderId.value}/chat`, { params });
     const list = Array.isArray(res.data) ? res.data : [];
     messages.value = list;
     scrollToBottom();
@@ -117,7 +117,7 @@ const sendMessage = async () => {
   try {
     setAuthHeader();
     const body = { message: newMessage.value.trim(), channel: getChannelParam() };
-    const res = await axios.post(`http://127.0.0.1:8000/api/orders/${internalOrderId.value}/chat`, body);
+    const res = await axios.post(`https://mushroom.on-forge.com/api/orders/${internalOrderId.value}/chat`, body);
     const msg = res.data;
     messages.value.push({
       id: msg.id,
@@ -181,7 +181,7 @@ const onOpenChat = async (evt) => {
     if (!order) {
       try {
         setAuthHeader();
-        const res = await axios.get(`http://127.0.0.1:8000/api/chat/orders/${orderId}`, { params: { channel: getChannelParam() } });
+        const res = await axios.get(`https://mushroom.on-forge.com/api/chat/orders/${orderId}`, { params: { channel: getChannelParam() } });
         order = res.data;
       } catch (e) {
         console.error('Failed to fetch order details', e);

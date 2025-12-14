@@ -16,7 +16,7 @@ const loadItemMasters = async () => {
         if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         else delete axios.defaults.headers.common['Authorization'];
 
-        const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
+        const res = await axios.get('https://mushroom.on-forge.com/api/item-masters');
         const map = {};
         (res.data || []).forEach(im => {
             const id = Number(im.id);
@@ -65,7 +65,7 @@ const loadRiders = async () => {
         if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         else delete axios.defaults.headers.common['Authorization'];
 
-        const res = await axios.get('http://127.0.0.1:8000/api/admin/riders');
+        const res = await axios.get('https://mushroom.on-forge.com/api/admin/riders');
         riders.value = res.data || [];
     } catch (e) {
         console.error('Failed to load riders', e);
@@ -82,7 +82,7 @@ const loadOrders = async (force = false) => {
         if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         else delete axios.defaults.headers.common['Authorization'];
 
-        const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
+        const res = await axios.get('https://mushroom.on-forge.com/api/admin/orders');
         const rows = (res.data || []).map(o => {
             // decode items if string
             if (typeof o.items === 'string') {
@@ -152,7 +152,7 @@ function toggleStatus(order) {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`; else delete axios.defaults.headers.common['Authorization'];
 
-    axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/status`, { status: next })
+    axios.post(`https://mushroom.on-forge.com/api/admin/orders/${order.id}/status`, { status: next })
         .then(() => {
             toast.add({ severity: 'success', summary: 'Status Updated', detail: `Order #${order.id} → ${next.replaceAll('_',' ')}`, life: 2000 });
             loadOrders();
@@ -265,7 +265,7 @@ const openInvoice = async (order) => {
                 if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
                 
                 // Fetch user details using the user ID
-                const res = await axios.get(`http://127.0.0.1:8000/api/users/${uid}`);
+                const res = await axios.get(`https://mushroom.on-forge.com/api/users/${uid}`);
                 const user = res.data.message || res.data;
                 
                 if (user?.contact_no) {
@@ -388,7 +388,7 @@ const assignRider = async (order) => {
         if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         else delete axios.defaults.headers.common['Authorization'];
 
-        await axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/assign`, { rider_id: parsed });
+        await axios.post(`https://mushroom.on-forge.com/api/admin/orders/${order.id}/assign`, { rider_id: parsed });
         toast.add({ severity: 'success', summary: 'Assigned', detail: `Order #${order.id} assigned`, life: 2500 });
         await Promise.all([loadOrders(), loadRiders()]); // ensures available_capacity_kilo updates
     } catch (e) {

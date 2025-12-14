@@ -23,7 +23,7 @@ const loadRefunds = async () => {
   try {
     if (!initialLoaded.value) loading.value = true;
     setAuth();
-    const res = await axios.get(`http://127.0.0.1:8000/api/admin/refunds?status=${filterStatus.value}`);
+    const res = await axios.get(`https://mushroom.on-forge.com/api/admin/refunds?status=${filterStatus.value}`);
     const newData = res.data || [];
     refunds.value = newData;
     if (!initialLoaded.value) {
@@ -40,10 +40,10 @@ const decide = async (r, decision) => {
   try {
     setAuth();
     // First: approve/deny
-    await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-decision`, { decision });
+    await axios.post(`https://mushroom.on-forge.com/api/admin/orders/${r.id}/refund-decision`, { decision });
     // If approved, also revert order automatically
     if (decision === 'approve') {
-      await axios.post(`http://127.0.0.1:8000/api/admin/orders/${r.id}/refund-revert`);
+      await axios.post(`https://mushroom.on-forge.com/api/admin/orders/${r.id}/refund-revert`);
       toast.add({ severity: 'success', summary: 'Updated', detail: `Refund approved and order reverted`, life: 2000 });
     } else {
       toast.add({ severity: 'success', summary: 'Updated', detail: `Refund ${decision}`, life: 2000 });
@@ -61,9 +61,9 @@ const openChat = (r) => {
 const evidenceUrl = (p) => {
   if (!p) return '';
   if (/^https?:\/\//i.test(p)) return p;
-  if (p.startsWith('storage/')) return `http://127.0.0.1:8000/${p}`;
-  if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
-  return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
+  if (p.startsWith('storage/')) return `https://mushroom.on-forge.com/${p}`;
+  if (p.startsWith('refund_evidence/')) return `https://mushroom.on-forge.com/storage/${p}`;
+  return `https://mushroom.on-forge.com/${p.replace(/^\/+/, '')}`;
 };
 
 onMounted(() => {

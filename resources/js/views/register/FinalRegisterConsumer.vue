@@ -49,7 +49,7 @@ const submitConsumer = async () => {
       delivery_address: form.value.delivery_address,
       registration
     };
-    const res = await axios.post('http://127.0.0.1:8000/api/final-register-consumer', payload);
+    const res = await axios.post('https://mushroom.on-forge.com/api/final-register-consumer', payload);
     successMessage.value = res.data.message;
     // Save token if provided
     const token = res.data?.data?.token;

@@ -21,7 +21,7 @@ else delete axios.defaults.headers.common['Authorization'];
 const loadAdmins = async () => {
   listLoading.value = true;
   try {
-    const res = await axios.get('http://127.0.0.1:8000/api/admins');
+    const res = await axios.get('https://mushroom.on-forge.com/api/admins');
     admins.value = (res.data || []);
   } catch (err) {
     console.error(err);
@@ -42,7 +42,7 @@ const invite = async () => {
       email: email.value,
       name: name.value
     };
-    const res = await axios.post('http://127.0.0.1:8000/api/admins/invite', payload);
+    const res = await axios.post('https://mushroom.on-forge.com/api/admins/invite', payload);
     toast.add({ severity: 'success', summary: 'Invited', detail: res.data.message });
     email.value = '';
     name.value = '';

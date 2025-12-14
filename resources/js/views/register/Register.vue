@@ -35,7 +35,7 @@ const checkReferralAvailable = async (code) => {
   const c = String(code || '').trim();
   if (!c) return { ok: false, msg: 'Please enter your referral code.' };
   try {
-    const res = await axios.get(`http://127.0.0.1:8000/api/rider-referrals/check`, { params: { code: c } });
+    const res = await axios.get(`https://mushroom.on-forge.com/api/rider-referrals/check`, { params: { code: c } });
     const available = !!res.data?.available;
     return available ? { ok: true } : { ok: false, msg: 'Referral code is invalid or already used.' };
   } catch (e) {
@@ -83,7 +83,7 @@ const sendOTP = async () => {
   otpLoading.value = true;
   try {
     // 1) Pre-check email: availability + deliverability
-    const check = await axios.post('http://127.0.0.1:8000/api/check-email', { email: e })
+    const check = await axios.post('https://mushroom.on-forge.com/api/check-email', { email: e })
     const ok = check.data?.success
     if (!ok) {
       message.value = check.data?.message || 'Email cannot be used.'
@@ -92,7 +92,7 @@ const sendOTP = async () => {
     message.value = 'Email looks good. Sending OTP...'
 
     // 2) Send OTP
-    const res = await axios.post('http://127.0.0.1:8000/api/send-otp', { email: e })
+    const res = await axios.post('https://mushroom.on-forge.com/api/send-otp', { email: e })
     message.value = res.data?.message || 'OTP sent successfully!'
     otpSent.value = true
   } catch (err) {
@@ -104,7 +104,7 @@ const sendOTP = async () => {
 
 const verifyOTP = async () => {
   try {
-    const res = await axios.post('http://127.0.0.1:8000/api/verify-otp', { email: email.value, otp: otp.value })
+    const res = await axios.post('https://mushroom.on-forge.com/api/verify-otp', { email: email.value, otp: otp.value })
     message.value = res.data.message
     verified.value = true
   } catch (err) {

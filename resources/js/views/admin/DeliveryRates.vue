@@ -21,7 +21,7 @@ const loadRates = async () => {
   try {
     loading.value = true;
     auth();
-    const res = await axios.get('http://127.0.0.1:8000/api/admin/delivery-rates');
+    const res = await axios.get('https://mushroom.on-forge.com/api/admin/delivery-rates');
     form.base_rate = Number(res.data?.base_rate ?? 49);
     form.per_km_rate = Number(res.data?.per_km_rate ?? 6);
     lastUpdated.value = res.data?.updated_at ? new Date(res.data.updated_at).toLocaleString() : null;
@@ -36,7 +36,7 @@ const saveRates = async () => {
   try {
     saving.value = true;
     auth();
-    await axios.put('http://127.0.0.1:8000/api/admin/delivery-rates', {
+    await axios.put('https://mushroom.on-forge.com/api/admin/delivery-rates', {
       base_rate: form.base_rate,
       per_km_rate: form.per_km_rate
     });

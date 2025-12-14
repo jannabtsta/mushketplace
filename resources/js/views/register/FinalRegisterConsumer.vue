@@ -6,7 +6,6 @@ import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import { useRouter, useRoute } from 'vue-router';
 import Dialog from 'primevue/dialog';
-import ProgressSpinner from 'primevue/progressspinner';
 import { useToast } from 'primevue/usetoast';
 
 const router = useRouter();
@@ -180,7 +179,8 @@ if (route.query?.address) {
     </div>
     <Dialog v-model:visible="submitting" modal :closable="false" header="Processing">
       <div class="flex justify-center p-6">
-        <ProgressSpinner strokeWidth="4" style="width:48px;height:48px" />
+        <!-- REPLACED: spinner -> global loading GIF -->
+        <img src="/images/loadingMush.gif" alt="Loading..." style="width:200px;height:200px" />
       </div>
     </Dialog>
   </div>

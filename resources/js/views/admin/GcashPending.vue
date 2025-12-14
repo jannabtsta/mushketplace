@@ -422,7 +422,8 @@ const closeProof = () => {
 
     <Dialog :visible="uploading" modal :closable="false" header="Processing Upload">
       <div class="flex justify-center p-6">
-        <ProgressSpinner strokeWidth="4" style="width:50px;height:50px" />
+        <!-- REPLACED: spinner -> global loading GIF -->
+        <img src="/images/loadingMush.gif" alt="Processing..." style="width:200px;height:200px" />
       </div>
     </Dialog>
   </div>

@@ -3,7 +3,6 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
-import ProgressSpinner from 'primevue/progressspinner';
 import Rating from 'primevue/rating'; // NEW: Import Rating component
 import { useRouter } from 'vue-router';
 
@@ -1055,9 +1054,10 @@ onUnmounted(() => {
       </div>
     </Dialog>
 
+    <!-- REPLACED: global loading dialog spinner -> GIF -->
     <Dialog :visible="globalLoading()" modal :closable="false" header="Processing">
       <div class="flex justify-center p-6">
-        <ProgressSpinner strokeWidth="4" style="width:54px;height:54px" />
+        <img src="/images/loadingMush.gif" alt="Loading..." style="width:200px;height:200px" />
       </div>
     </Dialog>
   </div>

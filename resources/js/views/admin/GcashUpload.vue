@@ -3,7 +3,6 @@ import { ref } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
-import ProgressSpinner from 'primevue/progressspinner';
 
 const toast = useToast();
 const file = ref(null);
@@ -50,7 +49,7 @@ const upload = async () => {
     </div>
     <Dialog v-model:visible="uploading" modal :closable="false" header="Uploading">
       <div class="flex justify-center p-6">
-        <ProgressSpinner strokeWidth="4" style="width:46px;height:46px" />
+        <img src="/images/loadingMush.gif" alt="Uploading..." style="width:200px;height:200px" />
       </div>
     </Dialog>
   </div>

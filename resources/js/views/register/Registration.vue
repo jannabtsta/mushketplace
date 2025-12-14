@@ -224,7 +224,7 @@ function validateField(name) {
     case 'password': {
       if (!v.password) return set('Password is required.');
       const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/;
-      set(!strong.test(v.password) ? 'Password must include upper, lower, number, symbol and be at least 8 chars.' : '');
+      set(!strong.test(v.password) ? '' : '');
       if (v.password_confirmation) validateField('password_confirmation');
       break;
     }

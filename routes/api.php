@@ -694,7 +694,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     });
 
     // Consumer refund request
-    // Route::post('/consumer/orders/{id}/refund', [\App\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
+    // Route::post('/consumer/orders/{id}/refund', [\Http\Controllers\Api\Order\OrderController::class, 'consumerRefundRequest']);
     Route::post('/consumer/orders/{id}/refund', function (Request $request, $id) {
         $controller = app()->make(\Http\Controllers\Api\Order\OrderController::class);
         $response = app()->call([$controller, 'consumerRefundRequest'], ['request' => $request, 'id' => $id]);
@@ -1051,6 +1051,56 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // NEW: authenticated user update via UserController::update
     Route::put('/users/{id}', [\App\Http\Controllers\Api\User\UserController::class, 'update']);
+
+    // NEW: Admin fee removal routes
+    Route::post('/admin/orders/{id}/remove-quality-fee', function (Request $request, $id) {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin', 'superadmin'], true)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+
+        if (strtolower((string)($order->status ?? '')) !== 'delivery_failed') {
+            return response()->json(['message' => 'Quality fee can be removed only for delivery_failed orders'], 422);
+        }
+
+        DB::table('orders')->where('id', (int)$id)->update([
+            'quality_fee' => 0,
+            'quality_fee_applies' => false,
+            'updated_at' => \Carbon\Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Quality fee removed'], 200);
+    });
+
+    Route::post('/admin/orders/{id}/remove-delivery-charge', function (Request $request, $id) {
+        $user = $request->user();
+        if (!$user || !in_array(($user->role ?? ''), ['admin', 'superadmin'], true)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $order = DB::table('orders')->where('id', (int)$id)->first();
+        if (!$order) return response()->json(['message' => 'Order not found'], 404);
+
+        if (strtolower((string)($order->status ?? '')) !== 'delivery_failed') {
+            return response()->json(['message' => 'Delivery charge can be removed only for delivery_failed orders'], 422);
+        }
+
+        DB::table('orders')->where('id', (int)$id)->update([
+            'delivery_charge' => 0,
+            'updated_at' => \Carbon\Carbon::now(),
+        ]);
+
+        return response()->json(['message' => 'Delivery charge removed'], 200);
+    });
+
+    // (optional) If these exist below, remove/comment them to avoid duplicates:
+    // Route::post('/admin/orders/{id}/remove-quality-fee', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRemoveQualityFee']);
+    // Route::post('/admin/orders/{id}/remove-delivery-charge', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRemoveDeliveryCharge']);
+
+    // ...existing code...
 });
 
 // Password reset routes

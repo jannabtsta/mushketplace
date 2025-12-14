@@ -146,6 +146,12 @@ const router = createRouter({
                     name: 'chat',
                     component: () => import('@/views/Chat.vue'),
                     meta: { requiresAuth: true }
+                },
+                {
+                    path: '/consumer/terms',
+                    name: 'consumerTerms',
+                    component: () => import('@/components/TermsAndConditionsContent.vue'),
+                    meta: { requiresAuth: true }
                 }
             ]
         },

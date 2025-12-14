@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useToast } from 'primevue/usetoast';
 import Dialog from 'primevue/dialog';
@@ -48,6 +48,8 @@ const loadItemMasters = async () => {
   }
 };
 
+let pollTimer = null; // NEW: poll timer handle
+
 const load = async () => {
   loading.value = true;
   try {
@@ -65,6 +67,18 @@ const load = async () => {
 
 onMounted(async () => {
   await Promise.all([loadItemMasters(), load()]);
+  // NEW: start polling every 5 seconds for real-time updates
+  if (!pollTimer) {
+    pollTimer = setInterval(load, 5000);
+  }
+});
+
+// NEW: clear poll on component unmount
+onUnmounted(() => {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 });
 
 const onFileChange = (id, e) => {

@@ -68,7 +68,7 @@ const loadOrders = async (showLoadingSpinner = true) => {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     
-    const res = await axios.get('https://mushroom.on-forge.com/api/consumer/orders');
+    const res = await axios.get('http://127.0.0.1:8000/api/consumer/orders');
     orders.value = res.data;
   } catch (e) {
     console.error(e);
@@ -88,7 +88,7 @@ const loadItemMasters = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('https://mushroom.on-forge.com/api/item-masters');
+    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
     const map = {};
     (res.data || []).forEach(im => {
       const id = Number(im.id);
@@ -246,7 +246,7 @@ const uploadProof = async () => {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
-    await axios.post('https://mushroom.on-forge.com/api/consumer/upload-proof', formData, {
+    await axios.post('http://127.0.0.1:8000/api/consumer/upload-proof', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
 
@@ -361,7 +361,7 @@ const submitRefund = async () => {
     refundFiles.value.forEach(f => fd.append('evidence[]', f));
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.post(`https://mushroom.on-forge.com/api/consumer/orders/${refundOrder.value.id}/refund`, fd);
+    const res = await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${refundOrder.value.id}/refund`, fd);
     toast.add({ severity: 'success', summary: 'Refund Requested', detail: `Order #${refundOrder.value.id} submitted`, life: 3000 });
     showRefundDialog.value = false;
     await loadOrders();
@@ -378,12 +378,12 @@ const evidenceUrl = (p) => {
   if (!p) return '';
   if (/^https?:\/\//i.test(p)) return p;
   // legacy stored: storage/refund_evidence/...
-  if (p.startsWith('storage/')) return `https://mushroom.on-forge.com/${p}`;
+  if (p.startsWith('storage/')) return `http://127.0.0.1:8000/${p}`;
   // new stored: refund_evidence/...
-  if (p.startsWith('refund_evidence/')) return `https://mushroom.on-forge.com/storage/${p}`;
+  if (p.startsWith('refund_evidence/')) return `http://127.0.0.1:8000/storage/${p}`;
   // NEW: feedback_images stored on public disk
-  if (p.startsWith('feedback_images/')) return `https://mushroom.on-forge.com/storage/${p}`;
-  return `https://mushroom.on-forge.com/${p.replace(/^\/+/, '')}`;
+  if (p.startsWith('feedback_images/')) return `http://127.0.0.1:8000/storage/${p}`;
+  return `http://127.0.0.1:8000/${p.replace(/^\/+/, '')}`;
 };
 
 // NEW: Feedback methods
@@ -430,7 +430,7 @@ const submitFeedback = async () => {
     if (feedbackComment.value) fd.append('comment', feedbackComment.value);
     feedbackFiles.value.forEach(f => fd.append('images[]', f));
 
-    await axios.post(`https://mushroom.on-forge.com/api/consumer/orders/${feedbackOrder.value.id}/feedback`, fd, {
+    await axios.post(`http://127.0.0.1:8000/api/consumer/orders/${feedbackOrder.value.id}/feedback`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
     });
     

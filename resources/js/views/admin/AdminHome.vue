@@ -30,7 +30,7 @@ const loadDashboard = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.get('https://mushroom.on-forge.com/api/stocks');
+    const res = await axios.get('http://127.0.0.1:8000/api/stocks');
     totals.value = res.data.totals || [];
     history.value = res.data.history || [];
   } catch (err) {
@@ -52,8 +52,8 @@ const loadReferenceData = async () => {
     else delete axios.defaults.headers.common['Authorization'];
 
     const [itemsRes, farmersRes] = await Promise.all([
-      axios.get('https://mushroom.on-forge.com/api/item-masters'),
-      axios.get('https://mushroom.on-forge.com/api/farmer-details')
+      axios.get('http://127.0.0.1:8000/api/item-masters'),
+      axios.get('http://127.0.0.1:8000/api/farmer-details')
     ]);
     items.value = itemsRes.data;
     farmers.value = farmersRes.data;
@@ -115,7 +115,7 @@ const submitEdit = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    await axios.put(`https://mushroom.on-forge.com/api/stocks/${targetStock.value.id}`, {
+    await axios.put(`http://127.0.0.1:8000/api/stocks/${targetStock.value.id}`, {
       qty: editForm.qty,
       item_id: editForm.item_id,
       farmer_id: editForm.farmer_id
@@ -144,7 +144,7 @@ const confirmDelete = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    await axios.delete(`https://mushroom.on-forge.com/api/stocks/${targetStock.value.id}`);
+    await axios.delete(`http://127.0.0.1:8000/api/stocks/${targetStock.value.id}`);
     toast.add({ severity: 'success', summary: 'Deleted', detail: 'Stock removed', life: 3000 });
     deleteDialogVisible.value = false;
     await loadDashboard();

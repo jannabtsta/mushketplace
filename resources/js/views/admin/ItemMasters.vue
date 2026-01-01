@@ -33,7 +33,7 @@ const loadItems = async () => {
     else delete axios.defaults.headers.common['Authorization'];
 
     // Add cache-busting timestamp
-    const res = await axios.get(`https://mushroom.on-forge.com/api/item-masters?_t=${Date.now()}`);
+    const res = await axios.get(`http://127.0.0.1:8000/api/item-masters?_t=${Date.now()}`);
     items.value = res.data;
   } catch (e) {
     console.error(e);
@@ -63,7 +63,7 @@ const createItem = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     else delete axios.defaults.headers.common['Authorization'];
 
-    const res = await axios.post('https://mushroom.on-forge.com/api/item-masters', payload, {
+    const res = await axios.post('http://127.0.0.1:8000/api/item-masters', payload, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
 
@@ -114,7 +114,7 @@ const saveItem = async () => {
       selling_price: editForm.value.selling_price,
     };
 
-    await axios.put(`https://mushroom.on-forge.com/api/item-masters/${itemToEdit.value.id}`, payload);
+    await axios.put(`http://127.0.0.1:8000/api/item-masters/${itemToEdit.value.id}`, payload);
     toast.add({ severity: 'success', summary: 'Updated', detail: 'Item master updated successfully.', life: 3000 });
     closeEdit();
     await loadItems();
@@ -143,7 +143,7 @@ const confirmDelete = async () => {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
-    await axios.delete(`https://mushroom.on-forge.com/api/item-masters/${itemToDelete.value.id}`);
+    await axios.delete(`http://127.0.0.1:8000/api/item-masters/${itemToDelete.value.id}`);
     toast.add({ severity: 'success', summary: 'Deleted', detail: 'Item master removed.', life: 3000 });
     closeDelete();
     await loadItems();

@@ -19,7 +19,7 @@ export default {
     async loginUser() {
       this.errorMessage = "";
       try {
-        const response = await axios.post("https://mushroom.on-forge.com/api/login", {
+        const response = await axios.post("http://127.0.0.1:8000/api/login", {
           email: this.email,
           password: this.password,
         });

@@ -22,8 +22,8 @@ const loadOptions = async () => {
 
     // Add cache-busting timestamp to prevent stale data
     const [itemsRes, farmersRes] = await Promise.all([
-      axios.get(`https://mushroom.on-forge.com/api/item-masters?_t=${Date.now()}`),
-      axios.get('https://mushroom.on-forge.com/api/farmer-details'),
+      axios.get(`http://127.0.0.1:8000/api/item-masters?_t=${Date.now()}`),
+      axios.get('http://127.0.0.1:8000/api/farmer-details'),
     ]);
     items.value = itemsRes.data;
     farmers.value = farmersRes.data;
@@ -57,7 +57,7 @@ const addStock = async () => {
       farmer_id: selectedFarmerId.value,
     };
 
-    const response = await axios.post('https://mushroom.on-forge.com/api/stocks', payload);
+    const response = await axios.post('http://127.0.0.1:8000/api/stocks', payload);
 
     // CHANGED: detailed success message
     const qtyNum = parseFloat(qty.value) || 0;

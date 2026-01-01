@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\RiderReferralController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Api\Auth\ForgotPasswordController;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema; // <-- ADD
 
 
 Route::post('/login', [\App\Http\Controllers\Api\Auth\AuthController::class, 'login'])->name('login');
@@ -62,6 +63,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
   Route::get('/admins', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'index']);
   Route::post('/admins/invite', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'invite']);
+
+  // NEW: Manage Riders (Superadmin) - mirrors admin invite flow
+  Route::get('/riders', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'ridersIndex']);
+  Route::post('/riders/invite', [App\Http\Controllers\Api\Admin\AdminManagementController::class, 'inviteRider']);
+
   // GCash endpoints
   Route::post('/gcash/upload', [App\Http\Controllers\Api\Gcash\GcashController::class, 'uploadQr']);
   Route::post('/gcash/send', [App\Http\Controllers\Api\Gcash\GcashController::class, 'sendQr']);
@@ -154,7 +160,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
                     . "Consumer: " . ($consumerName ?? 'N/A') . "\n"
                     . "Payment Method: " . (strtoupper((string)$pm) ?: 'N/A') . "\n"
                     . "Total Amount: ₱" . (is_null($total) ? 'N/A' : number_format((float)$total, 2)) . "\n";
-                    // . "View Orders: https://mushroom.on-forge.com/admin/order-status\n"
+                    // . "View Orders: http://127.0.0.1:8000/admin/order-status\n"
 
                 foreach ($emails as $email) {
                     // Send a simple text email
@@ -1103,7 +1109,69 @@ Route::middleware(['auth:sanctum'])->group(function () {
     // Route::post('/admin/orders/{id}/remove-quality-fee', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRemoveQualityFee']);
     // Route::post('/admin/orders/{id}/remove-delivery-charge', [\App\Http\Controllers\Api\Order\OrderController::class, 'adminRemoveDeliveryCharge']);
 
-    // ...existing code...
+    // NEW: Rider onboarding - complete rider details after invited login
+    Route::post('/rider/profile/complete', function (Request $request) {
+        $user = $request->user();
+        if (!$user || ($user->role ?? null) !== 'rider') {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        if (!Schema::hasTable('riders')) {
+            return response()->json(['message' => 'Riders table not found'], 500);
+        }
+
+        $data = $request->validate([
+            'vehicle_type' => 'required|string|max:255',
+            'vehicle_model' => 'required|string|max:255',
+            'vehicle_color' => 'required|string|max:255',
+            'license_no' => 'required|string|max:255',
+            'vehicle_capacity_kilo' => 'required|numeric|min:0.001',
+        ]);
+
+        $now = now();
+
+        // Build payload only with columns that exist to prevent SQL 500
+        $payload = [];
+        if (Schema::hasColumn('riders', 'user_id')) $payload['user_id'] = $user->id;
+
+        if (Schema::hasColumn('riders', 'vehicle_type')) $payload['vehicle_type'] = $data['vehicle_type'];
+        if (Schema::hasColumn('riders', 'vehicle_model')) $payload['vehicle_model'] = $data['vehicle_model'];
+        if (Schema::hasColumn('riders', 'vehicle_color')) $payload['vehicle_color'] = $data['vehicle_color'];
+
+        // some schemas may use license_no instead of license_no; keep your current
+        if (Schema::hasColumn('riders', 'license_no')) $payload['license_no'] = $data['license_no'];
+
+        if (Schema::hasColumn('riders', 'vehicle_capacity_kilo')) $payload['vehicle_capacity_kilo'] = $data['vehicle_capacity_kilo'];
+
+        // keep available_capacity in sync if column exists
+        if (Schema::hasColumn('riders', 'available_capacity_kilo')) {
+            $payload['available_capacity_kilo'] = $data['vehicle_capacity_kilo'];
+        }
+
+        // ensure numeric status default if column exists
+        if (Schema::hasColumn('riders', 'status')) $payload['status'] = 0;
+
+        if (Schema::hasColumn('riders', 'updated_at')) $payload['updated_at'] = $now;
+
+        $exists = Schema::hasColumn('riders', 'user_id')
+            ? DB::table('riders')->where('user_id', $user->id)->exists()
+            : false;
+
+        if ($exists) {
+            // Don't update user_id field in update query
+            $update = $payload;
+            unset($update['user_id']);
+            DB::table('riders')->where('user_id', $user->id)->update($update);
+        } else {
+            if (Schema::hasColumn('riders', 'created_at')) $payload['created_at'] = $now;
+            DB::table('riders')->insert($payload);
+        }
+
+        return response()->json([
+            'message' => 'Rider details saved',
+            'warn_password_change' => true
+        ], 200);
+    });
 });
 
 // Password reset routes

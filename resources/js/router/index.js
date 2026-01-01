@@ -69,6 +69,13 @@ const router = createRouter({
                     component: () => import('@/views/admin/AdminsManagement.vue'),
                     meta: { requiresSuperAdmin: true }
                 },
+                // NEW: Manage Riders (copy of Manage Admins, but rider invite)
+                {
+                    path: '/admin/manage-riders',
+                    name: 'manageRiders',
+                    component: () => import('@/views/admin/ManageRiders.vue'),
+                    meta: { requiresSuperAdmin: true }
+                },
                 {
                     path: '/admin/gcash',
                     name: 'adminGcash',
@@ -152,6 +159,13 @@ const router = createRouter({
                     name: 'consumerTerms',
                     component: () => import('@/components/TermsAndConditionsContent.vue'),
                     meta: { requiresAuth: true }
+                },
+                // NEW: rider must complete details first (used after invited login redirect)
+                {
+                    path: '/rider/onboarding',
+                    name: 'riderOnboarding',
+                    component: () => import('@/views/rider/RiderOnboarding.vue'),
+                    meta: { requiresAuth: true, requiresRider: true }
                 }
             ]
         },
@@ -230,6 +244,14 @@ router.beforeEach((to, from, next) => {
         if (user.role === 'superadmin') return next();
         return next({ name: 'dashboard' });
     }
+
+    // NEW: rider-only gate
+    if (to.meta?.requiresRider) {
+        if (!user) return next({ name: 'login' });
+        if (user.role === 'rider') return next();
+        return next({ name: 'dashboard' });
+    }
+
     return next();
 });
 

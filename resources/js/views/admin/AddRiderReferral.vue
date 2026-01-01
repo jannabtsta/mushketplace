@@ -17,7 +17,7 @@ const fetchReferrals = async (showLoadingSpinner = true) => {
     }
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get('https://mushroom.on-forge.com/api/rider-referrals');
+    const res = await axios.get('http://127.0.0.1:8000/api/rider-referrals');
     // FIXED: The API returns { status: 'success', data: [...] }
     referrals.value = res.data.data || [];
     console.log('Fetched referrals:', referrals.value); // Debug log
@@ -38,7 +38,7 @@ const createCode = async () => {
     loading.value = true;
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  const res = await axios.post('https://mushroom.on-forge.com/api/rider-referrals', { code: code.value, name: name.value });
+  const res = await axios.post('http://127.0.0.1:8000/api/rider-referrals', { code: code.value, name: name.value });
     toast.add({ severity: 'success', summary: 'Created', detail: 'Referral code created', life: 3000 });
     code.value = '';
   name.value = '';

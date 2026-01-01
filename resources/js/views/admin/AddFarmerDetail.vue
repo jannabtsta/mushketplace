@@ -97,7 +97,7 @@ const createFarmer = async () => {
       business_contact_no: business_contact_no.value,
     };
 
-    const res = await axios.post('https://mushroom.on-forge.com/api/farmer-details', payload);
+    const res = await axios.post('http://127.0.0.1:8000/api/farmer-details', payload);
     toast.add({ severity: 'success', summary: 'Created', detail: 'Farmer detail created', life: 3000 });
     router.push('/admin/addstock');
   } catch (err) {

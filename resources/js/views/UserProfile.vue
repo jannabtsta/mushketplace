@@ -70,7 +70,7 @@ const cleanStreet = (full, brgy, city, prov) => {
 async function loadUser() {
   try {
     setAuthHeader();
-    const { data } = await axios.get('https://mushroom.on-forge.com/api/user');
+    const { data } = await axios.get('http://127.0.0.1:8000/api/user');
     let u = data?.data || data?.message || data?.user || data;
     if (!u || !u.id) return router.push({ name: 'login' });
 
@@ -141,7 +141,7 @@ async function saveProfile() {
 
   try {
     setAuthHeader();
-    await axios.put(`https://mushroom.on-forge.com/api/users/${form.value.userId}`, payload);
+    await axios.put(`http://127.0.0.1:8000/api/users/${form.value.userId}`, payload);
     await loadUser();
     alert('Profile updated successfully');
   } catch (err) {
@@ -157,7 +157,7 @@ async function changePassword() {
   }
   try {
     setAuthHeader();
-    const res = await axios.post('https://mushroom.on-forge.com/api/user/change-password', {
+    const res = await axios.post('http://127.0.0.1:8000/api/user/change-password', {
       current_password: current_password.value,
       password: new_password.value,
       password_confirmation: confirm_password.value

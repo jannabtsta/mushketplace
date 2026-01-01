@@ -175,17 +175,31 @@ onUnmounted(() => {
     window.removeEventListener('user-changed', readUser);
 });
 
-// User Management menu (now includes Manage Admins)
+// User Management menu (now includes Manage Admins + Manage Riders)
 const userManagementMenu = ref([
     {
         label: 'User Management',
         items: [
             { label: 'Manage People', icon: 'pi pi-fw pi-users', to: '/admin/manage-people' },
-            // ADDED: Manage Admins moved here
-            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' }
+            { label: 'Manage Admins', icon: 'pi pi-fw pi-users', to: '/admin/manage-admins' },
+            // NEW: Manage Riders (superadmin only)
+            { label: 'Manage Riders', icon: 'pi pi-fw pi-users', to: '/admin/manage-riders' }
         ]
     }
 ]);
+
+// NEW: only show Manage Admins/Riders to superadmin; keep Manage People for admin+superadmin
+const userManagementMenuVisible = computed(() => {
+    const role = currentUser.value?.role;
+    if (!role) return [];
+    const base = userManagementMenu.value?.[0];
+    if (!base) return [];
+    const items = (base.items || []).filter((it) => {
+        if (it.to === '/admin/manage-admins' || it.to === '/admin/manage-riders') return role === 'superadmin';
+        return true;
+    });
+    return [{ ...base, items }];
+});
 
 
 
@@ -272,7 +286,7 @@ const updateChatLabel = () => {
 const fetchRefundCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('https://mushroom.on-forge.com/api/admin/refunds/count');
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/refunds/count');
         const pending = Number(res.data?.pending || 0);
         pendingRefundsCount.value = pending;
         updateRefundsLabel(pending);
@@ -295,7 +309,7 @@ const fetchRefundCount = async () => {
 const fetchGcashCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('https://mushroom.on-forge.com/api/gcash/requests');
+        const res = await axios.get('http://127.0.0.1:8000/api/gcash/requests');
         const count = Array.isArray(res.data) ? res.data.length : 0;
         pendingGcashCount.value = count;
         updateGcashLabel(count);
@@ -306,7 +320,7 @@ const fetchGcashCount = async () => {
 const fetchActiveOrdersCount = async () => {
     try {
         setAuthHeader();
-        const res = await axios.get('https://mushroom.on-forge.com/api/admin/orders');
+        const res = await axios.get('http://127.0.0.1:8000/api/admin/orders');
         const rows = Array.isArray(res.data) ? res.data : [];
         const active = rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered').length;
         activeOrdersCount.value = active;
@@ -393,7 +407,7 @@ onUnmounted(() => {
 
         <!-- User Management menu rendered for admin or superadmin (separate section) -->
         <template v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'superadmin')">
-            <template v-for="(item, i) in userManagementMenu" :key="item">
+            <template v-for="(item, i) in userManagementMenuVisible" :key="item">
                 <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
             </template>
         </template>

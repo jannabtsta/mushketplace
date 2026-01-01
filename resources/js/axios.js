@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-  baseURL: 'https://mushroom.on-forge.com/api', // change if your backend runs elsewhere
+  baseURL: 'http://127.0.0.1:8000/api', // change if your backend runs elsewhere
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',

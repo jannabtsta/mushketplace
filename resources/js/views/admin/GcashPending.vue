@@ -35,7 +35,7 @@ else delete axios.defaults.headers.common['Authorization'];
 
 const loadItemMasters = async () => {
   try {
-    const res = await axios.get('https://mushroom.on-forge.com/api/item-masters');
+    const res = await axios.get('http://127.0.0.1:8000/api/item-masters');
     const map = {};
     (res.data || []).forEach(im => {
       const id = Number(im.id);

@@ -152,7 +152,7 @@ const submitRider = async () => {
     
     console.log('Submitting rider with ref_code:', payload.ref_code); // Debug log
     
-    const res = await axios.post('https://mushroom.on-forge.com/api/final-register-rider', payload);
+    const res = await axios.post('http://127.0.0.1:8000/api/final-register-rider', payload);
     successMessage.value = res.data.message;
 
     const token = res.data?.data?.token;

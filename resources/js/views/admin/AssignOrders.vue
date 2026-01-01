@@ -18,13 +18,13 @@ const auth = () => {
 
 const loadRiders = async () => {
   auth();
-  const res = await axios.get('https://mushroom.on-forge.com/api/admin/riders');
+  const res = await axios.get('http://127.0.0.1:8000/api/admin/riders');
   riders.value = res.data || [];
 };
 
 const loadOrders = async () => {
   auth();
-  const res = await axios.get('https://mushroom.on-forge.com/api/admin/orders-to-assign');
+  const res = await axios.get('http://127.0.0.1:8000/api/admin/orders-to-assign');
   const rows = (res.data || []).map(o => {
     // ensure items array and total_kg present
     if (typeof o.items === 'string') {
@@ -66,7 +66,7 @@ const assign = async (order) => {
   saving.value[order.id] = true;
   try {
     auth();
-    await axios.post(`https://mushroom.on-forge.com/api/admin/orders/${order.id}/assign`, { rider_id });
+    await axios.post(`http://127.0.0.1:8000/api/admin/orders/${order.id}/assign`, { rider_id });
     toast.add({ severity: 'success', summary: 'Assigned', detail: `Order #${order.id} assigned` });
     await loadOrders();
   } catch (e) {

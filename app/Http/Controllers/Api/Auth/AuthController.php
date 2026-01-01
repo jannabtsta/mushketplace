@@ -87,12 +87,37 @@ class AuthController extends Controller
             // (no $redirect changes here)
         }
 
+        // NEW: rider must complete rider details after invited login (before dashboard)
+        $riderProfileIncomplete = false;
+        if ($user->role === 'rider') {
+            try {
+                $r = DB::table('riders')->where('user_id', $user->id)->first();
+                $cap = $r ? (float)($r->vehicle_capacity_kilo ?? 0) : 0;
+
+                $riderProfileIncomplete =
+                    !$r ||
+                    trim((string)($r->vehicle_type ?? '')) === '' ||
+                    trim((string)($r->vehicle_model ?? '')) === '' ||
+                    trim((string)($r->vehicle_color ?? '')) === '' ||
+                    trim((string)($r->license_no ?? '')) === '' ||
+                    $cap <= 0;
+
+                if ($riderProfileIncomplete) {
+                    $redirect = '/rider/onboarding';
+                }
+            } catch (\Throwable $e) {
+                // If riders table is unavailable, do not block login.
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'user' => $user,
             'token' => $token,
             'redirect' => $redirect,
             'force_password_change' => $forceChange,
+            // NEW: frontend can optionally use this to gate routes
+            'rider_profile_incomplete' => $riderProfileIncomplete,
         ]);
     }
 public function register(Request $request)

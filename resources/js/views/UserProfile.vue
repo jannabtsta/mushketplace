@@ -5,6 +5,7 @@ import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import Select from 'primevue/select';
 import { useRouter } from 'vue-router';
+import Dialog from 'primevue/dialog';
 
 const router = useRouter();
 
@@ -21,7 +22,13 @@ const form = ref({
   barangay: '',
   municipality: '',
   province: '',
-  birth_day: ''
+  birth_day: '',
+  // Rider details
+  vehicle_mode: '',
+  vehicle_color: '',
+  vehicle_plate: '',
+  license_number: '',
+  license_expiry: ''
 });
 
 // Password change
@@ -86,6 +93,9 @@ async function loadUser() {
     }
 
 
+    // Rider details: support both flat and nested (u.rider) structure
+    const rider = u.rider || u;
+
     form.value = {
       userId: u.id,
       email: u.email || '',
@@ -99,7 +109,13 @@ async function loadUser() {
       barangay: u.barangay || '',
       municipality: u.municipality || '',
       province: u.province || '',
-      birth_day: u.birth_day || ''
+      birth_day: u.birth_day || '',
+      // Rider details
+      vehicle_mode: rider.vehicle_type || rider.vehicle_mode || '',
+      vehicle_color: rider.vehicle_color || '',
+      vehicle_plate: rider.vehicle_model || rider.vehicle_plate || '',
+      license_number: rider.license_no || rider.license_number || '',
+      license_expiry: rider.license_expiry || ''
     };
 
     try {
@@ -111,6 +127,11 @@ async function loadUser() {
     router.push({ name: 'login' });
   }
 }
+
+const showDialog = ref(false);
+const dialogMessage = ref('');
+const showPasswordDialog = ref(false);
+const passwordDialogMessage = ref('');
 
 async function saveProfile() {
   if (!form.value.userId) return;
@@ -134,23 +155,33 @@ async function saveProfile() {
     municipality: norm(form.value.municipality),
     province: norm(form.value.province),
     birth_day: form.value.birth_day || '',
-    
+    // Rider details (only if rider)
+    ...(form.value.role === 'rider' ? {
+      vehicle_mode: form.value.vehicle_mode,
+      vehicle_color: form.value.vehicle_color,
+      vehicle_plate: form.value.vehicle_plate,
+      license_number: form.value.license_number,
+      license_expiry: form.value.license_expiry
+    } : {})
   };
 
   try {
     setAuthHeader();
     await axios.put(`http://127.0.0.1:8000/api/users/${form.value.userId}`, payload);
     await loadUser();
-    alert('Profile updated successfully');
+    dialogMessage.value = 'Profile updated successfully';
+    showDialog.value = true;
   } catch (err) {
     console.error('Error updating profile', err);
-    alert(err.response?.data?.errors ? 'Validation failed. Check inputs.' : 'Failed to update profile.');
+    dialogMessage.value = err.response?.data?.errors ? 'Validation failed. Check inputs.' : 'Failed to update profile.';
+    showDialog.value = true;
   }
 }
 
 async function changePassword() {
   if (!new_password.value || new_password.value !== confirm_password.value) {
-    alert('Passwords do not match.');
+    passwordDialogMessage.value = 'Passwords do not match.';
+    showPasswordDialog.value = true;
     return;
   }
   try {
@@ -165,13 +196,15 @@ async function changePassword() {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       delete axios.defaults.headers.common['Authorization'];
-      alert('Password updated. Please login again.');
-      router.push({ name: 'login' });
+      passwordDialogMessage.value = 'Password updated. Please login again.';
+      showPasswordDialog.value = true;
     } else {
-      alert(res.data?.message || 'Failed to change password.');
+      passwordDialogMessage.value = res.data?.message || 'Failed to change password.';
+      showPasswordDialog.value = true;
     }
   } catch (e) {
-    alert(e.response?.data?.message || 'Failed to change password.');
+    passwordDialogMessage.value = e.response?.data?.message || 'Failed to change password.';
+    showPasswordDialog.value = true;
   }
 }
 
@@ -406,6 +439,22 @@ watch(() => form.value.municipality, () => {
                 </label>
                 <InputText v-model="form.birth_day" type="date" class="w-full mb-6" :max="maxBirth" @blur="validateField('birth_day')" :class="{'p-invalid': fieldErrors.birth_day}" />
 
+                <!-- Rider Details (only for rider) -->
+                <template v-if="form.role === 'rider'">
+                  <div class="mt-6 mb-2 text-lg font-semibold">Rider Details</div>
+                  <label class="block text-xl font-medium mb-2">Vehicle Mode</label>
+                  <InputText v-model="form.vehicle_mode" class="w-full mb-4" placeholder="e.g. Motorcycle, Bicycle" />
+
+                  <label class="block text-xl font-medium mb-2">Vehicle Color</label>
+                  <InputText v-model="form.vehicle_color" class="w-full mb-4" placeholder="e.g. Red, Blue" />
+
+                  <label class="block text-xl font-medium mb-2">Vehicle Plate Number</label>
+                  <InputText v-model="form.vehicle_plate" class="w-full mb-4" placeholder="e.g. ABC-1234" />
+
+                  <label class="block text-xl font-medium mb-2">License Number</label>
+                  <InputText v-model="form.license_number" class="w-full mb-4" placeholder="e.g. D1234567" />
+                  </template>
+
                 <div class="flex gap-4 mt-2">
                   <Button label="Save Profile" class="p-button-success" @click="saveProfile" />
                   <Button label="Cancel" class="p-button-secondary" @click="$router.push({ name: 'dashboard' })" />
@@ -451,7 +500,25 @@ watch(() => form.value.municipality, () => {
                 </div>
               </div>
             </div>
-            <!-- ...existing code... -->
+
+            <!-- Dialog for success/error messages -->
+            <Dialog v-model:visible="showDialog" modal header="Profile Update" :closable="false">
+              <div>{{ dialogMessage }}</div>
+              <div class="flex justify-end mt-4">
+                <Button label="OK" @click="showDialog = false" autofocus />
+              </div>
+            </Dialog>
+            <Dialog v-model:visible="showPasswordDialog" modal header="Password Change" :closable="false">
+              <div>{{ passwordDialogMessage }}</div>
+              <div class="flex justify-end mt-4">
+                <Button label="OK" @click="() => {
+                  showPasswordDialog = false;
+                  if (passwordDialogMessage === 'Password updated. Please login again.') {
+                    router.push({ name: 'login' });
+                  }
+                }" autofocus />
+              </div>
+            </Dialog>
           </div>
         </div>
       </div>

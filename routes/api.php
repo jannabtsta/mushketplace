@@ -35,7 +35,20 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        $user = $request->user();
+        // If user is a rider, join rider details
+        if ($user && $user->role === 'rider') {
+            $rider = \DB::table('riders')->where('user_id', $user->id)->first();
+            if ($rider) {
+                // Attach rider fields (flat, not nested)
+                foreach ($rider as $key => $val) {
+                    if (!in_array($key, ['id', 'user_id', 'created_at', 'updated_at'])) {
+                        $user->$key = $val;
+                    }
+                }
+            }
+        }
+        return $user;
     });
   //  Route::apiResource('users', App\Http\Controllers\Api\User\UserController::class);
     Route::apiResource('user/profile', App\Http\Controllers\Api\Profile\ProfileController::class)->only(['show', 'update', 'delete']);

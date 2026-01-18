@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Validator;
 use App\Models\User;
+use App\Models\Rider;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
@@ -273,6 +274,24 @@ class UserController extends Controller
 
         // Persist
         $user->update($input);
+
+        // --- Rider details update ---
+        if (($input['role'] ?? $user->role) === 'rider') {
+            $riderData = [];
+            // Map frontend fields to DB columns
+            if ($request->has('vehicle_mode')) $riderData['vehicle_type'] = $request->input('vehicle_mode');
+            if ($request->has('vehicle_color')) $riderData['vehicle_color'] = $request->input('vehicle_color');
+            if ($request->has('vehicle_plate')) $riderData['vehicle_model'] = $request->input('vehicle_plate');
+            if ($request->has('license_number')) $riderData['license_no'] = $request->input('license_number');
+            // You can add more mappings as needed
+
+            if (!empty($riderData)) {
+                Rider::updateOrCreate(
+                    ['user_id' => $user->id],
+                    $riderData
+                );
+            }
+        }
 
         return response()->json([
             'message' => 'updated',

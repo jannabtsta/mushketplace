@@ -435,6 +435,30 @@ const cancelDelivered = () => {
   deliveredOrder.value = null;
 };
 
+// NEW: Vehicle capacity thresholds and multipliers
+const vehicleCapacities = {
+  motorcycle: { max: 10, multiplier: 1, label: 'Motorcycle' },
+  sedan: { max: 100, multiplier: 2, label: 'Sedan' },
+  suv: { max: 250, multiplier: 2.5, label: 'SUV' },
+  van: { max: 400, multiplier: 3.33, label: 'Van' }
+};
+
+// NEW: Determine vehicle type based on total kg
+const getVehicleForWeight = (kg) => {
+  const weight = Number(kg) || 0;
+  if (weight <= vehicleCapacities.motorcycle.max) return 'motorcycle';
+  if (weight <= vehicleCapacities.sedan.max) return 'sedan';
+  if (weight <= vehicleCapacities.suv.max) return 'suv';
+  return 'van';
+};
+
+// NEW: Get vehicle info for display
+const getVehicleInfo = (order) => {
+  const kg = totalKgFromItems(order);
+  const type = getVehicleForWeight(kg);
+  return { ...vehicleCapacities[type], type };
+};
+
 </script>
 
 <template>
@@ -791,6 +815,19 @@ const cancelDelivered = () => {
             <span>Subtotal</span>
             <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
           </div>
+
+          <!-- NEW: Vehicle type indicator -->
+          <div class="flex justify-between text-sm mt-1 text-blue-600">
+            <span class="flex items-center gap-1">
+              <span>{{ getVehicleInfo(invoiceOrder).label === 'Motorcycle' ? '🏍️' : 
+                       getVehicleInfo(invoiceOrder).label === 'Sedan' ? '🚗' : 
+                       getVehicleInfo(invoiceOrder).label === 'SUV' ? '🚙' : '🚐' }}</span>
+              {{ getVehicleInfo(invoiceOrder).label }} Delivery
+              <span class="text-xs text-gray-500">({{ totalKgFromItems(invoiceOrder).toFixed(2) }}kg)</span>
+            </span>
+            <span class="text-xs text-gray-500">{{ (getVehicleInfo(invoiceOrder).multiplier * 100).toFixed(0) }}% rate</span>
+          </div>
+
           <div class="flex justify-between text-sm mt-1">
             <span>Delivery Charge</span>
             <span>₱{{ getDeliveryCharge(invoiceOrder).toFixed(2) }}</span>

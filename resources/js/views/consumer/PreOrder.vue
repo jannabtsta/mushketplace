@@ -393,7 +393,84 @@ const loadTotals = async () => {
   }
 };
 
+// NEW: Vehicle capacity thresholds and multipliers
+const vehicleCapacities = {
+  motorcycle: { max: 10, multiplier: 1, label: 'Motorcycle' },
+  sedan: { max: 100, multiplier: 2, label: 'Sedan' },
+  suv: { max: 250, multiplier: 2.5, label: 'SUV' },
+  van: { max: 400, multiplier: 3.33, label: 'Van' }
+};
+
+// NEW: Delivery rates (will be loaded from backend)
+const deliveryRates = ref({ base_rate: 49, per_km_rate: 6 });
+
+// NEW: Load delivery rates from backend
+const loadDeliveryRates = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get('http://127.0.0.1:8000/api/delivery-rates');
+    if (res.data) {
+      deliveryRates.value.base_rate = Number(res.data.base_rate) || 49;
+      deliveryRates.value.per_km_rate = Number(res.data.per_km_rate) || 6;
+    }
+  } catch (e) {
+    console.error('Failed to load delivery rates', e);
+  }
+};
+
+// NEW: Determine vehicle type based on total kg
+const getVehicleForWeight = (kg) => {
+  const weight = Number(kg) || 0;
+  if (weight <= vehicleCapacities.motorcycle.max) return 'motorcycle';
+  if (weight <= vehicleCapacities.sedan.max) return 'sedan';
+  if (weight <= vehicleCapacities.suv.max) return 'suv';
+  return 'van';
+};
+
+// NEW: Get vehicle info for display
+const getVehicleInfo = (kg) => {
+  const type = getVehicleForWeight(kg);
+  return vehicleCapacities[type];
+};
+
+// NEW: Calculate estimated delivery fee based on weight
+const calculateDeliveryFee = (kg) => {
+  const vehicle = getVehicleInfo(kg);
+  const baseRate = deliveryRates.value.base_rate;
+  return baseRate * vehicle.multiplier;
+};
+
+// NEW: Computed for current order total kg
+const currentOrderKg = computed(() => {
+  if (selectedCartItems.value?.length) {
+    return selectedCartItems.value.reduce((s, it) => s + Number(it.qty || 0), 0);
+  } else if (selectedItem.value && orderQty.value) {
+    return Number(orderQty.value) || 0;
+  }
+  return 0;
+});
+
+// NEW: Computed vehicle info for current order
+const currentVehicleInfo = computed(() => getVehicleInfo(currentOrderKg.value));
+
+// NEW: Computed delivery fee for current order
+const currentDeliveryFee = computed(() => calculateDeliveryFee(currentOrderKg.value));
+
+// NEW: cart polling timer
+let cartTimer = null;
+onMounted(() => {
+  cartTimer = setInterval(() => {
+    // refresh cart items every 30 seconds
+    loadTotals();
+  }, 30 * 1000); // 30s
+});
+onUnmounted(() => {
+  if (cartTimer) clearInterval(cartTimer);
+});
+
 onMounted(async () => {
+  await loadDeliveryRates(); // NEW: Load delivery rates
   await loadItemMasters();
   await loadTotals();
 });
@@ -646,10 +723,39 @@ const router = useRouter();
         </div>
       </div>
 
-      <div class="flex justify-between font-semibold text-gray-700 mb-4">
-        <span>Total</span>
+      <div class="flex justify-between font-semibold text-gray-700 mb-2">
+        <span>Subtotal</span>
         <span class="text-orange-600">
           ₱{{ selectedCartItems.reduce((s,it)=> s + (it.price*it.qty), 0).toFixed(2) }}
+        </span>
+      </div>
+
+      <!-- NEW: Vehicle and Delivery Fee Info for Cart -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-lg">
+            {{ currentVehicleInfo.label === 'Motorcycle' ? '🏍️' : 
+               currentVehicleInfo.label === 'Sedan' ? '🚗' : 
+               currentVehicleInfo.label === 'SUV' ? '🚙' : '🚐' }}
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-blue-800">{{ currentVehicleInfo.label }} Delivery</p>
+            <p class="text-xs text-blue-600">Order weight: {{ currentOrderKg.toFixed(2) }}kg</p>
+          </div>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-600">Estimated Delivery Fee</span>
+          <span class="font-semibold text-blue-700">₱{{ currentDeliveryFee.toFixed(2) }}</span>
+        </div>
+        <p class="text-xs text-gray-500 mt-2">
+          {{ currentVehicleInfo.label }} rate: {{ (currentVehicleInfo.multiplier * 100).toFixed(0) }}% of base (₱{{ deliveryRates.base_rate }})
+        </p>
+      </div>
+
+      <div class="flex justify-between font-bold text-gray-800 mb-4 border-t pt-2">
+        <span>Estimated Total</span>
+        <span class="text-orange-600">
+          ₱{{ (selectedCartItems.reduce((s,it)=> s + (it.price*it.qty), 0) + currentDeliveryFee).toFixed(2) }}
         </span>
       </div>
     </template>
@@ -670,45 +776,47 @@ const router = useRouter();
         class="w-full border rounded-xl p-2 mb-2"
       />
 
-      <!-- NEW: Real-time delivery warning for single item -->
-      <!-- <div
-        v-if="orderQty > 10"
-        class="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
-      >
-        <div class="flex items-start gap-2">
-          <span class="text-amber-600 text-lg">🚗</span>
-          <div class="text-sm text-amber-800">
-            <p class="font-semibold">Sedan Delivery Required</p>
-            <p class="text-xs mt-1">
-              Orders above 10kg (you ordered {{ orderQty }}kg) require sedan delivery with additional fees.
+      <!-- NEW: Vehicle and Delivery Fee Info for Single Item -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-3">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-lg">
+            {{ currentVehicleInfo.label === 'Motorcycle' ? '🏍️' : 
+               currentVehicleInfo.label === 'Sedan' ? '🚗' : 
+               currentVehicleInfo.label === 'SUV' ? '🚙' : '🚐' }}
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-blue-800">{{ currentVehicleInfo.label }} Delivery</p>
+            <p class="text-xs text-blue-600">
+              {{ orderQty <= 10 ? 'Up to 10kg' : 
+                 orderQty <= 100 ? '11-100kg' : 
+                 orderQty <= 250 ? '101-250kg' : '251-400kg' }}
             </p>
           </div>
         </div>
-      </div> -->
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-600">Estimated Delivery Fee</span>
+          <span class="font-semibold text-blue-700">₱{{ currentDeliveryFee.toFixed(2) }}</span>
+        </div>
+        <p class="text-xs text-gray-500 mt-2">
+          {{ currentVehicleInfo.label }} rate: {{ (currentVehicleInfo.multiplier * 100).toFixed(0) }}% of base (₱{{ deliveryRates.base_rate }})
+        </p>
+      </div>
 
-      <p class="text-lg font-semibold text-gray-800">
-        Total:
+      <div class="flex justify-between text-sm text-gray-600 mb-1">
+        <span>Subtotal</span>
+        <span>₱{{ (orderQty * selectedItem.price).toFixed(2) }}</span>
+      </div>
+      <div class="flex justify-between text-sm text-gray-600 mb-2">
+        <span>Delivery Fee</span>
+        <span>₱{{ currentDeliveryFee.toFixed(2) }}</span>
+      </div>
+      <p class="text-lg font-bold text-gray-800 border-t pt-2">
+        Estimated Total:
         <span class="text-orange-600">
-          ₱{{ orderQty * selectedItem.price }}
+          ₱{{ (orderQty * selectedItem.price + currentDeliveryFee).toFixed(2) }}
         </span>
       </p>
     </template>
-
-    <!-- NEW: Delivery warning for cart checkout -->
-    <!-- <div
-      v-if="selectedCartItems.length && exceedsMotorcycleLimit"
-      class="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"
-    >
-      <div class="flex items-start gap-2">
-        <span class="text-amber-600 text-lg">🚗</span>
-        <div class="text-sm text-amber-800">
-          <p class="font-semibold">Sedan Delivery Required</p>
-          <p class="text-xs mt-1">
-            Your order exceeds 10kg ({{ selectedCartItems.reduce((s,it)=> s + Number(it.qty||0), 0).toFixed(2) }}kg total). Additional delivery fees will apply for sedan transport.
-          </p>
-        </div>
-      </div>
-    </div> -->
 
     <!-- NEW: Notes -->
     <div class="mt-4 space-y-3">

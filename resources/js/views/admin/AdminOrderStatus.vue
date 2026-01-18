@@ -310,6 +310,30 @@ const getOverweightFee = (order) => {
     return over * 10;
 };
 
+// NEW: Vehicle capacity thresholds and multipliers
+const vehicleCapacities = {
+  motorcycle: { max: 10, multiplier: 1, label: 'Motorcycle' },
+  sedan: { max: 100, multiplier: 2, label: 'Sedan' },
+  suv: { max: 250, multiplier: 2.5, label: 'SUV' },
+  van: { max: 400, multiplier: 3.33, label: 'Van' }
+};
+
+// NEW: Determine vehicle type based on total kg
+const getVehicleForWeight = (kg) => {
+  const weight = Number(kg) || 0;
+  if (weight <= vehicleCapacities.motorcycle.max) return 'motorcycle';
+  if (weight <= vehicleCapacities.sedan.max) return 'sedan';
+  if (weight <= vehicleCapacities.suv.max) return 'suv';
+  return 'van';
+};
+
+// NEW: Get vehicle info for display
+const getVehicleInfoForOrder = (order) => {
+  const kg = totalKgFromItems(order);
+  const type = getVehicleForWeight(kg);
+  return { ...vehicleCapacities[type], type };
+};
+
 const grandTotal = (order) => {
     const delivery = getDeliveryCharge(order);
     const qualityFee = parseFloat(order?.quality_fee || 0);
@@ -689,6 +713,18 @@ const telHref = (num) => {
                             <span>₱{{ orderSubtotal(invoiceOrder).toFixed(2) }}</span>
                         </div>
 
+                        <!-- NEW: Vehicle type indicator -->
+                        <div class="flex justify-between text-sm mt-1 text-blue-600">
+                            <span class="flex items-center gap-1">
+                                <span>{{ getVehicleInfoForOrder(invoiceOrder).label === 'Motorcycle' ? '🏍️' : 
+                                         getVehicleInfoForOrder(invoiceOrder).label === 'Sedan' ? '🚗' : 
+                                         getVehicleInfoForOrder(invoiceOrder).label === 'SUV' ? '🚙' : '🚐' }}</span>
+                                {{ getVehicleInfoForOrder(invoiceOrder).label }} Delivery
+                                <span class="text-xs text-gray-500">({{ totalKgFromItems(invoiceOrder).toFixed(2) }}kg)</span>
+                            </span>
+                            <span class="text-xs text-gray-500">{{ (getVehicleInfoForOrder(invoiceOrder).multiplier * 100).toFixed(0) }}% rate</span>
+                        </div>
+
                         <!-- CHANGED: Delivery Charge with Remove button -->
                         <div class="flex justify-between text-sm mt-1">
                             <span class="flex items-center gap-2">
@@ -718,6 +754,12 @@ const telHref = (num) => {
                                 >Remove</button>
                             </span>
                             <span>₱{{ parseFloat(invoiceOrder.quality_fee).toFixed(2) }}</span>
+                        </div>
+
+                        <!-- NEW: Overweight Fee -->
+                        <div v-if="getOverweightFee(invoiceOrder) > 0" class="flex justify-between text-sm mt-1 text-amber-700">
+                            <span>Overweight Fee (₱10/kg over 10kg)</span>
+                            <span>₱{{ getOverweightFee(invoiceOrder).toFixed(2) }}</span>
                         </div>
 
                         <div class="flex justify-between text-lg font-bold mt-2 border-t pt-2">

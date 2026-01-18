@@ -1177,3 +1177,18 @@ Route::prefix('forgot-password')->group(function () {
     Route::post('/verify-otp', [ForgotPasswordController::class, 'verifyOtp']);
     Route::post('/reset', [ForgotPasswordController::class, 'reset']);
 });
+
+// NEW: Public endpoint for delivery rates (consumers can view)
+Route::get('/delivery-rates', function () {
+    $rate = \App\Models\DeliveryRate::first();
+    if (!$rate) {
+        return response()->json([
+            'base_rate' => 49,
+            'per_km_rate' => 6
+        ]);
+    }
+    return response()->json([
+        'base_rate' => $rate->base_rate,
+        'per_km_rate' => $rate->per_km_rate
+    ]);
+});

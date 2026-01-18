@@ -53,12 +53,6 @@ const router = createRouter({
                     component: () => import('@/views/admin/ItemMasters.vue')
                 },
                 {
-                    path: '/admin/rider-referral',
-                    name: 'riderReferral',
-                    component: () => import('@/views/admin/AddRiderReferral.vue'),
-                    meta: { requiresAdmin: true }
-                },
-                {
                     path: '/admin/farmerorderpost',
                     name: 'farmerorderpost',
                     component: () => import('@/views/admin/FarmerOrderPost.vue')
@@ -188,11 +182,6 @@ const router = createRouter({
             path: '/register/final-register-consumer',
             name: 'finalRegisterConsumer',
             component: () => import('@/views/register/FinalRegisterConsumer.vue')
-        },
-        {
-            path: '/register/final/final-register-rider',
-            name: 'finalRegisterRider',
-            component: () => import('@/views/register/FinalRegisterRider.vue')
         },
 
         {

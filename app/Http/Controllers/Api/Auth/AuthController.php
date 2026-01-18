@@ -14,9 +14,7 @@ use App\Models\User;
 use App\Models\Consumer;
 use App\Models\Rider;
 use App\Models\Admin;
-use App\Models\RiderReferral;
 use GuzzleHttp\Client;
-
 
 class AuthController extends Controller
 {
@@ -150,7 +148,8 @@ public function register(Request $request)
                 'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
                 'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
                 'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
-                'role' => 'bail|required|in:consumer,rider',
+                // CHANGED: consumer-only self-registration
+                'role' => 'bail|required|in:consumer',
             ],
             [
                 'birth_day.before_or_equal' => 'You must be at least 18 years old.',
@@ -321,156 +320,6 @@ public function register(Request $request)
             ]
         ], 201);
 
-    } catch (\Exception $e) {
-        return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
-    }
-}
-
-public function finalRegisterRider(Request $request)
-{
-    try {
-        // Expect payload: { accepted_terms: true, registration: {...}, vehicle fields..., ref_code }
-        $accepted = (bool) $request->boolean('accepted_terms');
-        if (!$accepted) {
-            return response()->json(['status' => 'error','message' => 'You must accept the Terms and Conditions.'], 422);
-        }
-
-        $reg = $request->input('registration', []);
-        if (!is_array($reg)) $reg = [];
-        $reg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $reg);
-        
-        // Capitalize first letter for User fields
-        foreach (['first_name', 'middle_name', 'last_name', 'address', 'barangay', 'municipality', 'province'] as $field) {
-            if (!empty($reg[$field]) && is_string($reg[$field])) {
-                $reg[$field] = ucfirst($reg[$field]);
-            }
-        }
-
-        if (!empty($reg['email'])) $reg['email'] = strtolower($reg['email']);
-        $adultDate = now()->subYears(18)->toDateString();
-
-        $validator = Validator::make($reg, [
-            'email' => 'bail|required|string|email:rfc,dns|max:255|unique:users,email',
-            'password' => ['bail','required','string','min:8','regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&^._-]).{8,}$/'],
-            'first_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
-            'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
-            'last_name' => ['bail','required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
-            'contact_no' => ['bail','required','string','regex:/^\+?[0-9]{10,15}$/'],
-            'address' => 'bail|required|string|max:500',
-            // CHANGED: broaden regex
-            'barangay' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
-            'municipality' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
-            'province' => ['bail','required','string','max:255','regex:/^[\pL\s\-\.\(\),0-9]+$/u'],
-            'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
-            'role' => 'bail|required|in:rider',
-            'business_name' => ['nullable','string','max:255'],
-        ]);
-
-        // Validate rider details
-        $request->validate([
-            'vehicle_type' => 'required|string|max:255',
-            'vehicle_model' => 'required|string|max:255',
-            'vehicle_color' => 'required|string|max:255',
-            'license_no' => 'required|string|max:255',
-            'vehicle_capacity_kilo' => 'nullable|string|max:255',
-            'ref_code' => 'required|string|exists:rider_referrals,code|max:255',
-        ]);
-
-        // Capitalize Rider specific fields
-        $riderFields = ['vehicle_type', 'vehicle_model', 'vehicle_color'];
-        foreach ($riderFields as $field) {
-            if ($request->filled($field)) {
-                $request->merge([$field => ucfirst($request->input($field))]);
-            }
-        }
-
-        if ($validator->fails()) {
-            return response()->json(['status'=>'error','errors'=>$validator->errors()], 422);
-        }
-
-        // NEW: hard verify referral code not used by any existing rider (defensive check)
-        $refCode = trim((string)$request->input('ref_code'));
-        if (\App\Models\Rider::where('ref_code', $refCode)->exists()) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Referral code has already been used by another rider.'
-            ], 422);
-        }
-
-        // Enforce single-use referral codes via transaction + row lock
-        DB::beginTransaction();
-        try {
-            // Lock referral row to avoid race conditions
-            $refRow = \App\Models\RiderReferral::where('code', $refCode)->lockForUpdate()->first();
-            if (!$refRow) {
-                DB::rollBack();
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Referral code has already been used or does not exist.'
-                ], 422);
-            }
-
-            // Create user
-            $parts = [
-                trim($reg['address'] ?? ''),
-                trim($reg['barangay'] ?? ''),
-                trim($reg['municipality'] ?? ''),
-                trim($reg['province'] ?? ''),
-            ];
-            $fullAddress = implode(', ', array_filter($parts, fn($p)=>$p!==''));
-
-            $user = User::create([
-                'name' => $reg['first_name'].' '.$reg['last_name'],
-                'email' => $reg['email'],
-                'password' => Hash::make($reg['password']),
-                'first_name' => $reg['first_name'],
-                'middle_name' => $reg['middle_name'] ?? null,
-                'last_name' => $reg['last_name'],
-                'contact_no' => $reg['contact_no'],
-                'address' => $fullAddress,
-                'barangay' => $reg['barangay'],
-                'municipality' => $reg['municipality'],
-                'province' => $reg['province'],
-                'birth_day' => $reg['birth_day'],
-                'role' => 'rider',
-                'email_verified_at' => now(),
-                'accepted_terms' => true,
-                'business_name' => $reg['business_name'] ?? null,
-            ]);
-
-            // Create rider
-            $rider = Rider::create([
-                'user_id' => $user->id,
-                'vehicle_type' => $request->input('vehicle_type'),
-                'vehicle_model' => $request->input('vehicle_model'),
-                'vehicle_color' => $request->input('vehicle_color'),
-                'vehicle_capacity_kilo' => $request->input('vehicle_capacity_kilo'),
-                'license_no' => $request->input('license_no'),
-                'status' => 0,
-                'ref_code' => $refCode,
-            ]);
-
-            // REMOVED: Do not delete the referral code - keep it for tracking
-            // $refRow->delete();
-
-            DB::commit();
-
-            $token = $user->createToken('auth_token')->plainTextToken;
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Rider registered successfully',
-                'data' => [
-                    'user_id' => $user->id,
-                    'role' => $user->role,
-                    'token' => $token,
-                    'rider_id' => $rider->id
-                ]
-            ], 201);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
-        }
     } catch (\Exception $e) {
         return response()->json(['status'=>'error','message'=>$e->getMessage()], 500);
     }

@@ -21,7 +21,6 @@ const adminMenu = ref([
             { label: 'Admin Home', icon: 'pi pi-fw pi-cog', to: '/admin/home' },
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
-            { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' }
         ]
     }
@@ -35,7 +34,6 @@ const superAdminMenu = ref([
             { label: 'Admin Home', icon: 'pi pi-fw pi-cog', to: '/admin/home' },
             { label: 'Add Stock', icon: 'pi pi-fw pi-plus', to: '/admin/addstock' },
             { label: 'Add Farmer', icon: 'pi pi-fw pi-user-plus', to: '/admin/farmer-details/add' },
-            { label: 'Add Rider Code', icon: 'pi pi-fw pi-ticket', to: '/admin/rider-referral' },
             { label: 'Item Masters', icon: 'pi pi-fw pi-folder', to: '/admin/item-masters' }
         ]
     }

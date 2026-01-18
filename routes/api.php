@@ -20,7 +20,6 @@ Route::post('/check-email', [\App\Http\Controllers\Api\Auth\EmailVerificationCon
 
 // Make final registration public to allow creating the user after accepting terms
 Route::post('/final-register-consumer', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterConsumer']);
-Route::post('/final-register-rider', [\App\Http\Controllers\Api\Auth\AuthController::class, 'finalRegisterRider']);
 
 // Public debug endpoint (moved out of auth group)
 Route::post('/debug/distance', [\App\Http\Controllers\Api\Auth\AuthController::class, 'debugDistance']);
@@ -30,8 +29,6 @@ Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationContro
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);
 Route::apiResource('stocks', App\Http\Controllers\Api\Stock\StockController::class);
  
- Route::get('rider-referrals/check', [RiderReferralController::class, 'check']);
-
 //requires user to login first, to not access any data without authentication
 Route::middleware(['auth:sanctum'])->group(function () {
     // Define your authenticated routes here

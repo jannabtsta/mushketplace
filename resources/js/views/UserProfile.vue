@@ -21,8 +21,7 @@ const form = ref({
   barangay: '',
   municipality: '',
   province: '',
-  birth_day: '',
-  business_name: ''
+  birth_day: ''
 });
 
 // Password change
@@ -100,8 +99,7 @@ async function loadUser() {
       barangay: u.barangay || '',
       municipality: u.municipality || '',
       province: u.province || '',
-      birth_day: u.birth_day || '',
-      business_name: u.business_name || ''
+      birth_day: u.birth_day || ''
     };
 
     try {
@@ -136,7 +134,7 @@ async function saveProfile() {
     municipality: norm(form.value.municipality),
     province: norm(form.value.province),
     birth_day: form.value.birth_day || '',
-    business_name: norm(form.value.business_name), // ADDED: send to backend
+    
   };
 
   try {
@@ -421,8 +419,7 @@ watch(() => form.value.municipality, () => {
                   <span class="inline-block px-3 py-1 rounded bg-gray-100 text-gray-700 capitalize">{{ form.role }}</span>
                 </div>
 
-                <label class="block text-xl font-medium mb-2">Business Name</label>
-                <InputText v-model="form.business_name" class="w-full mb-4" />
+                
 
                 <!-- Force password change banner -->
                 <div v-if="forcePasswordChange" class="mt-2 p-4 bg-yellow-100 border border-yellow-300 rounded">

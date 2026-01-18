@@ -61,7 +61,7 @@ class UserController extends Controller
                 'province' => ['bail', 'required', 'string', 'max:255', 'regex:/^[\pL\s\-.]+$/u'],
                 'birth_day' => 'bail|required|date|before_or_equal:' . $adultDate,
                 'role' => 'bail|required|in:admin,consumer,rider,farmer',
-                'business_name' => ['nullable','string','max:255'],
+                
             ],
             [
                 'birth_day.before_or_equal' => 'You must be at least 18 years old.',
@@ -108,7 +108,7 @@ class UserController extends Controller
                 'birth_day' => $data['birth_day'],
                 'role' => $data['role'],
                 'email_verified_at' => now(),
-                'business_name' => $data['business_name'] ?? null,
+                
             ]);
 
             return response()->json([
@@ -160,7 +160,7 @@ class UserController extends Controller
         'province' => ['nullable','string','max:255','regex:/^[\pL\s\-.]+$/u'],
         'birth_day' => 'nullable|date|before_or_equal:' . $adultDate,
         'role' => 'bail|required|string|in:consumer,rider',
-        'business_name' => ['nullable','string','max:255'],
+ 
     ], [
         'birth_day.before_or_equal' => 'User must be at least 18 years old.',
         'password.regex' => 'Password must include upper, lower, number, and symbol.',
@@ -193,7 +193,7 @@ class UserController extends Controller
     $input = Arr::only($data, [
         'email', 'password', 'first_name', 'middle_name', 'last_name',
         'contact_no', 'address', 'barangay', 'municipality', 'province',
-        'birth_day', 'role', 'status', 'business_name'
+        'birth_day', 'role', 'status'
     ]);
     // Ensure name exists
     $input['name'] = $input['first_name'] . ' ' . $input['last_name'];
@@ -228,7 +228,7 @@ class UserController extends Controller
             'middle_name' => ['nullable','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
             'last_name' => ['required','string','max:255','regex:/^[\pL\s\-\'.]+$/u'],
             'birth_day' => 'sometimes|required|date|before_or_equal:' . $adultDate,
-            'business_name' => ['nullable','string','max:255'],
+         
         ], [
             'birth_day.before_or_equal' => 'You must be at least 18 years old.',
             'first_name.regex' => 'First name contains invalid characters.',
@@ -267,7 +267,7 @@ class UserController extends Controller
         // Filter allowed fields and sync 'name'
         $input = Arr::only($data, [
             'email','first_name','middle_name','last_name','contact_no','address',
-            'barangay','municipality','province','birth_day','role','business_name'
+            'barangay','municipality','province','birth_day','role'
         ]);
         $input['name'] = trim(($input['first_name'] ?? '') . ' ' . ($input['last_name'] ?? ''));
 

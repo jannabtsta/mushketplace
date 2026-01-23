@@ -38,8 +38,8 @@ const loadPublicStocks = async () => {
 
 // NEW: Handle add to cart for logged-out users
 const handleAddToCart = (item) => {
-  // Redirect to registration page
-  router.push({ name: 'register' });
+  // Redirect to login page - existing users can log in, new users can click "Register"
+  router.push({ name: 'login' });
 };
 
 // Redirect function
@@ -153,12 +153,12 @@ onUnmounted(() => {
       
       <!-- Register CTA -->
       <div class="text-center mt-8">
-        <p class="text-gray-600 mb-4">Create an account to start ordering!</p>
+        <p class="text-gray-600 mb-4">Log in to start ordering, or create an account if you're new!</p>
         <Button 
-          label="Register Now" 
+          label="Log In" 
           class="px-8 py-3 text-lg"
           style="background: linear-gradient(135deg, #d2691e, #b85815); border: none;"
-          @click="router.push({ name: 'register' })"
+          @click="router.push({ name: 'login' })"
         />
       </div>
     </div>

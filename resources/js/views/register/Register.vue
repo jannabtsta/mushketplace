@@ -14,12 +14,15 @@ const otp = ref('');
 const otpSent = ref(false);
 const verified = ref(false);
 const message = ref('');
+// NEW: track if email is already registered
+const emailAlreadyRegistered = ref(false);
 
 const router = useRouter()
 const otpLoading = ref(false);
 
 const sendOTP = async () => {
   message.value = '';
+  emailAlreadyRegistered.value = false; // reset flag
 
   const e = (email.value || '').trim().toLowerCase();
   if (!e) {
@@ -34,6 +37,10 @@ const sendOTP = async () => {
     const ok = check.data?.success
     if (!ok) {
       message.value = check.data?.message || 'Email cannot be used.'
+      // NEW: check if it's already registered
+      if (check.data?.available === false) {
+        emailAlreadyRegistered.value = true;
+      }
       return
     }
     message.value = 'Email looks good. Sending OTP...'
@@ -44,6 +51,10 @@ const sendOTP = async () => {
     otpSent.value = true
   } catch (err) {
     message.value = err.response?.data?.message || 'Failed to send OTP'
+    // NEW: check if error indicates already registered
+    if (err.response?.status === 409 || (err.response?.data?.message || '').toLowerCase().includes('already registered')) {
+      emailAlreadyRegistered.value = true;
+    }
   } finally {
     otpLoading.value = false;
   }
@@ -121,6 +132,16 @@ const isSendOTPDisabled = () => {
                   @click="sendOTP"
                   :disabled="isSendOTPDisabled()"
                 />
+                
+                <!-- NEW: Go to Login button when email is already registered -->
+                <div v-if="emailAlreadyRegistered" class="mt-4 text-center">
+                  <Button
+                    label="Go to Login"
+                    class="w-full"
+                    severity="secondary"
+                    @click="router.push({ name: 'login' })"
+                  />
+                </div>
               </div>
 
               <!-- OTP Step -->

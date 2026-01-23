@@ -321,7 +321,17 @@ const printInvoice = () => {
   window.print();
 };
 
-const canRefund = (o) => o.status === 'delivered' && !o.refund_status; // adjust as needed
+const canRefund = (o) => {
+  if (!o || o.status !== 'delivered' || o.refund_status) return false;
+  return !refundWindowExpired(o);
+};
+// NEW: refund window helper (3 days from ordered date)
+const refundWindowExpired = (o) => {
+  if (!o?.created_at) return true;
+  const created = new Date(o.created_at).getTime();
+  const diffMs = now.value - created;
+  return diffMs > 3 * 24 * 60 * 60 * 1000; // >3 days
+};
 
 const openRefund = (o) => {
   refundOrder.value = o;
@@ -578,11 +588,15 @@ onUnmounted(() => {
             </button>
 
             <button
-              v-if="canRefund(order)"
-              class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700"
+              v-if="canRefund(order) || refundWindowExpired(order)"
+              class="px-3 py-1 rounded border text-sm bg-red-600 text-white hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              :disabled="refundWindowExpired(order)"
               @click="openRefund(order)"
-            >Revert Order Request</button>
-            
+            >
+              {{ refundWindowExpired(order) ? 'Revert Window Expired' : 'Revert Order Request' }}
+            </button>
+            <p v-if="refundWindowExpired(order)" class="text-[11px] text-gray-500">Revert is allowed within 3 days of order.</p>
+
             <div class="flex items-center gap-2">
                 <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">
                   {{ getStatusDisplayText(order.status) }}

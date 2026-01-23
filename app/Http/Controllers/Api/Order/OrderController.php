@@ -1149,6 +1149,16 @@ class OrderController extends Controller
         if (($order->status ?? '') !== 'delivered') return response()->json(['message' => 'Refund allowed only after delivery'], 422);
         if (!empty($order->refund_status)) return response()->json(['message' => 'Refund already requested'], 409);
 
+        // NEW: block refund requests beyond 3 days from order date
+        try {
+            $created = Carbon::parse($order->created_at);
+            if ($created->diffInHours(Carbon::now()) > 72) {
+                return response()->json(['message' => 'Refund window expired (over 3 days from order date)'], 422);
+            }
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Refund window check failed'], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'reason' => 'required|string|min:5|max:2000',
             'evidence.*' => 'file|mimes:jpg,jpeg,png,pdf|max:4096'

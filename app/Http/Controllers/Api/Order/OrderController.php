@@ -139,6 +139,16 @@ class OrderController extends Controller
                     $o->items = $decoded ?? [];
                 }
 
+                // NEW: Decode and normalize feedback images for consumer list
+                if (isset($o->feedback_images) && is_string($o->feedback_images)) {
+                    $paths = json_decode($o->feedback_images, true) ?: [];
+                    $o->feedback_images = array_map(function($p) {
+                        return str_starts_with($p, 'http') ? $p : asset('storage/' . $p);
+                    }, $paths);
+                } else {
+                    $o->feedback_images = [];
+                }
+
                 // delivery_charge is already coalesced by SQL above, but keep defensive fallback
                 if (!isset($o->delivery_charge) || (float)$o->delivery_charge <= 0) {
                     $o->delivery_charge = (float) ($o->user_delivery_fee ?? 0);
@@ -429,6 +439,17 @@ class OrderController extends Controller
         if (isset($order->items) && is_string($order->items)) {
             $order->items = json_decode($order->items, true) ?? [];
         }
+
+        // NEW: Decode and normalize feedback images for single view
+        if (isset($order->feedback_images) && is_string($order->feedback_images)) {
+            $paths = json_decode($order->feedback_images, true) ?: [];
+            $order->feedback_images = array_map(function($p) {
+                return str_starts_with($p, 'http') ? $p : asset('storage/' . $p);
+            }, $paths);
+        } else {
+            $order->feedback_images = [];
+        }
+
         if (!isset($order->delivery_charge) || (float)$order->delivery_charge <= 0) {
             $order->delivery_charge = (float) ($order->user_delivery_fee ?? 0);
         }
@@ -628,6 +649,9 @@ class OrderController extends Controller
                 'o.quality_fee', // NEW: include quality fee
                 'o.quality_fee_applies', // NEW: include permanent flag
                 'o.items',
+                'o.rating',            // ADDED: rating for admin
+                'o.feedback_comment',   // ADDED: comment for admin
+                'o.feedback_images',    // ADDED: images for admin
                 'o.refund_status',
                 'o.refund_reason',
                 'o.created_at',
@@ -651,6 +675,17 @@ class OrderController extends Controller
                     $decoded = json_decode($o->items, true);
                     $o->items = is_array($decoded) ? $decoded : [];
                 }
+
+                // NEW: Normalize feedback images
+                if (isset($o->feedback_images) && is_string($o->feedback_images)) {
+                    $paths = json_decode($o->feedback_images, true) ?: [];
+                    $o->feedback_images = array_map(function($p) {
+                        return str_starts_with($p, 'http') ? $p : asset('storage/' . $p);
+                    }, $paths);
+                } else {
+                    $o->feedback_images = [];
+                }
+
                 $totalKg = 0;
                 foreach ($o->items as $it) {
                     $totalKg += (float)($it['quantity'] ?? 0);
@@ -1146,29 +1181,69 @@ class OrderController extends Controller
         $request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:1000',
+            'images' => 'nullable|array',
+            'images.*' => 'file|mimes:jpg,jpeg,png,webp|max:4096',
         ]);
+
+        $user = $request->user();
+        if (!$user) return response()->json(['message' => 'Unauthorized'], 401);
 
         $order = Order::findOrFail($id);
 
         // Ensure the user owns this order
-        $user = $request->user();
-        // Check ownership (consumer_id or user_id)
-        if ($order->consumer_id !== $user->id && $order->user_id !== $user->id) {
+        if (($order->consumer_id ?? null) !== $user->id && ($order->user_id ?? null) !== $user->id) {
              return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        if ($order->status !== 'delivered') {
+        if (($order->status ?? '') !== 'delivered') {
             return response()->json(['message' => 'Only delivered orders can be rated.'], 403);
         }
 
-        $order->update([
-            'rating' => $request->rating,
-            'feedback_comment' => $request->comment,
-        ]);
+        $update = [
+            'rating' => (int)$request->input('rating'),
+            'feedback_comment' => $request->input('comment'),
+            'updated_at' => Carbon::now(),
+        ];
+
+        // Save images only if column exists
+        if (Schema::hasColumn('orders', 'feedback_images')) {
+            $existing = [];
+            try {
+                $raw = $order->feedback_images ?? null;
+                if (is_string($raw)) $existing = json_decode($raw, true) ?: [];
+                elseif (is_array($raw)) $existing = $raw;
+            } catch (\Throwable $e) {
+                $existing = [];
+            }
+
+            $newPaths = [];
+            if ($request->hasFile('images')) {
+                foreach (($request->file('images') ?: []) as $f) {
+                    if (!$f) continue;
+                    // public disk => storage/feedback_images/...
+                    $p = $f->store('feedback_images', 'public'); // feedback_images/filename
+                    $newPaths[] = $p;
+                }
+            }
+
+            // If user uploaded new images, merge (unique). If none uploaded, keep existing.
+            if (!empty($newPaths)) {
+                $merged = array_values(array_unique(array_merge($existing, $newPaths)));
+                $update['feedback_images'] = json_encode($merged);
+            } elseif (!empty($existing) && is_null($order->feedback_images)) {
+                // no-op; keep whatever is already there (defensive)
+                $update['feedback_images'] = json_encode($existing);
+            }
+        }
+
+        // Use query builder to avoid fillable issues
+        DB::table('orders')->where('id', (int)$order->id)->update($update);
+
+        $fresh = DB::table('orders')->where('id', (int)$order->id)->first();
 
         return response()->json([
             'message' => 'Feedback submitted successfully',
-            'order' => $order
+            'order' => $fresh,
         ]);
     }
 

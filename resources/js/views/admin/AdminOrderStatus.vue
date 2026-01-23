@@ -358,10 +358,14 @@ const printInvoice = () => window.print();
 const activeTab = ref('active');
 const displayedOrders = computed(() => {
     const rows = products.value || [];
-    return activeTab.value === 'history'
-        ? rows.filter(o => String(o.status || '').toLowerCase() === 'delivered')
-        : rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
+    if (activeTab.value === 'history') {
+        return rows.filter(o => String(o.status || '').toLowerCase() === 'delivered');
+    }
+    return rows.filter(o => String(o.status || '').toLowerCase() !== 'delivered');
 });
+
+// NEW: rating stars helper
+const stars = (n) => Array.from({ length: 5 }, (_, i) => i < Math.floor(Number(n || 0)));
 
 // CHANGED: rider assignment logic
 const needsAssignment = (order) => {
@@ -576,6 +580,19 @@ const telHref = (num) => {
                         </div>
                     </div>
 
+                    <!-- NEW: Feedback Detail View (visible in Feedback tab or History) -->
+                    <div v-if="o.rating || o.feedback_comment" class="mt-2 border-t pt-2 bg-yellow-50 p-2 rounded">
+                        <p class="text-[10px] font-bold text-yellow-800 uppercase mb-1">Customer Feedback</p>
+                        <div class="flex items-center gap-1 mb-1">
+                            <i v-for="(filled, i) in stars(o.rating)" :key="i" :class="['pi text-[10px]', filled ? 'pi-star-fill text-yellow-500' : 'pi-star text-gray-300']"></i>
+                        </div>
+                        <p v-if="o.feedback_comment" class="text-xs italic text-gray-700">"{{ o.feedback_comment }}"</p>
+                        <!-- CHANGED: click to open images -->
+                        <div v-if="o.feedback_images && o.feedback_images.length" class="flex gap-1 mt-2">
+                           <img v-for="(img, idx) in o.feedback_images" :key="idx" :src="img" class="w-10 h-10 object-cover rounded border cursor-pointer" @click="proofUrl = img; showProofViewerDialog = true" />
+                        </div>
+                    </div>
+
                     <!-- Actions -->
                     <div class="mt-auto space-y-2">
                         <div v-if="needsAssignment(o)" class="grid grid-cols-[1fr_auto] gap-2">
@@ -624,18 +641,6 @@ const telHref = (num) => {
                             />
                         </div>
                     </div>
-
-                    <!-- NEW: View Proof of Delivery button for completed orders -->
-                    <!-- <div v-if="activeTab === 'history' && (String(o.status || '').toLowerCase() === 'delivered')" class="mt-2">
-                        <button
-                            v-if="o.proof_of_delivery_path"
-                            class="px-3 py-1 rounded border text-sm bg-blue-500 text-white hover:bg-blue-600"
-                            @click="proofUrl = o.proof_of_delivery_path; showProofViewerDialog = true"
-                        >
-                            View Proof of Delivery
-                        </button>
-                        <span v-else class="text-xs text-gray-500">No proof uploaded</span>
-                    </div> -->
                 </div>
             </div>
         </div>

@@ -214,7 +214,7 @@ router.beforeEach((to, from, next) => {
         if (!user && !hasToken) return next({ name: 'login' });
     }
 
-    // NEW: Redirect Dashboard to role-specific home
+    // NEW: Redirect Dashboard to role-specific home ONLY if logged in
     if ((to.name === 'dashboard' || to.path === '/') && user) {
         if (user.role === 'admin' || user.role === 'superadmin') return next({ path: '/admin/home' });
         if (user.role === 'rider') return next({ name: 'riderDashboard' });

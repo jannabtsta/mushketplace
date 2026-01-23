@@ -28,7 +28,35 @@ Route::post('/final-register', [App\Http\Controllers\Api\User\UserController::cl
 Route::post('/send-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'sendOTP']);
 Route::post('/verify-otp', [\App\Http\Controllers\Api\Auth\EmailVerificationController::class, 'verifyOTP']);
 Route::apiResource('stocks', App\Http\Controllers\Api\Stock\StockController::class);
- 
+
+// NEW: Public endpoint to fetch available stocks for landing page (no auth required)
+Route::get('/public/stocks', function () {
+    // Fetch totals grouped by item
+    $totals = DB::table('stocks')
+        ->join('item_masters', 'stocks.item_id', '=', 'item_masters.id')
+        ->select(
+            'item_masters.id as item_id',
+            'item_masters.name as item_name',
+            'item_masters.variant as item_variant',
+            'item_masters.selling_price',
+            'item_masters.variant_image_path',
+            DB::raw('SUM(stocks.qty) as total_qty')
+        )
+        ->groupBy('item_masters.id', 'item_masters.name', 'item_masters.variant', 'item_masters.selling_price', 'item_masters.variant_image_path')
+        ->having(DB::raw('SUM(stocks.qty)'), '>=', 5) // Only show items with at least 5kg stock
+        ->get();
+
+    // Add full image URL
+    $totals = $totals->map(function ($item) {
+        $item->variant_image_url = $item->variant_image_path
+            ? url('storage/' . $item->variant_image_path)
+            : null;
+        return $item;
+    });
+
+    return response()->json($totals);
+});
+
 //requires user to login first, to not access any data without authentication
 Route::middleware(['auth:sanctum'])->group(function () {
     // Define your authenticated routes here

@@ -1,8 +1,9 @@
 <script setup>
 import Button from "primevue/button";
 import { useRouter } from "vue-router";
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import Dialog from 'primevue/dialog';
+import axios from 'axios';
 
 // NEW: use public image instead (served from /public/images)
 const mushketLogo = '/images/mushketplace-logo.png';
@@ -10,6 +11,36 @@ const mushketLogo = '/images/mushketplace-logo.png';
 const router = useRouter();
 const disclaimerVisible = ref(false);
 const pendingRole = ref(null);
+
+// NEW: Check if user is logged in
+const isLoggedIn = computed(() => {
+  return !!localStorage.getItem('token');
+});
+
+// NEW: Available stocks for public display
+const publicStocks = ref([]);
+const loadingStocks = ref(false);
+
+// NEW: Load public stocks
+const loadPublicStocks = async () => {
+  if (isLoggedIn.value) return; // Don't load if user is logged in
+  
+  try {
+    loadingStocks.value = true;
+    const res = await axios.get('http://127.0.0.1:8000/api/public/stocks');
+    publicStocks.value = res.data || [];
+  } catch (err) {
+    console.error('Failed to load public stocks', err);
+  } finally {
+    loadingStocks.value = false;
+  }
+};
+
+// NEW: Handle add to cart for logged-out users
+const handleAddToCart = (item) => {
+  // Redirect to registration page
+  router.push({ name: 'register' });
+};
 
 // Redirect function
 const redirectToLogin = (role) => {
@@ -31,6 +62,7 @@ const cancelDisclaimer = () => {
 // NEW: hide the app sidebar only while this view is mounted
 onMounted(() => {
   document.body.classList.add('hide-sidebar-on-dashboard');
+  loadPublicStocks();
 });
 onUnmounted(() => {
   document.body.classList.remove('hide-sidebar-on-dashboard');
@@ -69,6 +101,66 @@ onUnmounted(() => {
         Your premier destination for fresh, locally-sourced oyster mushrooms
       </p>
       <div class="hero-decoration"></div>
+    </div>
+
+    <!-- NEW: Public Stocks Display (for logged-out users) -->
+    <div v-if="!isLoggedIn" class="max-w-[1400px] mx-auto mb-20 px-4">
+      <h2 class="section-title">Available Products</h2>
+      
+      <div v-if="loadingStocks" class="text-center py-8">
+        <p class="text-gray-500">Loading products...</p>
+      </div>
+      
+      <div v-else-if="publicStocks.length === 0" class="text-center py-8">
+        <p class="text-gray-500">No products available at the moment.</p>
+      </div>
+      
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div
+          v-for="item in publicStocks"
+          :key="item.item_id"
+          class="product-card p-5 rounded-2xl border border-gray-100 shadow-sm bg-white hover:shadow-lg transition-all"
+        >
+          <div class="flex justify-center mb-3">
+            <img
+              v-if="item.variant_image_url"
+              :src="item.variant_image_url"
+              alt="Product Image"
+              class="w-40 h-40 object-cover rounded-lg"
+            />
+            <div v-else class="w-40 h-40 bg-gray-100 rounded-lg flex items-center justify-center">
+              <span class="text-4xl">🍄</span>
+            </div>
+          </div>
+          
+          <h3 class="text-xl font-semibold text-gray-800 mb-1">{{ item.item_name }}</h3>
+          <p v-if="item.item_variant" class="text-sm text-gray-500 mb-2">{{ item.item_variant }}</p>
+          
+          <p class="text-lg font-bold text-orange-600 mb-1">
+            ₱{{ Number(item.selling_price).toFixed(2) }}
+            <span class="text-sm text-gray-500 font-normal">/ kg</span>
+          </p>
+          <p class="text-xs text-gray-500 mb-4">{{ Number(item.total_qty).toFixed(2) }}kg available</p>
+          
+          <button
+            @click="handleAddToCart(item)"
+            class="w-full py-2.5 rounded-xl text-white font-medium shadow transition-all bg-orange-500 hover:bg-orange-600"
+          >
+            Add to Cart
+          </button>
+        </div>
+      </div>
+      
+      <!-- Register CTA -->
+      <div class="text-center mt-8">
+        <p class="text-gray-600 mb-4">Create an account to start ordering!</p>
+        <Button 
+          label="Register Now" 
+          class="px-8 py-3 text-lg"
+          style="background: linear-gradient(135deg, #d2691e, #b85815); border: none;"
+          @click="router.push({ name: 'register' })"
+        />
+      </div>
     </div>
 
     <!-- System Description Section -->

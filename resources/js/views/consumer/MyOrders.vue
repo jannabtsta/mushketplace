@@ -326,10 +326,16 @@ const canRefund = (o) => {
   return !refundWindowExpired(o);
 };
 // NEW: refund window helper (3 days from ordered date)
+const refundWindowStart = (o) => {
+  // Prefer proof_of_delivery_uploaded_at, then updated_at (delivered/dropped_off), fallback to created_at
+  const src = o?.proof_of_delivery_uploaded_at || o?.updated_at || o?.created_at;
+  const t = src ? new Date(src).getTime() : null;
+  return Number.isFinite(t) ? t : null;
+};
 const refundWindowExpired = (o) => {
-  if (!o?.created_at) return true;
-  const created = new Date(o.created_at).getTime();
-  const diffMs = now.value - created;
+  const start = refundWindowStart(o);
+  if (start == null) return true;
+  const diffMs = now.value - start;
   return diffMs > 3 * 24 * 60 * 60 * 1000; // >3 days
 };
 
@@ -595,7 +601,7 @@ onUnmounted(() => {
             >
               {{ refundWindowExpired(order) ? 'Revert Window Expired' : 'Revert Order Request' }}
             </button>
-            <p v-if="refundWindowExpired(order)" class="text-[11px] text-gray-500">Revert is allowed within 3 days of order.</p>
+            <p v-if="refundWindowExpired(order)" class="text-[11px] text-gray-500">Revert is allowed within 3 days after drop-off.</p>
 
             <div class="flex items-center gap-2">
                 <span :class="['px-3 py-1 rounded-full text-white text-sm', getStatusColor(order.status)]">

@@ -585,11 +585,31 @@ const telHref = (num) => {
                         <p class="text-[10px] font-bold text-yellow-800 uppercase mb-1">Customer Feedback</p>
                         <div class="flex items-center gap-1 mb-1">
                             <i v-for="(filled, i) in stars(o.rating)" :key="i" :class="['pi text-[10px]', filled ? 'pi-star-fill text-yellow-500' : 'pi-star text-gray-300']"></i>
+                            <span class="text-[10px] text-gray-600 ml-1">{{ Number(o.rating || 0) }}/5</span>
                         </div>
                         <p v-if="o.feedback_comment" class="text-xs italic text-gray-700">"{{ o.feedback_comment }}"</p>
-                        <!-- CHANGED: click to open images -->
-                        <div v-if="o.feedback_images && o.feedback_images.length" class="flex gap-1 mt-2">
-                           <img v-for="(img, idx) in o.feedback_images" :key="idx" :src="img" class="w-10 h-10 object-cover rounded border cursor-pointer" @click="proofUrl = img; showProofViewerDialog = true" />
+                        
+                        <!-- NEW: View Feedback Images label/button + thumbnails -->
+                        <div v-if="o.feedback_images && o.feedback_images.length" class="mt-2">
+                           <div class="flex items-center justify-between mb-1">
+                               <span class="text-[10px] text-gray-500 font-semibold">Images:</span>
+                               <Button 
+                                 label="View Images" 
+                                 icon="pi pi-external-link" 
+                                 size="small" 
+                                 text 
+                                 class="p-0 text-[10px]" 
+                                 @click="proofUrl = o.feedback_images[0]; showProofViewerDialog = true" 
+                               />
+                           </div>
+                           <div class="flex gap-1">
+                               <img 
+                                v-for="(img, idx) in o.feedback_images" 
+                                :key="idx" :src="img" 
+                                class="w-10 h-10 object-cover rounded border cursor-pointer hover:ring-2 hover:ring-blue-400 transition-all" 
+                                @click="proofUrl = img; showProofViewerDialog = true" 
+                               />
+                           </div>
                         </div>
                     </div>
 
@@ -785,12 +805,18 @@ const telHref = (num) => {
         <Dialog
             v-model:visible="showProofViewerDialog"
             modal
-            header="Order Proofs"
+            :header="proofUrl ? 'View Image' : 'Order Proofs'"
             :closable="true"
             :dismissableMask="true"
-            @after-hide="proofOrder = null"
+            @after-hide="proofOrder = null; proofUrl = null"
         >
-            <div v-if="proofOrder" class="p-2 space-y-4">
+            <div v-if="proofUrl" class="p-2">
+                <img :src="proofUrl" alt="Attachment" class="max-h-[70vh] w-auto mx-auto object-contain border rounded" />
+                <div class="mt-3 flex justify-end">
+                    <Button label="Close" severity="secondary" @click="showProofViewerDialog = false" />
+                </div>
+            </div>
+            <div v-else-if="proofOrder" class="p-2 space-y-4">
                 <!-- Proof of Delivery -->
                 <div v-if="proofOrder.proof_of_delivery_path">
                     <h4 class="font-semibold mb-2">Proof of Delivery</h4>
